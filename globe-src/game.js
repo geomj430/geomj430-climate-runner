@@ -15,7 +15,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- 저장
 const SAVE_KEY = 'globe-explorer-v1';
-const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true });
+const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, lv: 1, xp: 0, quests: {}, beasts: {} });
 let save = blankSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') save = Object.assign(blankSave(), s); } catch (e) {}
 let saveTimer = 0;
@@ -814,7 +814,7 @@ let alt = Math.max(0, hDir(P)), vy = 0, grounded = true;
 let mode = 'walk';           // walk | boat
 let ballooning = false, globeView = false, running = false, paused = true;
 let camDist = 11, camPitch = 0.5, orbitDist = 290;
-const orbitDir = new THREE.Vector3().copy(P);
+const orbitDir = new THREE.Vector3().copy(P), globeUp = new THREE.Vector3(0, 1, 0);
 const camF = new THREE.Vector3().copy(F);
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camUp = new THREE.Vector3().copy(P);
 let waypoint = null;          // {dir, name}
@@ -836,6 +836,9 @@ function tone(freq, dur = 0.12, type = 'sine', vol = 0.12, delay = 0) {
 }
 const sfx = {
   stamp() { tone(660, 0.12, 'triangle'); tone(990, 0.2, 'triangle', 0.12, 0.1); },
+  swing() { tone(520, 0.07, 'triangle', 0.05); tone(380, 0.08, 'triangle', 0.04, 0.04); },
+  hit() { tone(180, 0.09, 'square', 0.07); tone(120, 0.12, 'square', 0.05, 0.05); },
+  hurt() { tone(300, 0.12, 'sawtooth', 0.06); tone(200, 0.18, 'sawtooth', 0.05, 0.08); },
   right() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'triangle', 0.12, i * 0.08)); },
   wrong() { tone(220, 0.25, 'square', 0.06); tone(180, 0.3, 'square', 0.05, 0.12); },
   open() { tone(880, 0.08, 'sine', 0.1); tone(1320, 0.1, 'sine', 0.08, 0.06); },
@@ -941,6 +944,12 @@ function updateHere() {
   }
 }
 function updateStats() {
+  if (window.__rpgReady) {
+    const mh = maxHp();
+    $('#sHp').textContent = '❤️'.repeat(Math.max(0, hp)) + '🤍'.repeat(Math.max(0, mh - hp));
+    $('#sLv').textContent = save.lv;
+    $('#sXp').style.width = Math.round((save.xp / xpNeed(save.lv)) * 100) + '%';
+  }
   $('#sStar').textContent = Object.keys(save.stars).length;
   $('#sStamp').textContent = Object.keys(save.stamps).filter((c) => CLIMATE[c]).length;
   $('#sVisit').textContent = Object.keys(save.visited).length;
@@ -974,11 +983,13 @@ function renderMission() {
   if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
   else if (m) { $('#mTitle').textContent = `미션 ${save.mission + 1}/${MISSIONS.length} · ${m.title}`; $('#mHint').textContent = m.hint; }
   else { $('#mTitle').textContent = '🏆 모든 미션 완료!'; $('#mHint').textContent = '지구 어디든 자유롭게 탐험해요.'; }
+  const aq = typeof activeQuests === 'function' ? activeQuests() : [];
+  $('#mQuest').textContent = aq.length ? aq.slice(0, 2).map((lm) => { const N = NPCS[lm.id], q = save.quests[lm.id]; const what = N[2] === 'hunt' ? ENEMIES[lm.climate].emoji : N[3]; return `📜 ${what} ${q.c}/${N[5]}${q.c >= N[5] ? ' ✔ 돌아가기' : ''}`; }).join(' · ') + (aq.length > 2 ? ` 외 ${aq.length - 2}개` : '') : '';
 }
 function checkMission() {
   const m = MISSIONS[save.mission];
   if (m && missionDone(m)) {
-    save.mission++; persist(); sfx.mission(); confetti();
+    save.mission++; persist(); sfx.mission(); confetti(); gainXp(25);
     toast(`🏅 미션 완료! ${esc(m.title)}`, MISSIONS[save.mission] ? `다음: ${MISSIONS[save.mission].title}` : '모든 미션을 마쳤어요!');
     renderMission();
   }
@@ -1030,6 +1041,7 @@ function openCard(lm) {
 $('#card').addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (e.target === $('#card') || (t && t.hasAttribute('data-close'))) return closeCard();
+  if (t && !openLm && npcAction(t)) return;
   if (t && t.hasAttribute('data-guide')) { closeCard(); openBook('lm'); return; }
   if (t && t.dataset.opt != null && openLm) {
     const lm = openLm, i = +t.dataset.opt, ok = i === lm.a;
@@ -1039,20 +1051,20 @@ $('#card').addEventListener('click', (e) => {
     if (ok) {
       btns.forEach((b) => (b.disabled = true));
       const firstStar = !save.stars[lm.id];
-      if (firstStar) { save.stars[lm.id] = Date.now(); persist(); updateStats(); refreshLandmarkLook(lm); }
+      if (firstStar) { save.stars[lm.id] = Date.now(); persist(); updateStats(); refreshLandmarkLook(lm); gainXp(15); }
       sfx.right();
       $('#qfb').innerHTML = `<b style="color:#4f9150">정답이에요! ${firstStar ? '⭐ 별 1개를 받았어요.' : ''}</b> ${esc(lm.why)}`;
       if (firstStar) confetti();
     } else { sfx.wrong(); $('#qfb').innerHTML = `<b style="color:#c0613a">다시 생각해 봐요.</b> 본문을 다시 읽으면 힌트가 있어요.`; }
   }
 });
-function closeCard() { $('#card').hidden = true; openLm = null; paused = false; canvas.focus({ preventScroll: true }); }
+function closeCard() { $('#card').hidden = true; openLm = null; npcLm = null; paused = false; canvas.focus({ preventScroll: true }); }
 
 // ---------------------------------------------------------------- 도감
 let bookTab = 'k';
 function openBook(tab) {
   if (tab) bookTab = tab; paused = true;
-  const tabs = [['k', '🌈 기후 도장'], ['lm', '🏛 문화 명소'], ['m', '🏅 미션'], ['i', 'ℹ️ 정보']];
+  const tabs = [['k', '🌈 기후 도장'], ['lm', '🏛 문화 명소'], ['q', '📜 의뢰'], ['e', '👾 몬스터'], ['m', '🏅 미션'], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   if (bookTab === 'k') {
@@ -1073,6 +1085,25 @@ function openBook(tab) {
       const vi = save.visited[lm.id], st = save.stars[lm.id];
       html += `<div class="lmrow"><div class="em">${vi ? lm.emoji : '❔'}</div><div class="nm">${esc(lm.name)} ${st ? '⭐' : ''}<small>${esc(lm.country)} · ${fmtLat(lm.lat)} ${fmtLon(lm.lon)}</small></div>
         ${vi ? `<button class="btn" data-read="${lm.id}">읽기</button>` : ''}<button class="btn" data-go="${lm.id}">안내</button></div>`;
+    }
+    html += `</div>`;
+  } else if (bookTab === 'q') {
+    const done = LANDMARKS.filter((lm) => save.quests[lm.id] && save.quests[lm.id].s === 'done').length;
+    html += `<p>명소마다 사는 주민이 의뢰를 맡겨요. 머리 위에 ❗가 있으면 새 의뢰, ❓면 완료할 수 있어요. 완료 ${done} / ${LANDMARKS.length} · Lv ${save.lv}</p><div class="lmlist">`;
+    const order = [...LANDMARKS].sort((a, b) => { const r = (l) => { const q = save.quests[l.id]; return !q ? 2 : q.s === 'done' ? 3 : questReady(l) ? 0 : 1; }; return r(a) - r(b); });
+    for (const lm of order) {
+      const N = NPCS[lm.id], q = save.quests[lm.id];
+      const what = N[2] === 'hunt' ? `${ENEMIES[lm.climate].emoji} ${ENEMIES[lm.climate].name} 물리치기` : `${N[3]} ${N[4]} 모으기`;
+      const st = !q ? '받지 않음' : q.s === 'done' ? '✅ 완료' : questReady(lm) ? '❓ 돌아가서 완료하기' : `진행 중 ${q.c}/${N[5]}`;
+      html += `<div class="lmrow"><div class="em">${N[0]}</div><div class="nm">${esc(N[1])} · ${esc(what)} ${N[5]}<small>${lm.emoji} ${esc(lm.name)} · ${st}</small></div><button class="btn" data-go="${lm.id}">안내</button></div>`;
+    }
+    html += `</div>`;
+  } else if (bookTab === 'e') {
+    const n = CLIMATES.filter((c) => save.beasts[c.id]).length;
+    html += `<p>기후마다 그 지역에서 자주 일어나는 자연 현상이 몬스터로 나타나요. 물리치면 그 현상을 알 수 있어요. 발견 ${n} / ${CLIMATES.length}</p><div class="stamps">`;
+    for (const c of CLIMATES) {
+      const E = ENEMIES[c.id], k = save.beasts[c.id] || 0;
+      html += `<div class="stamp ${k ? '' : 'no'}"><b style="${kChip(c.id)}">${c.id}</b>${k ? `${E.emoji} ${esc(E.name)} · ${k}번` : '❔ 아직 못 만났어요'}<br><span style="color:#8a7563">${esc(c.ko)}${k ? ' · ' + esc(E.fact) : ''}</span></div>`;
     }
     html += `</div>`;
   } else if (bookTab === 'm') {
@@ -1155,6 +1186,7 @@ addEventListener('keydown', (e) => {
   if (k === 'm') toggleGlobe();
   if (k === 'b') toggleBalloon();
   if (k === 'j') openBook();
+  if (k === 'f') attack();
   if (k === '+' || k === '=') zoom(-1);
   if (k === '-' || k === '_') zoom(1);
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -1164,13 +1196,18 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function zoom(dir) { if (globeView) orbitDist = clamp(orbitDist * (dir > 0 ? 1.15 : 0.87), 140, 520); else camDist = clamp(camDist * (dir > 0 ? 1.2 : 0.83), 4, 60); }
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); const f = Math.exp(e.deltaY * 0.0012); if (globeView) orbitDist = clamp(orbitDist * f, 140, 520); else camDist = clamp(camDist * f, 4, 60); }, { passive: false });
 const pointers = new Map(); let pinch0 = 0, dragMoved = 0;
+function setJoy(x, y) {
+  let jx = (x - joy.ox) / 46, jy = (y - joy.oy) / 46; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
+  joy.x = jx; joy.y = jy; $('#knob').style.transform = `translate(${jx * 34}px,${jy * 34}px)`;
+}
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
   dragMoved = 0;
   if (e.pointerType === 'touch' && !globeView && !joy.active && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.35) {
-    joy.active = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = joy.y = 0;
-    const j = $('#joy'); j.hidden = false; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; $('#knob').style.transform = '';
+    const jr = $('#joy').getBoundingClientRect();
+    joy.active = true; joy.id = e.pointerId; joy.ox = jr.left + jr.width / 2; joy.oy = jr.top + jr.height / 2; joy.x = joy.y = 0;
+    setJoy(e.clientX, e.clientY);
   }
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); }
 });
@@ -1179,8 +1216,7 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   dragMoved += Math.abs(dx) + Math.abs(dy);
   if (joy.active && e.pointerId === joy.id) {
-    let jx = (e.clientX - joy.ox) / 50, jy = (e.clientY - joy.oy) / 50; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
-    joy.x = jx; joy.y = jy; $('#knob').style.transform = `translate(${jx * 34}px,${jy * 34}px)`; return;
+    setJoy(e.clientX, e.clientY); return;
   }
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -1189,8 +1225,13 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (paused) return;
   if (globeView) {
-    const right = tmpV.crossVectors(camUp, orbitDir).normalize();
-    orbitDir.applyAxisAngle(camUp, -dx * 0.005).applyAxisAngle(right, dy * 0.005).normalize();
+    // 손가락(마우스) 아래의 땅이 손을 따라 움직이도록 지구를 돌려요
+    const rpx = (R * (innerHeight / 2)) / Math.tan((camera.fov * DEG) / 2) / orbitDist;
+    const right = tmpV.crossVectors(globeUp, orbitDir).normalize();
+    orbitDir.applyAxisAngle(globeUp, -dx / rpx);
+    const ax = -dy / rpx;
+    orbitDir.applyAxisAngle(right, ax).normalize(); globeUp.applyAxisAngle(right, ax);
+    globeUp.addScaledVector(orbitDir, -orbitDir.dot(globeUp)).normalize();
   } else {
     camF.applyAxisAngle(P, -dx * 0.006);
     camPitch = clamp(camPitch + dy * 0.004, 0.08, 1.35);
@@ -1199,8 +1240,9 @@ canvas.addEventListener('pointermove', (e) => {
 function endPointer(e) {
   const p = pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
-  if (joy.active && e.pointerId === joy.id) { joy.active = false; joy.x = joy.y = 0; $('#joy').hidden = true; }
-  if (p && globeView && dragMoved < 8 && e.type === 'pointerup') globeClick(e.clientX, e.clientY);
+  if (joy.active && e.pointerId === joy.id) { joy.active = false; joy.x = joy.y = 0; $('#knob').style.transform = ''; }
+  else if (p && globeView && dragMoved < 8 && e.type === 'pointerup') globeClick(e.clientX, e.clientY);
+  else if (p && !globeView && dragMoved < 6 && e.type === 'pointerup' && e.pointerType === 'mouse' && e.button === 0) attack();
   if (pointers.size < 2) pinch0 = 0;
 }
 canvas.addEventListener('pointerup', endPointer);
@@ -1228,7 +1270,7 @@ function toggleBalloon() {
 }
 function toggleGlobe() {
   globeView = !globeView; $('#bGlobe').classList.toggle('on', globeView);
-  if (globeView) { orbitDir.copy(P); camUp.copy(tmpV.set(0, 1, 0)); $('#hint').textContent = '끌어서 돌리기 · 누르면 그곳을 목적지로 · 🌍 버튼으로 돌아가기'; }
+  if (globeView) { orbitDir.copy(P); globeUp.set(0, 1, 0).addScaledVector(P, -P.y); if (globeUp.lengthSq() < 1e-4) globeUp.copy(F); globeUp.normalize(); $('#hint').textContent = '끌어서 돌리기 · 누르면 그곳을 목적지로 · 🌍 버튼으로 돌아가기'; }
   else $('#hint').textContent = '';
 }
 $('#bGlobe').onclick = toggleGlobe;
@@ -1239,8 +1281,366 @@ $('#zOut').onclick = () => zoom(1);
 $('#bSound').onclick = () => { save.sound = !save.sound; persist(); $('#bSound').textContent = save.sound ? '🔊' : '🔇'; };
 $('#bSound').textContent = save.sound ? '🔊' : '🔇';
 $('#tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
+$('#tAtk').addEventListener('pointerdown', (e) => { e.preventDefault(); attack(); });
 $('#tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); running = !running; $('#tRun').classList.toggle('on', running); });
 $('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '더 보기'; };
+
+// ---------------------------------------------------------------- RPG: 체력·레벨·전투·의뢰
+const OUTFIT_OF = { A: 'hot', B: 'dry', C: 'mild', D: 'cold', E: 'polar', H: 'alpine' };
+const maxHp = () => Math.min(10, 4 + save.lv);
+const atkPow = () => 1 + Math.floor((save.lv - 1) / 3);
+const xpNeed = (lv) => 40 + lv * 30;
+let hp = maxHp(), hurtT = 0, lastHurt = -99, atkT = 0, atkCd = 0, spawnT = 12, regenT = 0;
+let lastSafe = null;
+const enemies = [], pickups = [];
+const iconCache = {};
+function iconTex(emoji, bg = '#fff8e7', ring = '#5b4636') {
+  const key = emoji + bg + ring; if (iconCache[key]) return iconCache[key];
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  if (bg) { g.fillStyle = bg; g.strokeStyle = ring; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill(); g.stroke(); }
+  g.font = '68px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 70);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (iconCache[key] = t);
+}
+const iconSprite = (emoji, s = 1, bg, ring) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(emoji, bg, ring), depthWrite: false })); sp.scale.setScalar(s); sp.renderOrder = 6; return sp; };
+const rV = new THREE.Vector3(), rMtx = new THREE.Matrix4();
+function orientOn(obj, dir, head, lift) {
+  const h = Math.max(0, hDir(dir));
+  obj.position.copy(dir).multiplyScalar(R + h + lift);
+  const x = rV.crossVectors(dir, head); rMtx.makeBasis(x, dir, head); obj.quaternion.setFromRotationMatrix(rMtx);
+}
+function stepOnSphere(dir, head, dist) {
+  const a = dist / R, c = Math.cos(a), s = Math.sin(a);
+  const np = tmpV2.copy(dir).multiplyScalar(c).addScaledVector(head, s);
+  head.multiplyScalar(c).addScaledVector(dir, -s);
+  dir.copy(np).normalize(); head.addScaledVector(dir, -dir.dot(head)).normalize();
+}
+const gdist = (a, b) => Math.acos(clamp(a.dot(b), -1, 1)) * R;
+const isLand = (d) => hDir(d) > -0.03;
+
+// 적 모형
+function eyes(g, y, z, s = 1) {
+  for (const k of [1, -1]) { part(g, G.sph(0.09 * s, 10, 8), '#ffffff', 0.1 * k * s, y, z); part(g, G.sph(0.045 * s, 8, 6), '#2b2118', 0.1 * k * s, y, z + 0.06 * s); }
+}
+function makeEnemyModel(type) {
+  const E = ENEMIES[type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const anim = [];
+  if (E.shape === 'swarm') {
+    for (let i = 0; i < 7; i++) {
+      const b = new THREE.Group(); body.add(b);
+      part(b, G.ball(0.11, 0), E.color, 0, 0, 0);
+      const w1 = part(b, G.box(0.16, 0.01, 0.07), '#eef6ff', 0.1, 0.05, 0), w2 = part(b, G.box(0.16, 0.01, 0.07), '#eef6ff', -0.1, 0.05, 0);
+      const ph = i * 0.9, r = 0.25 + (i % 3) * 0.12;
+      anim.push((t) => { b.position.set(Math.cos(t * 3 + ph) * r, 0.9 + Math.sin(t * 5 + ph) * 0.2, Math.sin(t * 3 + ph) * r); w1.rotation.z = Math.sin(t * 40 + ph) * 0.6; w2.rotation.z = -w1.rotation.z; });
+    }
+    part(body, G.sph(0.14, 10, 8), E.color, 0, 0.95, 0.05); eyes(body, 1.0, 0.16, 0.8);
+  } else if (E.shape === 'cloud') {
+    for (const [x, y, r] of [[0, 1.4, 0.5], [0.45, 1.3, 0.38], [-0.45, 1.3, 0.4], [0.15, 1.7, 0.33]]) part(body, G.ball(r, 1), E.color, x, y, 0);
+    eyes(body, 1.45, 0.45, 1.3);
+    const drops = [];
+    for (let i = 0; i < 5; i++) drops.push(part(body, G.cyl(0.025, 0.025, 0.18, 5), type === 'Cw' ? '#b8924f' : '#7fc8ff', -0.4 + i * 0.2, 0.8, 0));
+    anim.push((t) => drops.forEach((d, i) => { d.position.y = 0.95 - ((t * 1.6 + i * 0.27) % 1) * 0.8; }));
+    anim.push((t) => { body.position.y = Math.sin(t * 2) * 0.1; });
+  } else if (E.shape === 'spirit') {
+    const mat = new THREE.MeshStandardMaterial({ color: E.color, flatShading: true, roughness: 0.9, transparent: true, opacity: type === 'Cfb' ? 0.75 : 0.92 });
+    const rings = [];
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.12 + i * 0.11, 0.07, 6, 12), mat); m.rotation.x = Math.PI / 2; m.position.y = 0.2 + i * 0.32; m.castShadow = true; body.add(m); rings.push(m); }
+    const head = new THREE.Mesh(G.ball(0.36, 1), mat); head.position.y = 1.55; head.castShadow = true; body.add(head);
+    eyes(body, 1.58, 0.3, 1.1);
+    anim.push((t) => { rings.forEach((r, i) => { r.rotation.z = t * (4 + i); r.position.x = Math.sin(t * 3 + i) * 0.06; }); body.rotation.y = Math.sin(t * 1.5) * 0.3; });
+  } else if (E.shape === 'flame') {
+    const outer = part(body, G.cone(0.42, 1.2, 7), E.color, 0, 0.75, 0), inner = part(body, G.cone(0.25, 0.8, 6), '#ffd75a', 0, 0.6, 0.12);
+    part(body, G.ball(0.4, 1), E.color, 0, 0.45, 0);
+    eyes(body, 0.6, 0.36, 1.1);
+    anim.push((t) => { outer.scale.set(1, 1 + Math.sin(t * 12) * 0.12, 1); inner.scale.set(1, 1 + Math.sin(t * 15 + 1) * 0.15, 1); });
+  } else if (E.shape === 'beast') {
+    part(body, G.ball(0.4, 1), E.color, 0, 0.6, 0, { s: [0.8, 0.75, 1.3] });
+    part(body, G.ball(0.27, 1), E.color, 0, 0.85, 0.5);
+    part(body, G.cone(0.13, 0.25, 4), '#b9c1cc', 0, 0.78, 0.75, { r: [Math.PI / 2, 0, 0] });
+    for (const k of [1, -1]) part(body, G.cone(0.08, 0.2, 4), E.color, 0.13 * k, 1.12, 0.45);
+    eyes(body, 0.93, 0.7, 0.8);
+    const legs = [];
+    for (const [x, z] of [[0.18, 0.3], [-0.18, 0.3], [0.18, -0.3], [-0.18, -0.3]]) legs.push(part(body, T(G.cyl(0.06, 0.05, 0.38, 5), 0, -0.19, 0), E.color, x, 0.4, z));
+    part(body, G.cone(0.1, 0.45, 5), E.color, 0, 0.75, -0.6, { r: [-1.1, 0, 0] });
+    anim.push((t) => legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 10 + (i % 2) * Math.PI) * 0.5; }));
+  } else {
+    part(body, G.dode(0.45), E.color, 0, 0.5, 0);
+    part(body, G.dode(0.32), E.color, 0, 1.15, 0.05);
+    for (const k of [1, -1]) part(body, G.dode(0.18), E.color, 0.55 * k, 0.65, 0.05);
+    eyes(body, 1.2, 0.3, 0.9);
+    anim.push((t) => { body.rotation.z = Math.sin(t * 5) * 0.08; });
+  }
+  // 체력 막대
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 10;
+  const tex = new THREE.CanvasTexture(cv);
+  const bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); bar.scale.set(1.0, 0.16, 1); bar.position.y = 2.25; bar.renderOrder = 6; g.add(bar);
+  g.scale.setScalar(1.05);
+  return { g, body, anim, bar, cv, tex };
+}
+function drawBar(e) {
+  const c = e.m.cv.getContext('2d'); c.clearRect(0, 0, 64, 10);
+  c.fillStyle = '#5b4636'; c.fillRect(0, 0, 64, 10); c.fillStyle = '#e05a4f'; c.fillRect(2, 2, 60 * (e.hp / e.max), 6);
+  e.m.tex.needsUpdate = true;
+}
+function spawnEnemy(type, dir, quest = null) {
+  const E = ENEMIES[type]; if (!E) return null;
+  const m = makeEnemyModel(type);
+  const head = new THREE.Vector3().randomDirection(); head.addScaledVector(dir, -dir.dot(head)).normalize();
+  const e = { type, m, dir: dir.clone().normalize(), head, hp: E.hp, max: E.hp, spd: E.spd, quest, t: Math.random() * 10, hitT: 0, dead: 0, wander: 0 };
+  drawBar(e); scene.add(m.g); orientOn(m.g, e.dir, e.head, 0); enemies.push(e);
+  return e;
+}
+function removeEnemy(e) { scene.remove(e.m.g); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); }
+// 주어진 곳 둘레 땅 위의 한 지점
+function landAround(center, rMin, rMax) {
+  const t1 = new THREE.Vector3(1, 0, 0); if (Math.abs(center.x) > 0.9) t1.set(0, 1, 0);
+  const a = new THREE.Vector3().crossVectors(center, t1).normalize(), b = new THREE.Vector3().crossVectors(center, a);
+  for (let k = 0; k < 20; k++) {
+    const ang = Math.random() * Math.PI * 2, r = (rMin + Math.random() * (rMax - rMin)) / R;
+    const d = center.clone().multiplyScalar(Math.cos(r)).addScaledVector(a, Math.sin(r) * Math.cos(ang)).addScaledVector(b, Math.sin(r) * Math.sin(ang)).normalize();
+    if (isLand(d)) return d;
+  }
+  return null;
+}
+// 줍는 물건
+function spawnPickup(kind, emoji, dir, quest = null) {
+  const g = new THREE.Group(); const sp = iconSprite(emoji, 1.1, '#ffffff', '#e6a23c'); sp.position.y = 1.0; g.add(sp);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 20), new THREE.MeshBasicMaterial({ color: '#ffcf5a' })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.08; g.add(ring);
+  const p = { kind, emoji, dir: dir.clone(), quest, g, sp, t: Math.random() * 6 };
+  const hd = new THREE.Vector3(0, 1, 0).addScaledVector(p.dir, -p.dir.y); if (hd.lengthSq() < 1e-4) hd.set(1, 0, 0); hd.normalize();
+  orientOn(g, p.dir, hd, 0);
+  scene.add(g); pickups.push(p); return p;
+}
+function removePickup(p) { scene.remove(p.g); const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1); }
+
+// 공격 효과(삽 휘두르기)
+const shovel = new THREE.Group(); shovel.visible = false; armR.add(shovel); shovel.position.set(0, -0.28, 0.04);
+cp(shovel, CYL(0.018, 0.018, 0.5, 8), '#7a6a5a', 0, -0.05, 0.18, { r: [Math.PI / 2, 0, 0] });
+cp(shovel, new THREE.BoxGeometry(0.16, 0.03, 0.2), '#a9aab3', 0, -0.05, 0.5);
+const slash = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.07, 4, 24, Math.PI * 0.9), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+slash.rotation.set(-Math.PI / 2, 0, Math.PI * 0.05); slash.position.set(0, 0.7, 0.2); player.add(slash);
+function attack() {
+  if (paused || globeView || ballooning || mode === 'boat' || atkCd > 0 || hp <= 0) return;
+  atkCd = 0.42; atkT = 0.3; sfx.swing();
+  let hit = false;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    const d = gdist(e.dir, P); if (d > 2.5) continue;
+    const to = tmpV.copy(e.dir).addScaledVector(P, -P.dot(e.dir)); if (to.lengthSq() > 1e-10) to.normalize();
+    if (d > 1.0 && to.dot(F) < 0.15) continue;
+    hit = true; e.hp -= atkPow(); e.hitT = 0.25; drawBar(e);
+    const kb = to.lengthSq() > 0.5 ? to.clone() : F.clone(); e.head.copy(kb); stepOnSphere(e.dir, e.head, 0.6);
+    if (e.hp <= 0) killEnemy(e);
+  }
+  if (hit) sfx.hit();
+}
+function killEnemy(e) {
+  e.dead = 0.6; const E = ENEMIES[e.type];
+  const first = !save.beasts[e.type];
+  save.beasts[e.type] = (save.beasts[e.type] || 0) + 1;
+  gainXp(6 + e.max * 3);
+  if (first) toast(`👾 새 몬스터를 물리쳤어요! ${E.emoji} ${esc(E.name)}`, E.fact);
+  // 의뢰 진행
+  for (const lm of LANDMARKS) {
+    const q = save.quests[lm.id], N = NPCS[lm.id];
+    if (q && q.s === 'active' && N[2] === 'hunt' && lm.climate === e.type && q.c < N[5]) {
+      q.c++; refreshNpc(lm); toast(`📜 ${esc(N[1])}의 의뢰 · ${E.emoji} ${esc(E.name)} ${q.c}/${N[5]}`, q.c >= N[5] ? '다 물리쳤어요! 의뢰한 사람에게 돌아가요' : '');
+      break;
+    }
+  }
+  if (Math.random() < 0.3 && hp < maxHp()) spawnPickup('heart', '❤️', e.dir);
+  persist(); updateStats(); renderMission();
+}
+function gainXp(n) {
+  save.xp += n;
+  floatText(`+${n} XP`);
+  while (save.xp >= xpNeed(save.lv)) {
+    save.xp -= xpNeed(save.lv); save.lv++; hp = maxHp();
+    sfx.mission(); confetti(); toast(`🎉 레벨 업! Lv ${save.lv}`, `체력 ${maxHp()} · 공격력 ${atkPow()}`);
+  }
+  persist(); updateStats();
+}
+function floatText(t) {
+  const el = document.createElement('div'); el.className = 'floaty'; el.textContent = t;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1200);
+}
+function hurtPlayer(n) {
+  if (hurtT > 0 || hp <= 0) return;
+  hp = Math.max(0, hp - n); hurtT = 1.2; lastHurt = tick; sfx.hurt();
+  const o = $('#hurt'); o.classList.remove('on'); void o.offsetWidth; o.classList.add('on');
+  updateStats();
+  if (hp <= 0) faint();
+}
+function faint() {
+  toast('😵 쓰러졌어요!', lastSafe ? `${esc(lastSafe.name)}에서 쉬고 다시 출발해요` : '출발점에서 다시 시작해요');
+  setTimeout(() => {
+    for (const e of [...enemies]) if (!e.quest) removeEnemy(e);
+    const d = lastSafe ? landAround(lastSafe.dir, 3, 4) || lastSafe.dir : llDir(START.lat, START.lon, new THREE.Vector3());
+    teleport(d); hp = maxHp(); updateStats();
+  }, 900);
+}
+function teleport(d) {
+  P.copy(d).normalize(); F.copy(camF).addScaledVector(P, -P.dot(camF)); if (F.lengthSq() < 1e-6) F.set(0, 1, 0).addScaledVector(P, -P.y); F.normalize();
+  alt = Math.max(0, hDir(P)); vy = 0; camAlt = alt; camF.copy(F);
+  player.position.copy(P).multiplyScalar(R + alt);
+  camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P);
+}
+
+// 주민(NPC)
+function makeVillager(lm) {
+  const g = new THREE.Group();
+  const of = OUTFITS[OUTFIT_OF[climateGroup(lm.climate || 'Cfa')]];
+  const skins = ['#f6c9a3', '#e8b48a', '#c98e62', '#a8714a', '#7a4f33'];
+  const skin = skins[Math.floor(hash(lm.lat * 10, lm.lon * 10) * skins.length)];
+  for (const k of [1, -1]) cp(g, CAP(0.065, 0.14), of.leg, 0.08 * k, 0.16, 0);
+  cp(g, CAP(0.18, 0.26), of.vest, 0, 0.5, 0);
+  for (const k of [1, -1]) cp(g, CAP(0.055, 0.18), of.arm === SKIN ? skin : of.arm, 0.23 * k, 0.52, 0, { r: [0, 0, 0.25 * k] });
+  cp(g, SPH(0.26), skin, 0, 0.98, 0);
+  for (const k of [1, -1]) { cp(g, SPH(0.03), '#2b2118', 0.09 * k, 0.98, 0.24); cp(g, SPH(0.03), '#ffa38f', 0.15 * k, 0.9, 0.2, { s: [1, 0.6, 0.5] }); }
+  const hatC = { straw: '#f0d080', scarf: '#2f5fa8', beanie: '#2a9d8f', hood: '#e9dcc6', chullo: '#a347c8', cap: '#c0613a' }[of.hat];
+  cp(g, SPH(0.275, 0, Math.PI * 0.45), hatC, 0, 1.0, 0);
+  if (of.hat === 'straw') cp(g, CYL(0.42, 0.42, 0.03, 20), hatC, 0, 1.08, 0);
+  const marks = { new: iconSprite('❗', 0.75, '#ffcf5a', '#c08a1f'), ready: iconSprite('❓', 0.75, '#9be38f', '#4f9150'), active: iconSprite('💬', 0.7, '#ffffff', '#8a7563') };
+  for (const k in marks) { marks[k].position.y = 1.75; marks[k].visible = false; g.add(marks[k]); }
+  g.userData.marks = marks;
+  return g;
+}
+function questReady(lm) {
+  const q = save.quests[lm.id], N = NPCS[lm.id];
+  return q && q.s === 'active' && q.c >= N[5];
+}
+function refreshNpc(lm) {
+  const q = save.quests[lm.id], m = lm.npc.userData.marks;
+  const st = !q ? 'new' : q.s === 'done' ? '' : questReady(lm) ? 'ready' : 'active';
+  for (const k in m) m[k].visible = k === st;
+}
+for (const lm of LANDMARKS) {
+  lm.climate = climateAt(lm.lat, lm.lon);
+  lm.npc = makeVillager(lm); lm.npc.position.set(1.9, 0, 1.9); lm.npc.rotation.y = Math.PI / 4; lm.npc.scale.setScalar(1.15);
+  lm.group.add(lm.npc); refreshNpc(lm);
+}
+function startQuestObjects(lm) {
+  const q = save.quests[lm.id], N = NPCS[lm.id];
+  if (!q || q.s !== 'active') return;
+  const left = N[5] - q.c; if (left <= 0) return;
+  if (N[2] === 'gather') {
+    for (const p of pickups.filter((p) => p.quest === lm.id)) removePickup(p);
+    for (let i = 0; i < left; i++) { const d = landAround(lm.dir, 4, 10); if (d) spawnPickup('quest', N[3], d, lm.id); }
+  } else {
+    const have = enemies.filter((e) => e.quest === lm.id && !e.dead).length;
+    for (let i = have; i < left; i++) { const d = landAround(lm.dir, 6, 11); if (d) spawnEnemy(lm.climate, d, lm.id); }
+  }
+}
+for (const lm of LANDMARKS) startQuestObjects(lm);
+window.__rpgReady = true;
+
+// 주민과 대화
+let npcLm = null;
+function openNpc(lm) {
+  npcLm = lm; paused = true; lastSafe = lm;
+  const first = !save.visited[lm.id];
+  if (first) { save.visited[lm.id] = Date.now(); persist(); refreshLandmarkLook(lm); }
+  const healed = hp < maxHp(); hp = maxHp(); updateStats();
+  const N = NPCS[lm.id], q = save.quests[lm.id];
+  const target = N[2] === 'hunt' ? `${ENEMIES[lm.climate].emoji} ${ENEMIES[lm.climate].name}` : `${N[3]} ${N[4]}`;
+  let say, btn = '';
+  if (!q) { say = N[6]; btn = `<button class="btn primary" data-accept>📜 의뢰 받기</button>`; }
+  else if (q.s === 'done') say = `또 와 줘서 고마워요! ${N[7]}`;
+  else if (questReady(lm)) { say = '벌써 다 해냈군요!'; btn = `<button class="btn primary" data-finish>🎁 의뢰 완료하기</button>`; }
+  else say = `${N[2] === 'hunt' ? '아직 근처에 남아 있어요.' : '아직 다 모으지 못했어요.'} (${target} ${q.c}/${N[5]})`;
+  $('#cardSheet').innerHTML = `
+    <button class="btn close" data-close aria-label="닫기">✕</button>
+    <div class="lmhead"><div class="em">${N[0]}</div><div><h2 id="cName">${esc(N[1])}</h2><div class="ct">${lm.emoji} ${esc(lm.name)} · ${esc(lm.country)}</div></div></div>
+    <div class="say">${esc(say)}</div>
+    ${!q ? `<div class="facts"><span>📜 의뢰: ${N[2] === 'hunt' ? '물리치기' : '모아 오기'} · ${esc(target)} ${N[5]}${N[2] === 'hunt' ? '마리' : '개'}</span><span>🎖 보상: 경험치 40</span></div>` : ''}
+    ${healed ? '<div class="note">🏡 마을에서 쉬어 체력이 모두 회복됐어요.</div>' : ''}
+    <div class="actions"><button class="btn" data-story>📖 이 지역 이야기 듣기${save.stars[lm.id] ? ' ⭐' : ''}</button>${btn}<button class="btn" data-close>떠나기</button></div>`;
+  $('#card').hidden = false; sfx.open();
+}
+function npcAction(t) {
+  const lm = npcLm; if (!lm) return false;
+  const N = NPCS[lm.id];
+  if (t.hasAttribute('data-story')) { openCard(lm); return true; }
+  if (t.hasAttribute('data-accept')) {
+    save.quests[lm.id] = { s: 'active', c: 0 }; persist(); startQuestObjects(lm); refreshNpc(lm); renderMission(); sfx.stamp();
+    toast(`📜 의뢰를 받았어요: ${esc(N[1])}`, N[2] === 'hunt' ? `근처의 ${ENEMIES[lm.climate].emoji} ${ENEMIES[lm.climate].name} ${N[5]}마리를 물리쳐요` : `근처에 흩어진 ${N[3]} ${N[4]} ${N[5]}개를 모아요`);
+    closeCard(); return true;
+  }
+  if (t.hasAttribute('data-finish')) {
+    save.quests[lm.id].s = 'done'; persist(); refreshNpc(lm); renderMission();
+    sfx.right(); confetti(); gainXp(40);
+    $('#cardSheet').querySelector('.say').textContent = N[7];
+    t.remove(); return true;
+  }
+  return false;
+}
+function activeQuests() { return LANDMARKS.filter((lm) => save.quests[lm.id] && save.quests[lm.id].s === 'active'); }
+
+// 매 프레임
+const tmpV5 = new THREE.Vector3(), rA = new THREE.Vector3(), rB = new THREE.Vector3();
+function rpgUpdate(dt) {
+  atkCd = Math.max(0, atkCd - dt); hurtT = Math.max(0, hurtT - dt);
+  // 공격 동작
+  if (atkT > 0) {
+    atkT = Math.max(0, atkT - dt); const k = 1 - atkT / 0.3;
+    armR.rotation.x = -2.6 + k * 3.2; shovel.visible = true;
+    slash.material.opacity = Math.sin(k * Math.PI) * 0.8; slash.rotation.z = Math.PI * 0.05 - k * 1.2;
+  } else { shovel.visible = false; slash.material.opacity = 0; }
+  player.visible = !(hurtT > 0 && Math.floor(hurtT * 12) % 2 === 0);
+  if (paused) return;
+  // 체력 회복
+  if (hp > 0 && hp < maxHp() && tick - lastHurt > 6) { regenT += dt; if (regenT > 10) { regenT = 0; hp++; updateStats(); } } else regenT = 0;
+  // 야생 몬스터 등장
+  const safe = LANDMARKS.some((lm) => lm.dir.dot(P) > Math.cos(7 / R));
+  spawnT -= dt;
+  if (spawnT <= 0) {
+    spawnT = 7 + Math.random() * 6;
+    const wild = enemies.filter((e) => !e.quest && !e.dead).length;
+    if (!globeView && !ballooning && mode === 'walk' && here.code && wild < 3 && !safe) {
+      const d = landAround(P, 11, 17); if (d) { const ty = climateAt(dirLat(d), dirLon(d)); if (ENEMIES[ty]) spawnEnemy(ty, d); }
+    }
+  }
+  // 몬스터 움직임
+  for (const e of [...enemies]) {
+    e.t += dt;
+    for (const f of e.m.anim) f(e.t);
+    if (e.dead) { e.dead -= dt; const s = Math.max(0.01, e.dead / 0.6); e.m.g.scale.setScalar(1.05 * s); e.m.body.rotation.y += dt * 12; if (e.dead <= 0) removeEnemy(e); continue; }
+    const d = gdist(e.dir, P);
+    if (!e.quest && d > 45) { removeEnemy(e); continue; }
+    if (globeView) { orientOn(e.m.g, e.dir, e.head, 0); continue; }
+    const chase = d < 9 && hp > 0 && !ballooning && mode === 'walk';
+    if (chase) {
+      const to = tmpV5.copy(P).addScaledVector(e.dir, -e.dir.dot(P));
+      if (to.lengthSq() > 1e-10) {
+        to.normalize();
+        const ang = Math.atan2(rB.crossVectors(e.head, to).dot(e.dir), clamp(e.head.dot(to), -1, 1));
+        e.head.applyAxisAngle(e.dir, clamp(ang, -4 * dt, 4 * dt)).addScaledVector(e.dir, -e.dir.dot(e.head)).normalize();
+      }
+    } else {
+      e.wander -= dt; if (e.wander <= 0) { e.wander = 1.5 + Math.random() * 2; e.turn = (Math.random() - 0.5) * 1.6; }
+      e.head.applyAxisAngle(e.dir, e.turn * dt);
+    }
+    const sp = (chase ? e.spd : e.spd * 0.35) * dt;
+    if (d > 0.8 || !chase) {
+      const old = rA.copy(e.dir), oh = rB.copy(e.head);
+      stepOnSphere(e.dir, e.head, sp);
+      if (!isLand(e.dir) || (e.quest && !chase && gdist(e.dir, LANDMARKS.find((l) => l.id === e.quest).dir) > 12)) { e.dir.copy(old); e.head.copy(oh).negate(); }
+    }
+    if (e.hitT > 0) { e.hitT -= dt; e.m.body.scale.setScalar(1 + e.hitT * 1.2); } else e.m.body.scale.setScalar(1);
+    orientOn(e.m.g, e.dir, e.head, 0);
+    if (d < 0.95 && chase) { hurtPlayer(1); e.head.negate(); stepOnSphere(e.dir, e.head, 1.0); e.head.negate(); }
+  }
+  // 물건 줍기
+  for (const p of [...pickups]) {
+    p.t += dt; p.sp.position.y = 1.0 + Math.sin(p.t * 3) * 0.15;
+    if (mode !== 'walk' || ballooning) continue;
+    if (gdist(p.dir, P) < 1.3) {
+      removePickup(p);
+      if (p.kind === 'heart') { hp = Math.min(maxHp(), hp + 1); sfx.stamp(); floatText('+1 ❤️'); updateStats(); continue; }
+      const lm = LANDMARKS.find((l) => l.id === p.quest), q = save.quests[p.quest], N = NPCS[p.quest];
+      if (q && q.s === 'active') { q.c = Math.min(N[5], q.c + 1); persist(); refreshNpc(lm); renderMission(); sfx.stamp(); toast(`${N[3]} ${esc(N[4])} ${q.c}/${N[5]}`, q.c >= N[5] ? `다 모았어요! ${esc(N[1])}에게 돌아가요` : ''); }
+    }
+  }
+}
 
 // ---------------------------------------------------------------- 게임 루프
 const clock = new THREE.Clock();
@@ -1332,7 +1732,7 @@ function updateCamera(dt) {
   // 카메라 높이는 캐릭터보다 더 천천히 따라가서 오르내림이 덜 흔들려요
   camAlt += (alt - camAlt) * Math.min(1, dt * 2.5);
   if (globeView) {
-    tPos = tmpV.copy(orbitDir).multiplyScalar(orbitDist); tLook = tmpV2.set(0, 0, 0); tUp = UP;
+    tPos = tmpV.copy(orbitDir).multiplyScalar(orbitDist); tLook = tmpV2.set(0, 0, 0); tUp = globeUp;
   } else {
     // 카메라는 화면을 끌 때(또는 Q·E)만 돌아요. 이동해도 방향을 유지해요
     camF.addScaledVector(P, -P.dot(camF));
@@ -1401,7 +1801,7 @@ function nearLandmarks() {
   if (window.__noCards || paused || globeView || ballooning) return;
   for (const lm of LANDMARKS) {
     const d = lm.dir.dot(P);
-    if (d > Math.cos(2.6 / R)) { if (!lm.cool) { lm.cool = true; openCard(lm); return; } }
+    if (d > Math.cos(2.6 / R)) { if (!lm.cool) { lm.cool = true; openNpc(lm); return; } }
     else if (d < Math.cos(4.5 / R)) lm.cool = false;
   }
 }
@@ -1409,6 +1809,7 @@ function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, clock.getDelta());
   step(dt);
+  rpgUpdate(dt);
   updateCamera(dt);
   updateWorld(dt);
   const now = performance.now();
@@ -1447,7 +1848,7 @@ function goLandscape() {
 function checkOrient() {
   const need = started && IS_TOUCH && matchMedia('(orientation: portrait)').matches;
   $('#rotate').hidden = !need;
-  if (need && !rotatePaused) { rotatePaused = true; paused = true; for (const k in keys) keys[k] = false; joy.active = false; $('#joy').hidden = true; }
+  if (need && !rotatePaused) { rotatePaused = true; paused = true; for (const k in keys) keys[k] = false; joy.active = false; joy.x = joy.y = 0; $('#knob').style.transform = ''; }
   else if (!need && rotatePaused) { rotatePaused = false; if ($('#card').hidden && $('#book').hidden) paused = false; }
 }
 addEventListener('resize', checkOrient);
@@ -1455,14 +1856,14 @@ addEventListener('orientationchange', () => setTimeout(checkOrient, 150));
 canvas.addEventListener('pointerdown', () => { if (started && IS_TOUCH && !(document.fullscreenElement || document.webkitFullscreenElement)) goLandscape(); });
 $('#bStart').onclick = () => {
   goLandscape(); started = true;
-  $('#start').hidden = true; $('#hud').hidden = false; paused = false;
+  $('#start').hidden = true; $('#hud').hidden = false; paused = false; document.body.classList.add('playing');
   checkOrient();
   canvas.focus({ preventScroll: true });
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
   updateHere();
   toast(hasProgress ? '다시 만나서 반가워요! 🧭' : '포항에서 출발! 🧭', IS_TOUCH ? '왼쪽 아래를 눌러 움직여요' : 'W·A·S·D 또는 방향키로 움직여요');
 };
-window.__game = { P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, attack, spawnEnemy, enemies, dbg: () => enemies.map((e) => { const to = e.dir.clone().addScaledVector(P, -P.dot(e.dir)).normalize(); return [gdist(e.dir, P).toFixed(2), to.dot(F).toFixed(2), e.hp, paused, atkCd, mode, hDir(e.dir).toFixed(3), e.head.dot(to).toFixed(2), e.dead, e.hitT]; }), getHp: () => hp, openNpc, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
