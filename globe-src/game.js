@@ -54,13 +54,34 @@ function sampleLE(lat, lon, out) {
   const w1 = (1 - tx) * (1 - ty), w2 = tx * (1 - ty), w3 = (1 - tx) * ty, w4 = tx * ty;
   out.land = (KC[i1] ? w1 : 0) + (KC[i2] ? w2 : 0) + (KC[i3] ? w3 : 0) + (KC[i4] ? w4 : 0);
   out.elev = ELEV[i1] * w1 + ELEV[i2] * w2 + ELEV[i3] * w3 + ELEV[i4] * w4;
+  out.blur = EBLUR[i1] * w1 + EBLUR[i2] * w2 + EBLUR[i3] * w3 + EBLUR[i4] * w4;
   return out;
 }
-const _s = { land: 0, elev: 0 };
+const _s = { land: 0, elev: 0, blur: 0 };
+// 둘레 약 1°의 평균 고도: 고산·고원 지대를 찾고 기복(봉우리와 골짜기의 차)을 키우는 데 써요
+const EBLUR = new Float32Array(WW * WH);
+(function () {
+  const tmp = new Float32Array(WW * WH), rad = 4, n = 2 * rad + 1;
+  for (let y = 0; y < WH; y++) {
+    let acc = 0; const row = y * WW;
+    for (let x = -rad; x <= rad; x++) acc += ELEV[row + wrapX(x)];
+    for (let x = 0; x < WW; x++) { tmp[row + x] = acc / n; acc += ELEV[row + wrapX(x + rad + 1)] - ELEV[row + wrapX(x - rad)]; }
+  }
+  for (let x = 0; x < WW; x++) {
+    let acc = 0;
+    for (let y = -rad; y <= rad; y++) acc += tmp[clampY(y) * WW + x];
+    for (let y = 0; y < WH; y++) { EBLUR[y * WW + x] = acc / n; acc += tmp[clampY(y + rad + 1) * WW + x] - tmp[clampY(y - rad) * WW + x]; }
+  }
+})();
+const HIGH_T = 80 / 248;   // 해발 약 2,000m
 function terrainH(lat, lon) {
   sampleLE(lat, lon, _s);
   const s = smooth(0.3, 0.7, _s.land);
-  const landH = 0.16 + EX * Math.pow(_s.elev / 248, 0.95);
+  const e = _s.elev / 248, eb = _s.blur / 248;
+  let landH = 0.16 + EX * Math.pow(e, 0.95);
+  // 해발 약 2,000m 이상의 고산·고원은 더 높이 솟고, 봉우리와 골짜기의 차이도 더 크게 보여요
+  const w = smooth(HIGH_T - 0.05, HIGH_T + 0.05, Math.max(e, eb));
+  if (w > 0) landH = Math.max(0.16, landH + w * (EX * 0.45 * Math.max(0, e - HIGH_T) + EX * 1.0 * (e - eb)));
   return -0.8 + (landH + 0.8) * s;
 }
 const elevMeters = (lat, lon) => { sampleLE(lat, lon, _s); return _s.land < 0.5 ? 0 : Math.max(0, _s.elev * 25); };
@@ -1058,7 +1079,7 @@ function openBook(tab) {
     html += `<ol class="mlist">${MISSIONS.map((m, i) => `<li class="${i < save.mission ? 'done' : i === save.mission ? 'cur' : ''}">${i < save.mission ? '✅' : i === save.mission ? '👉' : '⬜'} ${esc(m.title)}</li>`).join('')}</ol>`;
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
-      <p>땅의 색은 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶은 것이고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * R * 6371) / (R * 8.85) / 10) * 10}배 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
+      <p>땅의 색은 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶은 것이고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * R * 6371) / (R * 8.85) / 10) * 10}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
       <h3>지도 색 읽기</h3><div class="stamps">${CLIMATES.map((x) => x.id).map((c) => `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}</div>`).join('')}</div>
       <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 그래프와 명소 설명은 학습용으로 단순화한 값이에요.</p>
