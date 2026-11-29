@@ -84,8 +84,21 @@ let rngSeed = 12345;
 const rnd = () => { rngSeed = (Math.imul(rngSeed, 1664525) + 1013904223) | 0; return (rngSeed >>> 0) / 4294967296; };
 
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const KRGB = CLASSES.map((c) => hex(KOPPEN_COLOR[c] || '#cccccc'));
-const kname = (code) => (KOPPEN_INFO[code] ? KOPPEN_INFO[code].ko : code);
+// 쾨펜 31가지 → 학교에서 배우는 14가지 기후 (해발 약 2,000m 이상은 고산 기후)
+const HIGH_E = Math.round(HIGHLAND_M / 25);
+const KLIM = CLASSES.map((c) => KOPPEN_TO_CLIMATE[c]);
+const CRGB = Object.fromEntries(CLIMATES.map((c) => [c.id, hex(c.color)]));
+function climateOfCell(ci, lat) {
+  const k = KC[ci]; if (!k) return '';
+  const id = KLIM[k - 1];
+  return id !== 'EF' && Math.abs(lat) < 60 && ELEV[ci] >= HIGH_E ? 'H' : id;
+}
+const climateAt = (lat, lon) => climateOfCell(cell(lat, lon), lat);
+const kname = (id) => (CLIMATE[id] ? CLIMATE[id].ko : id);
+// 예전 기록(쾨펜 31가지 도장)을 새 14가지로 옮겨요
+for (const key of Object.keys(save.stamps)) {
+  if (!CLIMATE[key]) { const nk = KOPPEN_TO_CLIMATE[key]; if (nk && !save.stamps[nk]) save.stamps[nk] = save.stamps[key]; delete save.stamps[key]; }
+}
 
 // ---------------------------------------------------------------- 지명
 function oceanName(lat, lon) {
@@ -182,10 +195,10 @@ function makeLandCanvas() {
       else {
         const jx = (vnoise(dx * 0.35, dy * 0.35) - 0.5) * 2.4 + (vnoise(dx * 1.3 + 50, dy * 1.3) - 0.5) * 0.9;
         const jy = (vnoise(dx * 0.35 + 91, dy * 0.35 + 17) - 0.5) * 2.4 + (vnoise(dx * 1.3, dy * 1.3 + 77) - 0.5) * 0.9;
-        let k = KC[clampY(Math.floor(dy + jy)) * WW + wrapX(Math.floor(dx + jx))] || k0;
-        const c = KRGB[k - 1]; r = c[0]; gg = c[1]; b = c[2];
+        const cj = clampY(Math.floor(dy + jy)) * WW + wrapX(Math.floor(dx + jx));
+        const code = climateOfCell(KC[cj] ? cj : ci, lat);
+        const c = CRGB[code]; r = c[0]; gg = c[1]; b = c[2];
         const e = ELEV[ci] / 248;
-        const code = CLASSES[k - 1];
         if (code !== 'EF') {
           const rm = smooth(0.3, 0.62, e) * 0.75;
           r += (ROCK[0] - r) * rm; gg += (ROCK[1] - gg) * rm; b += (ROCK[2] - b) * rm;
@@ -759,19 +772,9 @@ const wTex = { rain: dotTex('rain'), dot: dotTex('dot') };
 const wMat = new THREE.PointsMaterial({ size: 0.35, map: wTex.dot, transparent: true, depthWrite: false, opacity: 0 });
 const wPts = new THREE.Points(wGeo, wMat); wPts.frustumCulled = false; weather.add(wPts);
 let wKind = 'none', wAmt = 0, wTarget = 0;
-function weatherFor(code, lat) {
-  if (!code) return ['none', 0];
-  if (code === 'Af') return ['rain', 0.9];
-  if (code === 'Am') return ['rain', 0.6];
-  if (code === 'Aw' || code === 'As') return ['rain', 0.2];
-  if (code === 'BWh' || code === 'BWk') return ['dust', 0.55];
-  if (code === 'BSh' || code === 'BSk') return ['dust', 0.2];
-  if (code === 'Cfb' || code === 'Cfc') return ['rain', 0.3];
-  if (code === 'Cfa' || code[1] === 'w' && code[0] === 'C') return ['rain', 0.15];
-  if (code[0] === 'D') return ['snow', code[2] === 'c' || code[2] === 'd' ? 0.6 : 0.35];
-  if (code === 'ET') return ['snow', 0.5];
-  if (code === 'EF') return ['blizzard', 1.0];
-  return ['none', 0];
+function weatherFor(code) {
+  return ({ Af: ['rain', 0.9], Am: ['rain', 0.6], Aw: ['rain', 0.2], BW: ['dust', 0.55], BS: ['dust', 0.2], Cfb: ['rain', 0.3], Cfa: ['rain', 0.15], Cw: ['rain', 0.15],
+    Dw: ['snow', 0.35], Df: ['snow', 0.5], ET: ['snow', 0.5], EF: ['blizzard', 1.0], H: ['snow', 0.3] })[code] || ['none', 0];
 }
 
 // ---------------------------------------------------------------- 상태
@@ -839,7 +842,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 function fmtLat(lat) { return `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}`; }
 function fmtLon(lon) { return `${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`; }
 const kmStr = (km) => (km < 1 ? '바로 앞' : `${Math.round(km).toLocaleString('ko-KR')} km`);
-const kChip = (code) => `background:${KOPPEN_COLOR[code] || '#ddd'}`;
+const kChip = (code) => `background:${CLIMATE[code] ? CLIMATE[code].color : '#ddd'}`;
 
 function climograph(cg) {
   const c = CLIMO[cg]; if (!c) return '';
@@ -874,7 +877,7 @@ function terrainLabel(lat, lon, code, m) {
 }
 function updateHere() {
   const lat = dirLat(P), lon = dirLon(P), ci = cell(lat, lon);
-  const k = KC[ci], code = k ? CLASSES[k - 1] : '';
+  const code = climateOfCell(ci, lat);
   const onWater = mode === 'boat' || (ballooning && hDir(P) < 0);
   here.lat = lat; here.lon = lon; here.onWater = onWater;
   here.code = onWater ? '' : code;
@@ -889,7 +892,7 @@ function updateHere() {
   if (here.code) {
     chip.textContent = here.code; chip.style.cssText = kChip(here.code);
     $('#lKname').textContent = kname(here.code);
-    $('#lKdesc').textContent = (GROUP_INFO[here.code[0]].emoji + ' ') + KOPPEN_INFO[here.code].d;
+    $('#lKdesc').textContent = (GROUP_INFO[climateGroup(here.code)].emoji + ' ') + CLIMATE[here.code].d;
   } else {
     chip.textContent = '바다'; chip.style.cssText = 'background:#7fd4ec';
     $('#lKname').textContent = '해양';
@@ -899,27 +902,26 @@ function updateHere() {
   // 옷차림
   let of = 'mild';
   if (here.code) {
-    const gch = here.code[0];
-    of = gch === 'A' ? 'hot' : gch === 'B' ? 'dry' : gch === 'C' ? 'mild' : gch === 'D' ? 'cold' : 'polar';
-    if (here.elev >= 2800 && gch !== 'E') of = 'alpine';
+    const gch = climateGroup(here.code);
+    of = { A: 'hot', B: 'dry', C: 'mild', D: 'cold', E: 'polar', H: 'alpine' }[gch];
   } else if (Math.abs(lat) > 60) of = 'polar';
   else of = outfit || 'mild';
   setOutfit(of);
   $('#lOutfit').textContent = OUTFITS[of].label;
   // 날씨
-  const [kind, amt] = weatherFor(here.code, lat);
+  const [kind, amt] = weatherFor(here.code);
   if (kind !== wKind) { wKind = kind; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(kind === 'dust' ? '#e6c48a' : kind === 'rain' ? '#d8ecff' : '#ffffff'); wMat.size = kind === 'rain' ? 0.5 : kind === 'dust' ? 0.3 : 0.32; wMat.needsUpdate = true; }
   wTarget = amt;
   // 도장
   if (here.code && !save.stamps[here.code]) {
     save.stamps[here.code] = Date.now(); persist(); sfx.stamp();
-    toast(`🌈 새 기후 도장! <b style="${kChip(here.code)};padding:0 6px;border-radius:6px">${here.code}</b> ${esc(kname(here.code))}`, GROUP_INFO[here.code[0]].rule);
+    toast(`🌈 새 기후 도장! <b style="${kChip(here.code)};padding:0 6px;border-radius:6px">${here.code}</b> ${esc(kname(here.code))}`, CLIMATE[here.code].rule);
     updateStats();
   }
 }
 function updateStats() {
   $('#sStar').textContent = Object.keys(save.stars).length;
-  $('#sStamp').textContent = Object.keys(save.stamps).filter((c) => CLASSES.includes(c)).length;
+  $('#sStamp').textContent = Object.keys(save.stamps).filter((c) => CLIMATE[c]).length;
   $('#sVisit').textContent = Object.keys(save.visited).length;
   $('#sVisitMax').textContent = LANDMARKS.length;
 }
@@ -985,13 +987,13 @@ function openCard(lm) {
   openLm = lm; paused = true;
   const first = !save.visited[lm.id];
   if (first) { save.visited[lm.id] = Date.now(); persist(); updateStats(); refreshLandmarkLook(lm); }
-  const ci = cell(lm.lat, lm.lon), k = KC[ci], code = k ? CLASSES[k - 1] : '';
+  const code = climateAt(lm.lat, lm.lon), gi = code ? GROUP_INFO[climateGroup(code)] : null;
   const em = Math.round(elevMeters(lm.lat, lm.lon) / 50) * 50;
   const done = !!save.stars[lm.id];
   $('#cardSheet').innerHTML = `
     <button class="btn close" data-close aria-label="닫기">✕</button>
     <div class="lmhead"><div class="em">${lm.emoji}</div><div><h2 id="cName">${esc(lm.name)}</h2><div class="ct">${esc(lm.country)} · ${fmtLat(lm.lat)} ${fmtLon(lm.lon)}</div></div></div>
-    <div class="facts">${code ? `<span style="${kChip(code)}">${code} ${esc(kname(code))}</span>` : ''}<span>⛰ 해발 약 ${em.toLocaleString('ko-KR')}m</span><span>${GROUP_INFO[code[0]] ? GROUP_INFO[code[0]].emoji + ' ' + GROUP_INFO[code[0]].name : ''}</span></div>
+    <div class="facts">${code ? `<span style="${kChip(code)}">${code} ${esc(kname(code))}</span>` : ''}<span>⛰ 해발 약 ${em.toLocaleString('ko-KR')}m</span>${gi && code !== 'H' ? `<span>${gi.emoji} ${gi.name}</span>` : ''}</div>
     <p>${esc(lm.body)}</p>
     ${lm.note ? `<div class="note">💡 ${esc(lm.note)}</div>` : ''}
     ${lm.cg ? climograph(lm.cg) : ''}
@@ -1034,13 +1036,13 @@ function openBook(tab) {
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   if (bookTab === 'k') {
     const n = Object.keys(save.stamps).length;
-    html += `<p>지금까지 <b>${n}</b> / 31가지 기후를 밟았어요. 쾨펜 기후 구분은 기온과 강수량으로 세계 기후를 나눠요.</p>`;
-    for (const gk of 'ABCDE') {
+    html += `<p>지금까지 <b>${n}</b> / ${CLIMATES.length}가지 기후를 밟았어요. 기온과 강수량으로 나눈 쾨펜 기후 구분에, 높은 산지의 고산 기후를 더했어요.</p>`;
+    for (const gk of 'ABCDEH') {
       const gi = GROUP_INFO[gk];
       html += `<div class="ggroup">${gi.emoji} ${gk} ${gi.name}<small>${gi.rule}</small></div><div class="note" style="margin:4px 0 6px">${gi.life}</div><div class="stamps">`;
-      for (const c of KOPPEN_ORDER.filter((c) => c[0] === gk)) {
+      for (const c of CLIMATES.map((x) => x.id).filter((c) => climateGroup(c) === gk)) {
         const got = !!save.stamps[c];
-        html += `<div class="stamp ${got ? '' : 'no'}"><b style="${kChip(c)}">${c}</b>${got ? '' : '❔ '}${esc(kname(c))}<br><span style="color:#8a7563">${esc(KOPPEN_INFO[c].d)}</span></div>`;
+        html += `<div class="stamp ${got ? '' : 'no'}"><b style="${kChip(c)}">${c}</b>${got ? '' : '❔ '}${esc(kname(c))}<br><span style="color:#5b4636">${esc(CLIMATE[c].rule)}</span><br><span style="color:#8a7563">${esc(CLIMATE[c].d)}</span></div>`;
       }
       html += `</div>`;
     }
@@ -1056,9 +1058,9 @@ function openBook(tab) {
     html += `<ol class="mlist">${MISSIONS.map((m, i) => `<li class="${i < save.mission ? 'done' : i === save.mission ? 'cur' : ''}">${i < save.mission ? '✅' : i === save.mission ? '👉' : '⬜'} ${esc(m.title)}</li>`).join('')}</ol>`;
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
-      <p>땅의 색은 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료, 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * R * 6371) / (R * 8.85) / 10) * 10}배 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
+      <p>땅의 색은 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶은 것이고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * R * 6371) / (R * 8.85) / 10) * 10}배 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
-      <h3>지도 색 읽기</h3><div class="stamps">${KOPPEN_ORDER.filter((c, i) => 'Af Aw BWh BSk Csa Cfa Cfb Dwa Dfc ET EF'.split(' ').includes(c)).map((c) => `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}</div>`).join('')}</div>
+      <h3>지도 색 읽기</h3><div class="stamps">${CLIMATES.map((x) => x.id).map((c) => `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}</div>`).join('')}</div>
       <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 그래프와 명소 설명은 학습용으로 단순화한 값이에요.</p>
       <div class="actions"><button class="btn" data-resetall>진행 기록 지우기</button></div>`;
   }
@@ -1081,8 +1083,8 @@ const miniBase = (() => {
   const cv = document.createElement('canvas'); cv.width = 440; cv.height = 220; const g = cv.getContext('2d');
   const im = g.createImageData(440, 220), d = im.data, sea = hex('#4aa3e6'), ice = hex('#dfeef6');
   for (let y = 0; y < 220; y++) for (let x = 0; x < 440; x++) {
-    const lat = 90 - ((y + 0.5) / 220) * 180, lon = -180 + ((x + 0.5) / 440) * 360, k = KC[cell(lat, lon)];
-    const c = k ? KRGB[k - 1] : isSeaIce(lat, lon) ? ice : sea, o = (y * 440 + x) * 4;
+    const lat = 90 - ((y + 0.5) / 220) * 180, lon = -180 + ((x + 0.5) / 440) * 360, cl = climateAt(lat, lon);
+    const c = cl ? CRGB[cl] : isSeaIce(lat, lon) ? ice : sea, o = (y * 440 + x) * 4;
     d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
   }
   g.putImageData(im, 0, 0);
@@ -1117,7 +1119,7 @@ mini.addEventListener('pointerdown', (e) => {
   if (best && bd < 16) setWaypoint(best.dir, best.name);
   else {
     const k = KC[cell(lat, lon)];
-    setWaypoint(llDir(lat, lon, new THREE.Vector3()), k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${CLASSES[k - 1]})` : oceanName(lat, lon));
+    setWaypoint(llDir(lat, lon, new THREE.Vector3()), k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
   }
 });
 
@@ -1191,7 +1193,7 @@ function globeClick(x, y) {
   let best = null, bd = Math.cos(4 * DEG);
   for (const lm of LANDMARKS) { const dd = lm.dir.dot(hit); if (dd > bd) { bd = dd; best = lm; } }
   if (best) setWaypoint(best.dir, best.name);
-  else { const lat = dirLat(hit), lon = dirLon(hit), k = KC[cell(lat, lon)]; setWaypoint(hit, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${CLASSES[k - 1]})` : oceanName(lat, lon)); }
+  else { const lat = dirLat(hit), lon = dirLon(hit), k = KC[cell(lat, lon)]; setWaypoint(hit, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon)); }
   toast(`📍 목적지를 정했어요: ${esc(waypoint.name)}`, '🌍 버튼을 눌러 다시 걸어가요');
 }
 function turn(a) {
