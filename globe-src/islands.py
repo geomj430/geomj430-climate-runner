@@ -8,11 +8,12 @@ import json, math, os
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
+# 울릉도와 독도는 한 덩어리로 보이지 않도록 사이에 바다 칸을 2칸(약 0.5°) 이상 남겨요. 독도는 그래서 중심을 동쪽으로 조금 옮겼어요.
 # 이름, 중심 위도, 경도, 남북 반지름(°), 동서 반지름(°), 가장 높은 곳(m), 쾨펜 기후, 나라 이름
 ISLANDS = [
     ("제주도", 33.37, 126.55, 0.34, 0.62, 1950, "Cfa", "South Korea"),
-    ("울릉도", 37.49, 130.86, 0.38, 0.40, 984, "Cfa", "South Korea"),
-    ("독도", 37.24, 131.87, 0.30, 0.32, 169, "Cfa", "South Korea"),
+    ("울릉도", 37.50, 130.875, 0.42, 0.42, 984, "Cfa", "South Korea"),
+    ("독도", 37.25, 132.125, 0.30, 0.30, 169, "Cfa", "South Korea"),
 ]
 def main():
     meta = json.load(open(os.path.join(HERE, 'meta.json'), encoding='utf-8'))
