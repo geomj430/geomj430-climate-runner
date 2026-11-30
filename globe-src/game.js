@@ -116,6 +116,9 @@ function climateOfCell(ci, lat) {
   return id !== 'EF' && Math.abs(lat) < 60 && ELEV[ci] >= HIGH_E ? 'H' : id;
 }
 const climateAt = (lat, lon) => climateOfCell(cell(lat, lon), lat);
+// 나무 없는 바위섬 (독도: 동도·서도). 게임 속 독도 위치(islands.py)와 맞춰요
+const ROCKY_ISLES = [{ lat: 37.25, lon: 132.125, r: 0.42 }];
+const isRockyIsle = (lat, lon) => ROCKY_ISLES.some((q) => Math.abs(lat - q.lat) < q.r && Math.abs(lon - q.lon) < q.r);
 const kname = (id) => (CLIMATE[id] ? CLIMATE[id].ko : id);
 // 예전 기록(쾨펜 31가지 도장)을 새 14가지로 옮겨요
 for (const key of Object.keys(save.stamps)) {
@@ -219,7 +222,7 @@ function makeLandCanvas() {
         const jy = (vnoise(dx * 0.35 + 91, dy * 0.35 + 17) - 0.5) * 2.4 + (vnoise(dx * 1.3, dy * 1.3 + 77) - 0.5) * 0.9;
         const cj = clampY(Math.floor(dy + jy)) * WW + wrapX(Math.floor(dx + jx));
         const code = climateOfCell(KC[cj] ? cj : ci, lat);
-        const c = CRGB[code]; r = c[0]; gg = c[1]; b = c[2];
+        const c = isRockyIsle(lat, lon) ? hex(vnoise(dx * 2, dy * 2) > 0.5 ? '#8b8d94' : '#9c9ea5') : CRGB[code]; r = c[0]; gg = c[1]; b = c[2];
         const e = ELEV[ci] / 248;
         if (code !== 'EF') {
           const rm = smooth(0.3, 0.62, e) * 0.75;
@@ -472,7 +475,7 @@ function addTrees() {
     v.set(s * Math.cos(t), u, s * Math.sin(t));
     const lat = dirLat(v), lon = dirLon(v);
     const ci = cell(lat, lon), k = KC[ci];
-    if (!k) continue;
+    if (!k || isRockyIsle(lat, lon)) continue;
     const code = CLASSES[k - 1], spec = VEG[code]; if (!spec || !spec.length) continue;
     const e = ELEV[ci] / 248; if (e > 0.78 && code !== 'EF') continue;
     let tot = 0; for (const sp of spec) tot += sp[1];
@@ -765,6 +768,14 @@ for (const lm of LANDMARKS) {
   lm.label = makeLabel(lm.name, lm.emoji); lm.label.position.set(0, 4.2, 0); g.add(lm.label);
   lm.icon = makeEmoji(lm.emoji, '#e6a23c'); lm.icon.position.set(0, 4.5, 0); lm.icon.visible = false; g.add(lm.icon);
   lm.group = g;
+}
+// 독도의 두 바위섬(동도·서도)과 둘레의 작은 바위
+for (const q of ROCKY_ISLES) {
+  const g = new THREE.Group();
+  part(g, G.cone(1.0, 2.3, 6), '#868890', -0.9, 1.0, 0.1); part(g, G.dode(0.55), '#9c9ea5', -0.5, 0.25, 0.7);
+  part(g, G.cone(0.85, 1.7, 6), '#7f8188', 1.0, 0.75, -0.3); part(g, G.dode(0.4), '#8b8d94', 1.5, 0.2, 0.5);
+  for (const [x, z, r] of [[0.1, 1.4, 0.25], [-1.8, -0.6, 0.3], [2.1, -1.0, 0.22], [0.2, -1.5, 0.2]]) part(g, G.dode(r), '#9c9ea5', x, r * 0.5, z);
+  placeOnGlobe(g, q.lat, q.lon, -0.1, 0.4); scene.add(g);
 }
 function refreshLandmarkLook(lm) {
   const st = save.stars[lm.id], vi = save.visited[lm.id];
