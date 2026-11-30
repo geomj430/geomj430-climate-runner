@@ -176,6 +176,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .subform input{flex:1;min-width:120px;font:16px var(--body);padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink)}
 .subform input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .subform select{font:16px var(--body);padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink)}
+.rankmsg{font:18px var(--display);color:var(--leafD)}
 .lb .sch{flex:none;font:12px var(--display);padding:2px 8px;border-radius:999px;background:#fff;border:2px solid var(--line);color:var(--muted)}
 .submit{margin:0;font-size:13px;color:var(--leafD);min-height:1em}
 @media (max-width:640px){.dexzone ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -2515,7 +2516,7 @@ function saveLocal(mode, nick, score, school) {
   arr.sort((a, c) => Number(c.score) - Number(a.score)); b[mode] = arr.slice(0, 200);
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(b)); return true; } catch (e) { return false; }
 }
-async function loadLB() {
+async function loadLB() { // returns when the board is shown
   const bySchool = rows => rows.filter(r => !lbSchool || rowSchool(r) === lbSchool).slice(0, 30);
   if (!ONLINE) { LB = bySchool(localBoard()[lbMode] || []); lbState = 'local'; renderLB(); return; }
   lbState = 'loading'; renderLB();
@@ -2556,9 +2557,9 @@ async function submitScore(ev) {
   if (!SCHOOLS.includes(school)) { el.textContent = '소속을 골라 주세요.'; $('schoolInput').focus(); return; }
   if (!nick) { el.textContent = '닉네임을 1~12자로 적어 주세요.'; $('nickInput').focus(); return; }
   try { localStorage.setItem('climate-run-nick', nick); localStorage.setItem('climate-run-school', school); } catch (e) {}
-  if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; return; }
+  if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
   $('subBtn').disabled = true; el.textContent = '순위표에 올리는 중이에요…';
-  try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score) }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; }
+  try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score) }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
   catch (e) { $('subBtn').disabled = false; el.textContent = e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
 }
 function drawCardArt(c, id, k, has) {
@@ -3052,12 +3053,21 @@ blurAfter('muteBtn', () => { muted = !muted; $('muteBtn').textContent = muted ? 
 let returnTo = 'menu';
 $('qA').addEventListener('click', () => answerQuiz('up')); $('qB').addEventListener('click', () => answerQuiz('down')); $('qGo').addEventListener('click', closeQuiz);
 function openDex(from) { returnTo = from; show('dexMenu'); renderDex(); }
-function openLB(from) { returnTo = from; show('lbMenu'); loadLB(); }
+function openLB(from) { returnTo = from; $('lbStatus').classList.remove('rankmsg'); show('lbMenu'); return loadLB(); }
+/* Right after posting a score: open the leaderboard for that course, scroll to the player's row and say the rank. */
+async function showMyRank(mode, nick, school) {
+  lbMode = mode; lbSchool = ''; $('lbModeSel').value = mode; $('lbSchoolSel').value = '';
+  await openLB('overMenu');
+  const me = nick.toLowerCase(), i = LB.findIndex(r => String(r.nickname).toLowerCase() === me && (lbOldServer || rowSchool(r) === school)), st = $('lbStatus');
+  if (i >= 0) { const li = $('lbList').children[i]; if (li) { li.classList.add('me'); li.scrollIntoView({ block: 'nearest' }); }
+    st.classList.add('rankmsg'); st.textContent = `${nick} 님은 ${mode === 'full' ? '전체 기후 일주' : ZONES.find(z => z.id === mode).name + ' 기후'} 순위 ${i + 1}위예요!` + (i === 0 ? ' 👑' : ''); }
+  else if (lbState === 'ok' || lbState === 'local') st.classList.add('rankmsg'), st.textContent = `${nick} 님의 기록이 올라갔어요. 아직 상위 30위 안에는 없어요. 다시 도전해 봐요!`;
+}
 $('subForm').addEventListener('submit', submitScore);
 if (!ONLINE) $('lbNote').textContent = '인터넷 순위표가 연결되지 않아서 이 기기(브라우저)에 저장된 기록을 보여줘요. 같은 컴퓨터에서 한 사람들끼리 겨룰 수 있어요.';
 $('lbRefresh').addEventListener('click', e => { e.currentTarget.blur(); loadLB(); });
 $('lbModeSel').innerHTML = '<option value="full">전체 기후 일주</option>' + ZONES.map(z => `<option value="${z.id}">${z.name} 기후만</option>`).join('');
-$('lbModeSel').addEventListener('change', e => { lbMode = e.target.value; loadLB(); });
+$('lbModeSel').addEventListener('change', e => { lbMode = e.target.value; $('lbStatus').classList.remove('rankmsg'); loadLB(); });
 $('schoolInput').insertAdjacentHTML('beforeend', SCHOOLS.map(v => `<option value="${v}">${v}</option>`).join(''));
 $('lbSchoolSel').innerHTML = '<option value="">전체</option>' + SCHOOLS.map(v => `<option value="${v}">${v}</option>`).join('');
 $('lbSchoolSel').addEventListener('change', e => { lbSchool = e.target.value; loadLB(); });
