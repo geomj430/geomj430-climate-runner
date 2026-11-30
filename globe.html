@@ -1836,8 +1836,18 @@ function toggleGlobe() {
 $('#bGlobe').onclick = toggleGlobe;
 $('#bBalloon').onclick = toggleBalloon;
 $('#bBook').onclick = () => openBook();
-$('#zIn').onclick = () => zoom(-1);
-$('#zOut').onclick = () => zoom(1);
+// 확대·축소 버튼: 한 번 누르면 한 단계, 계속 누르고 있으면 최대·최소까지 부드럽게 이어서 움직여요
+let zoomHold = 0, zoomHoldT = 0, zoomHoldLast = 0;
+function zoomSmooth(dir, dt) {
+  const f = Math.exp(dir * dt * 1.5);
+  if (globeView) orbitDist = clamp(orbitDist * f, 140, 520); else camDist = clamp(camDist * f, 4, 60);
+}
+for (const [id, dir] of [['#zIn', -1], ['#zOut', 1]]) {
+  const b = $(id);
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (er) {} zoom(dir); zoomHold = dir; zoomHoldT = 0; });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { zoomHold = 0; });
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
 $('#bSound').onclick = () => { save.sound = !save.sound; persist(); $('#bSound').textContent = save.sound ? '🔊' : '🔇'; };
 $('#bSound').textContent = save.sound ? '🔊' : '🔇';
 $('#tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
@@ -2368,6 +2378,11 @@ function nearLandmarks() {
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, clock.getDelta());
+  if (zoomHold) {
+    // 화면이 느려도 누른 시간만큼 움직이도록 실제 시간을 써요
+    const now2 = performance.now(), rdt = Math.min(0.5, (now2 - (zoomHoldLast || now2)) / 1000); zoomHoldLast = now2;
+    zoomHoldT += rdt; if (zoomHoldT > 0.25) zoomSmooth(zoomHold, rdt);
+  } else zoomHoldLast = 0;
   step(dt);
   rpgUpdate(dt);
   updateCamera(dt);
@@ -2423,7 +2438,7 @@ $('#bStart').onclick = () => {
   updateHere();
   toast(hasProgress ? '다시 만나서 반가워요! 🧭' : '포항에서 출발! 🧭', IS_TOUCH ? '왼쪽 아래를 눌러 움직여요' : 'W·A·S·D 또는 방향키로 움직여요');
 };
-window.__game = { proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, attack, spawnEnemy, enemies, dbg: () => enemies.map((e) => { const to = e.dir.clone().addScaledVector(P, -P.dot(e.dir)).normalize(); return [gdist(e.dir, P).toFixed(2), to.dot(F).toFixed(2), e.hp, paused, atkCd, mode, hDir(e.dir).toFixed(3), e.head.dot(to).toFixed(2), e.dead, e.hitT]; }), getHp: () => hp, openNpc, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, attack, spawnEnemy, enemies, dbg: () => enemies.map((e) => { const to = e.dir.clone().addScaledVector(P, -P.dot(e.dir)).normalize(); return [gdist(e.dir, P).toFixed(2), to.dot(F).toFixed(2), e.hp, paused, atkCd, mode, hDir(e.dir).toFixed(3), e.head.dot(to).toFixed(2), e.dead, e.hitT]; }), getHp: () => hp, openNpc, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
