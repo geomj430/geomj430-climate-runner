@@ -115,9 +115,12 @@ button{cursor:pointer}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .best{margin:0;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
-.stats div{background:#fdf0d5;border-radius:16px;padding:10px 14px}
+.stats div{background:#fdf0d5;border-radius:16px;padding:10px 14px;min-width:0;overflow:hidden;container-type:inline-size}
 .stats dt{font-size:12px;color:var(--muted)}
-.stats dd{margin:4px 0 0;font:26px var(--display);font-variant-numeric:tabular-nums}
+.stats dd{margin:4px 0 0;font:26px var(--display);font-size:min(26px,5.2vw);font-size:clamp(13px,24cqi,26px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.actions .btn{width:100%;min-width:0;padding-left:10px;padding-right:10px;word-break:keep-all}
+.actions #contBtn{grid-column:1/-1}
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .chips li{display:flex;align-items:center;gap:6px;font:14px var(--display);background:#fdf0d5;padding:4px 10px 4px 4px;border-radius:999px}
 .chips .code{width:36px;height:24px;font-size:13px;border-radius:999px}
@@ -181,7 +184,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .lb .sch{flex:none;font:12px var(--display);padding:2px 8px;border-radius:999px;background:#fff;border:2px solid var(--line);color:var(--muted)}
 .submit{margin:0;font-size:13px;color:var(--leafD);min-height:1em}
 @media (max-width:640px){.dexzone ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:560px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:18px;border-radius:22px}}
+@media (max-width:560px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:18px;border-radius:22px}.stats{gap:6px}.stats div{padding:10px}.actions{gap:8px}.actions .btn{font-size:18px}}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 </style>
 
@@ -278,7 +281,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
     <p class="submit" id="oSubmit"></p>
     <p class="note">지나온 기후</p>
     <ul class="chips" id="oZones"></ul>
-    <div class="row">
+    <div class="actions">
       <button id="contBtn" class="btn primary" type="button" hidden>이어하기</button>
       <button id="retryBtn" class="btn primary" type="button">다시 달리기</button>
       <button id="lbBtn2" class="btn" type="button">순위표 보기</button>
