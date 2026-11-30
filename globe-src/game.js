@@ -771,6 +771,131 @@ for (const q of ROCKY_ISLES) {
   for (const [x, z, r] of [[0.02, 0.4, 0.07], [-0.7, -0.2, 0.08], [0.75, -0.35, 0.06]]) part(g, G.dode(r), '#9c9ea5', x, 0.02, z);
   placeOnGlobe(g, q.lat, q.lon, -0.05, 0.4); scene.add(g);
 }
+// ---------------------------------------------------------------- 세계 주요 지형: 이름, 활화산, 최고봉 깃발, 사막 지형물
+const tmpVg = new THREE.Vector3();
+function geoDist(lat, lon, la, lo) { const k = Math.cos(lat * DEG); return Math.hypot(lat - la, (lon - lo) * k); }
+function inLine(lat, lon, line, w) {
+  const k = Math.cos(lat * DEG);
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ay, ax] = line[i], [by, bx] = line[i + 1];
+    const px = lon * k, qx = ax * k, rx = bx * k, dx = rx - qx, dy = by - ay;
+    const t = clamp(((px - qx) * dx + (lat - ay) * dy) / (dx * dx + dy * dy), 0, 1);
+    if (Math.hypot(px - (qx + t * dx), lat - (ay + t * dy)) <= w) return true;
+  }
+  return false;
+}
+function inPoly(lat, lon, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [yi, xi] = poly[i], [yj, xj] = poly[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const inGeo = (lat, lon, g) => (g.line ? inLine(lat, lon, g.line, g.w) : g.poly ? inPoly(lat, lon, g.poly) : Math.hypot((lat - g.ell[0]) / g.ell[2], (lon - g.ell[1]) / g.ell[3]) <= 1);
+const lakeAt = (lat, lon) => GEO_LAKES.find((g) => inGeo(lat, lon, g));
+// 지금 있는 곳의 지형 이름 (가까운 화산·최고봉 → 호수 → 사막 → 산맥 → 고원)
+function geoNameAt(lat, lon) {
+  for (const v of GEO_VOLCANOES) if (geoDist(lat, lon, v.lat, v.lon) < 0.45) return `🌋 ${v.name}(활화산)`;
+  for (const p of GEO_PEAKS) if (geoDist(lat, lon, p.lat, p.lon) < 0.45) return `🚩 ${p.name} ${p.h.toLocaleString('ko-KR')}m(${p.of})`;
+  const lk = lakeAt(lat, lon); if (lk) return `💧 ${lk.name}`;
+  const ds = GEO_DESERTS.find((g) => inGeo(lat, lon, g)); if (ds) return `🏜️ ${ds.name}`;
+  const rg = GEO_RANGES.find((g) => inGeo(lat, lon, g)); if (rg) return `⛰️ ${rg.name}`;
+  const pl = GEO_PLATEAUS.find((g) => inGeo(lat, lon, g)); if (pl) return `🗻 ${pl.name}`;
+  return '';
+}
+// 이름표
+function makeTag(text, bg = '#fff8e7', ink = '#5b4636') {
+  const cv = document.createElement('canvas'); const g = cv.getContext('2d');
+  const font = '40px Jua, "Gowun Dodum", sans-serif';
+  g.font = font; const w = Math.ceil(g.measureText(text).width) + 44; cv.width = w; cv.height = 76;
+  g.font = font; g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 4;
+  g.beginPath(); g.roundRect(3, 4, w - 6, 66, 30); g.fill(); g.stroke();
+  g.fillStyle = ink; g.textBaseline = 'middle'; g.fillText(text, 22, 39);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); sp.scale.set((w / 76) * 0.9, 0.9, 1); sp.renderOrder = 5;
+  return sp;
+}
+const geoTags = [];
+// 활화산: 분화구의 용암 호수와 비탈을 흘러내리는 용암, 피어오르는 연기
+const lavaMat = new THREE.MeshStandardMaterial({ color: '#ff5a1f', emissive: '#ff3d00', emissiveIntensity: 1.3, roughness: 0.6, flatShading: true });
+const smokeMat = new THREE.MeshStandardMaterial({ color: '#b9b3ad', flatShading: true, roughness: 1, transparent: true, opacity: 0.75 });
+anims.push((t) => { lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 3) * 0.35; });
+for (const v of GEO_VOLCANOES) {
+  const g = new THREE.Group();
+  const H = 2.4, rT = 0.42, rB = 1.7;
+  part(g, G.cyl(rT, rB, H, 9), '#5b4a44', 0, H / 2, 0);
+  part(g, G.cyl(rT * 0.95, rT * 0.95, 0.06, 9), '#3a2f2c', 0, H + 0.01, 0);
+  const pool = new THREE.Mesh(G.cyl(rT * 0.75, rT * 0.75, 0.08, 9), lavaMat); pool.position.y = H + 0.02; g.add(pool);
+  for (let k = 0; k < 4; k++) {
+    const a0 = k * 1.65 + hash(v.lat * 10, k) * 0.6, pts = [];
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10, a = a0 + Math.sin(u * 5 + k) * 0.12 * u, r = rT + (rB - rT) * u * (0.55 + 0.35 * hash(k, v.lon * 10));
+      pts.push(new THREE.Vector3(Math.cos(a) * (r + 0.07), H * (1 - u * (0.55 + 0.35 * hash(k, v.lon * 10))) + 0.02, Math.sin(a) * (r + 0.07)));
+    }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.07 + 0.03 * (k % 2), 5), lavaMat); g.add(tube);
+  }
+  const puffs = [];
+  for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(G.ball(0.28, 1), smokeMat); g.add(s); puffs.push(s); }
+  anims.push((t) => puffs.forEach((s, i) => { const f = (t * 0.25 + i / 4) % 1; s.position.set(Math.sin(i * 2 + t * 0.3) * 0.2 * f, H + 0.2 + f * 2.4, f * 0.5); s.scale.setScalar(0.6 + f * 1.6); }));
+  placeOnGlobe(g, v.lat, v.lon, -0.4, hash(v.lat, v.lon) * 6.28); scene.add(g);
+  const tag = makeTag(`🌋 ${v.name}`, '#ffe6d6', '#8a3a1c'); tag.position.y = H + 3.4; g.add(tag); geoTags.push(tag);
+}
+// 최고봉: 정상(둘레에서 가장 높은 곳)에 깃발을 꽂아요
+const flagMat = new THREE.MeshStandardMaterial({ color: '#e63946', side: THREE.DoubleSide, roughness: 0.8, flatShading: true });
+for (const pk of GEO_PEAKS) {
+  let best = -1e9, bl = pk.lat, bo = pk.lon;
+  const k = Math.max(0.2, Math.cos(pk.lat * DEG));
+  for (let dy = -0.4; dy <= 0.4001; dy += 0.05) for (let dx = -0.4; dx <= 0.4001; dx += 0.05) {
+    const la = pk.lat + dy, lo = pk.lon + dx / k, h = hDir(llDir(la, lo, tmpVg));
+    if (h > best) { best = h; bl = la; bo = lo; }
+  }
+  const g = new THREE.Group();
+  part(g, G.cyl(0.035, 0.04, 1.7, 6), '#e9e4da', 0, 0.85, 0);
+  for (const [x, z, r] of [[0.15, 0.1, 0.18], [-0.14, 0.05, 0.15], [0, -0.15, 0.14]]) part(g, G.dode(r), '#9a9ca4', x, 0.08, z);
+  const fg = new THREE.PlaneGeometry(0.85, 0.52, 8, 1); fg.translate(0.425, 0, 0);
+  const flag = new THREE.Mesh(fg, flagMat); flag.position.set(0.03, 1.42, 0); flag.castShadow = true; g.add(flag);
+  const base = fg.attributes.position.array.slice();
+  anims.push((t) => { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 7 - t * 7 + pk.lon) * 0.09 * x); } p.needsUpdate = true; });
+  g.scale.setScalar(1.25);
+  placeOnGlobe(g, bl, bo, -0.05, 0); scene.add(g);
+  const tag = makeTag(`🚩 ${pk.name} ${pk.h.toLocaleString('ko-KR')}m`); tag.position.y = 2.7; g.add(tag); geoTags.push(tag);
+}
+// 사막 지형물: 바람이 만든 모래 언덕(사구)과, 모래바람에 아래쪽이 깎인 버섯바위
+(function () {
+  const dune = (c1, c2) => merge([colored(T(G.sph(1, 10, 4, 0, Math.PI / 2), 0, 0, 0, 1.6, 0.34, 0.75), c1), colored(T(G.sph(1, 8, 3, 0, Math.PI / 2), 0.95, 0, 0.12, 0.85, 0.2, 0.45), c2), colored(T(G.sph(1, 8, 3, 0, Math.PI / 2), -0.95, 0, 0.12, 0.85, 0.2, 0.45), c2)]);
+  const DUNE = { sand: dune('#efcf8f', '#e8c27c'), red: dune('#e0a060', '#d48f52') };
+  const ROCK = merge([colored(T(G.cyl(0.11, 0.2, 0.6, 6), 0, 0.3, 0), '#b07246'), colored(T(G.dode(0.5), 0, 0.72, 0, 1.15, 0.5, 1.0), '#c98b5a')]);
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), sc = new THREE.Vector3();
+  rngSeed = 2024;
+  for (const ds of GEO_DESERTS) {
+    let la0 = 90, la1 = -90, lo0 = 180, lo1 = -180;
+    for (const [la, lo] of ds.poly) { la0 = Math.min(la0, la); la1 = Math.max(la1, la); lo0 = Math.min(lo0, lo); lo1 = Math.max(lo1, lo); }
+    const area = (la1 - la0) * (lo1 - lo0) * Math.cos(((la0 + la1) / 2) * DEG);
+    const wind = rnd() * Math.PI;
+    for (const [kind, geo, n] of [['dune', ds.red ? DUNE.red : DUNE.sand, Math.round(area * 1.5 * (ds.sand || 0))], ['rock', ROCK, Math.round(area * 0.14 * (ds.rock || 0))]]) {
+      if (n < 1) continue;
+      const mats = [];
+      for (let tries = 0; tries < n * 6 && mats.length < n; tries++) {
+        const la = la0 + rnd() * (la1 - la0), lo = lo0 + rnd() * (lo1 - lo0);
+        if (!inPoly(la, lo, ds.poly)) continue;
+        const ci = cell(la, lo); if (!KC[ci] || ELEV[ci] > 120) continue;
+        llDir(la, lo, d); const h = hDir(d); if (h < 0.1) continue;
+        q.setFromUnitVectors(up, d); q2.setFromAxisAngle(up, kind === 'dune' ? wind + (rnd() - 0.5) * 0.5 : rnd() * 6.28); q.multiply(q2);
+        const s = kind === 'dune' ? 1.0 + rnd() * 1.4 : 0.8 + rnd() * 0.7;
+        sc.set(s, kind === 'dune' ? s * (0.7 + rnd() * 0.6) : s, s);
+        mats.push(m4.compose(d.clone().multiplyScalar(R + h - 0.06), q, sc).clone());
+      }
+      if (!mats.length) continue;
+      const im = new THREE.InstancedMesh(geo, mat, mats.length);
+      mats.forEach((m, i) => im.setMatrixAt(i, m));
+      im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = kind === 'rock' && !LOW;
+      scene.add(im); treeMeshes.push(im);
+    }
+  }
+})();
+
 // 목적지 핀, 지구본 보기용 플레이어 표시
 const pin = new THREE.Group(); pin.visible = false; scene.add(pin);
 part(pin, G.cone(0.35, 1.0, 10), '#e63946', 0, 0.5, 0, { r: [Math.PI, 0, 0] }); part(pin, G.ball(0.42, 1), '#e63946', 0, 1.25, 0); part(pin, G.ball(0.16, 1), '#ffffff', 0, 1.25, 0.32, { outline: false });
@@ -895,9 +1020,11 @@ function updateHere() {
   here.lat = lat; here.lon = lon; here.onWater = onWater;
   here.code = onWater ? '' : code;
   here.country = onWater ? '' : countryKo(CT[ci]);
-  here.ocean = onWater ? oceanName(lat, lon) : '';
+  const lake = lakeAt(lat, lon);
+  here.ocean = onWater ? (lake && !straitAt(lat, lon) ? lake.name.replace(/\(.*\)/, '') : oceanName(lat, lon)) : '';
   here.elev = onWater ? 0 : Math.round(elevMeters(lat, lon) / 50) * 50;
-  here.terrain = onWater ? (isSeaIce(lat, lon) ? '바다 얼음(해빙) 사이를 항해 중' : '바다 위를 항해 중') : terrainLabel(lat, lon, code, here.elev);
+  here.terrain = onWater ? (lake ? '호수 위를 항해 중' : isSeaIce(lat, lon) ? '바다 얼음(해빙) 사이를 항해 중' : '바다 위를 항해 중') : terrainLabel(lat, lon, code, here.elev);
+  here.geo = geoNameAt(lat, lon);
   // HUD
   $('#lPlace').textContent = onWater ? `🌊 ${here.ocean}` : `📍 ${here.country || (lat < -60 ? '남극' : '이름 없는 땅')}`;
   $('#lCoord').textContent = `${fmtLat(lat)} ${fmtLon(lon)}`;
@@ -907,11 +1034,12 @@ function updateHere() {
     $('#lKname').textContent = kname(here.code);
     $('#lKdesc').textContent = (GROUP_INFO[climateGroup(here.code)].emoji + ' ') + CLIMATE[here.code].d;
   } else {
-    chip.textContent = '바다'; chip.style.cssText = 'background:#7fd4ec';
-    $('#lKname').textContent = '해양';
-    $('#lKdesc').textContent = '바다는 땅보다 천천히 데워지고 천천히 식어서 둘레 기후를 부드럽게 해 줘요.';
+    const isLake = !!lake && !straitAt(lat, lon);
+    chip.textContent = isLake ? '호수' : '바다'; chip.style.cssText = 'background:#7fd4ec';
+    $('#lKname').textContent = isLake ? '호수' : '해양';
+    $('#lKdesc').textContent = isLake ? '큰 호수는 물이 천천히 데워지고 식어서 호숫가의 기온 변화를 조금 부드럽게 해 줘요.' : '바다는 땅보다 천천히 데워지고 천천히 식어서 둘레 기후를 부드럽게 해 줘요.';
   }
-  $('#lTerrain').textContent = onWater ? here.terrain : `해발 약 ${here.elev.toLocaleString('ko-KR')}m · ${here.terrain}`;
+  $('#lTerrain').innerHTML = esc(onWater ? here.terrain : `해발 약 ${here.elev.toLocaleString('ko-KR')}m · ${here.terrain}`) + (here.geo ? ` · <b class="geo">${esc(here.geo)}</b>` : '');
   // 옷차림
   let of = 'mild';
   if (here.code) {
@@ -1272,6 +1400,7 @@ function updateWorld(dt) {
   for (const f of anims) f(tick);
   const camDistC = camera.position.length();
   const farView = globeView || camDistC > R + 45;
+  for (const tg of geoTags) { const dd = tg.parent.position.distanceTo(player.position); tg.visible = !farView && dd < 45 && dd > 5; }
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
   // 날씨가 짙을수록 안개가 가까워지고 화면 색감이 바뀌어요
