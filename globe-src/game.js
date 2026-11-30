@@ -135,7 +135,7 @@ function climateOfCell(ci, lat) {
 }
 const climateAt = (lat, lon) => climateOfCell(cell(lat, lon), lat);
 // 나무 없는 바위섬 (독도: 동도·서도). 게임 속 독도 위치(islands.py)와 맞춰요
-const ROCKY_ISLES = [{ lat: 37.25, lon: 132.125, r: 0.42 }];
+const ROCKY_ISLES = [{ lat: 37.24, lon: 131.87, r: 0.12 }];   // 독도(실제 위치). 땅 칸 없이 작은 바위섬 모형만 놓아요
 const isRockyIsle = (lat, lon) => ROCKY_ISLES.some((q) => Math.abs(lat - q.lat) < q.r && Math.abs(lon - q.lon) < q.r);
 // 나무를 심지 않는 곳: 제주도(게임 속 제주도 범위, islands.py와 맞춰요)
 const NO_TREE = [{ lat: 33.37, lon: 126.55, rlat: 0.45, rlon: 0.75 }];
@@ -848,13 +848,13 @@ for (const lm of LANDMARKS) {
   lm.icon = makeEmoji(lm.emoji, '#e6a23c'); lm.icon.position.set(0, 4.5, 0); lm.icon.visible = false; g.add(lm.icon);
   lm.group = g;
 }
-// 독도의 두 바위섬(동도·서도)과 둘레의 작은 바위
+// 독도: 바다에서 솟은 작은 바위섬 두 개(서도가 조금 더 높아요)와 둘레의 작은 바위. 울릉도보다 훨씬 작게 그려요
 for (const q of ROCKY_ISLES) {
   const g = new THREE.Group();
-  part(g, G.cone(1.0, 2.3, 6), '#868890', -0.9, 1.0, 0.1); part(g, G.dode(0.55), '#9c9ea5', -0.5, 0.25, 0.7);
-  part(g, G.cone(0.85, 1.7, 6), '#7f8188', 1.0, 0.75, -0.3); part(g, G.dode(0.4), '#8b8d94', 1.5, 0.2, 0.5);
-  for (const [x, z, r] of [[0.1, 1.4, 0.25], [-1.8, -0.6, 0.3], [2.1, -1.0, 0.22], [0.2, -1.5, 0.2]]) part(g, G.dode(r), '#9c9ea5', x, r * 0.5, z);
-  placeOnGlobe(g, q.lat, q.lon, -0.1, 0.4); scene.add(g);
+  part(g, G.cone(0.34, 1.0, 6), '#868890', -0.3, 0.4, 0.05); part(g, G.dode(0.16), '#9c9ea5', -0.42, 0.05, 0.25);
+  part(g, G.cone(0.28, 0.75, 6), '#7f8188', 0.32, 0.27, -0.08); part(g, G.dode(0.12), '#8b8d94', 0.5, 0.04, 0.18);
+  for (const [x, z, r] of [[0.02, 0.4, 0.07], [-0.7, -0.2, 0.08], [0.75, -0.35, 0.06]]) part(g, G.dode(r), '#9c9ea5', x, 0.02, z);
+  placeOnGlobe(g, q.lat, q.lon, -0.05, 0.4); scene.add(g);
 }
 function refreshLandmarkLook(lm) {
   const st = save.stars[lm.id], vi = save.visited[lm.id];
