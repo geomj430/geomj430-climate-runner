@@ -39,6 +39,24 @@ await new Promise((res, rej) => {
   img.onerror = rej;
   img.src = WORLD_PNG;
 });
+// landcover.png: 위성 사진(여름)에서 뽑은 실제 식생 색
+const LC = new Uint8Array(WW * WH * 3);
+await new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = WW; cv.height = WH;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, WW, WH).data;
+    for (let i = 0; i < WW * WH; i++) { LC[i * 3] = d[i * 4]; LC[i * 3 + 1] = d[i * 4 + 1]; LC[i * 3 + 2] = d[i * 4 + 2]; }
+    res();
+  };
+  img.onerror = rej;
+  img.src = LANDCOVER_PNG;
+});
+const lcColor = (ci) => [LC[ci * 3], LC[ci * 3 + 1], LC[ci * 3 + 2]];
+// 초록빛이 강할수록 식물이 많은 곳이에요(나무 밀도에 써요)
+const greenness = (ci) => { const r = LC[ci * 3], g = LC[ci * 3 + 1], b = LC[ci * 3 + 2]; return (g - Math.max(r, b)) / 255; };
 const CLASSES = WORLD_META.classes, COUNTRIES = WORLD_META.countries;
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -121,6 +139,8 @@ const ROCKY_ISLES = [{ lat: 37.25, lon: 132.125, r: 0.42 }];
 const isRockyIsle = (lat, lon) => ROCKY_ISLES.some((q) => Math.abs(lat - q.lat) < q.r && Math.abs(lon - q.lon) < q.r);
 const kname = (id) => (CLIMATE[id] ? CLIMATE[id].ko : id);
 // 예전 기록(쾨펜 31가지 도장)을 새 14가지로 옮겨요
+// 기후 도장 미션(14번째)을 없앴어요: 그 뒤 미션 번호를 한 칸 당겨요
+if (!save.mv) { if (save.mission > 13) save.mission--; save.mv = 2; }
 for (const key of Object.keys(save.stamps)) {
   if (!CLIMATE[key]) { const nk = KOPPEN_TO_CLIMATE[key]; if (nk && !save.stamps[nk]) save.stamps[nk] = save.stamps[key]; delete save.stamps[key]; }
 }
@@ -222,10 +242,11 @@ function makeLandCanvas() {
         const jy = (vnoise(dx * 0.35 + 91, dy * 0.35 + 17) - 0.5) * 2.4 + (vnoise(dx * 1.3, dy * 1.3 + 77) - 0.5) * 0.9;
         const cj = clampY(Math.floor(dy + jy)) * WW + wrapX(Math.floor(dx + jx));
         const code = climateOfCell(KC[cj] ? cj : ci, lat);
-        const c = isRockyIsle(lat, lon) ? hex(vnoise(dx * 2, dy * 2) > 0.5 ? '#8b8d94' : '#9c9ea5') : CRGB[code]; r = c[0]; gg = c[1]; b = c[2];
+        // 땅 색: 기후가 아니라 위성 사진에서 본 실제 식생 색을 써요
+        const c = isRockyIsle(lat, lon) ? hex(vnoise(dx * 2, dy * 2) > 0.5 ? '#8b8d94' : '#9c9ea5') : lcColor(KC[cj] ? cj : ci); r = c[0]; gg = c[1]; b = c[2];
         const e = ELEV[ci] / 248;
         if (code !== 'EF') {
-          const rm = smooth(0.3, 0.62, e) * 0.75;
+          const rm = smooth(0.45, 0.75, e) * 0.35;
           r += (ROCK[0] - r) * rm; gg += (ROCK[1] - gg) * rm; b += (ROCK[2] - b) * rm;
           const sm = smooth(0.74, 0.84, e + (vnoise(dx * 0.8, dy * 0.8) - 0.5) * 0.08);
           r += (SNOW[0] - r) * sm; gg += (SNOW[1] - gg) * sm; b += (SNOW[2] - b) * sm;
@@ -479,7 +500,9 @@ function addTrees() {
     const code = CLASSES[k - 1], spec = VEG[code]; if (!spec || !spec.length) continue;
     const e = ELEV[ci] / 248; if (e > 0.78 && code !== 'EF') continue;
     let tot = 0; for (const sp of spec) tot += sp[1];
-    const dens = Math.min(1, tot) * (code === 'EF' ? 1 : 1 - smooth(0.5, 0.78, e));
+    // 위성 사진에서 초록빛이 강한 곳일수록 나무가 많아요
+    const gr = greenness(ci), vegMul = code === 'EF' ? 1 : 0.12 + 1.1 * smooth(-0.12, 0.12, gr);
+    const dens = Math.min(1, tot * vegMul) * (code === 'EF' ? 1 : 1 - smooth(0.5, 0.78, e));
     if (rnd() > dens) continue;
     sampleLE(lat, lon, _s); if (_s.land < 0.9) continue;
     let pick = rnd() * tot, type = spec[0][0];
@@ -949,12 +972,6 @@ function updateHere() {
   const [kind, amt] = weatherFor(here.code);
   if (kind !== wKind) { wKind = kind; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(kind === 'dust' ? '#e6c48a' : kind === 'rain' ? '#d8ecff' : '#ffffff'); wMat.size = kind === 'rain' ? 0.5 : kind === 'dust' ? 0.3 : 0.32; wMat.needsUpdate = true; }
   wTarget = amt;
-  // 도장
-  if (here.code && !save.stamps[here.code]) {
-    save.stamps[here.code] = Date.now(); persist(); sfx.stamp();
-    toast(`🌈 새 기후 도장! <b style="${kChip(here.code)};padding:0 6px;border-radius:6px">${here.code}</b> ${esc(kname(here.code))}`, CLIMATE[here.code].rule);
-    updateStats();
-  }
 }
 function updateStats() {
   if (window.__rpgReady) {
@@ -964,7 +981,6 @@ function updateStats() {
     $('#sXp').style.width = Math.round((save.xp / xpNeed(save.lv)) * 100) + '%';
   }
   $('#sStar').textContent = Object.keys(save.stars).length;
-  $('#sStamp').textContent = Object.keys(save.stamps).filter((c) => CLIMATE[c]).length;
   $('#sVisit').textContent = Object.keys(save.visited).length;
   $('#sVisitMax').textContent = LANDMARKS.length;
 }
@@ -1077,18 +1093,16 @@ function closeCard() { $('#card').hidden = true; openLm = null; npcLm = null; pa
 let bookTab = 'k';
 function openBook(tab) {
   if (tab) bookTab = tab; paused = true;
-  const tabs = [['k', '🌈 기후 도장'], ['lm', '🏛 문화 명소'], ['q', '📜 의뢰'], ['e', '👾 몬스터'], ['m', '🏅 미션'], ['i', 'ℹ️ 정보']];
+  const tabs = [['k', '🌈 기후'], ['lm', '🏛 문화 명소'], ['q', '📜 의뢰'], ['e', '👾 몬스터'], ['m', '🏅 미션'], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   if (bookTab === 'k') {
-    const n = Object.keys(save.stamps).length;
-    html += `<p>지금까지 <b>${n}</b> / ${CLIMATES.length}가지 기후를 밟았어요. 기온과 강수량으로 나눈 쾨펜 기후 구분에, 높은 산지의 고산 기후를 더했어요.</p>`;
+    html += `<p>세계의 기후를 ${CLIMATES.length}가지로 나눠요. 기온과 강수량으로 나눈 쾨펜 기후 구분에, 높은 산지의 고산 기후를 더했어요. 걸어가면 왼쪽 위에 지금 있는 곳의 기후가 나와요.</p>`;
     for (const gk of 'ABCDEH') {
       const gi = GROUP_INFO[gk];
       html += `<div class="ggroup">${gi.emoji} ${gk} ${gi.name}<small>${gi.rule}</small></div><div class="note" style="margin:4px 0 6px">${gi.life}</div><div class="stamps">`;
       for (const c of CLIMATES.map((x) => x.id).filter((c) => climateGroup(c) === gk)) {
-        const got = !!save.stamps[c];
-        html += `<div class="stamp ${got ? '' : 'no'}"><b style="${kChip(c)}">${c}</b>${got ? '' : '❔ '}${esc(kname(c))}<br><span style="color:#5b4636">${esc(CLIMATE[c].rule)}</span><br><span style="color:#8a7563">${esc(CLIMATE[c].d)}</span></div>`;
+        html += `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}<br><span style="color:#5b4636">${esc(CLIMATE[c].rule)}</span><br><span style="color:#8a7563">${esc(CLIMATE[c].d)}</span></div>`;
       }
       html += `</div>`;
     }
@@ -1123,10 +1137,9 @@ function openBook(tab) {
     html += `<ol class="mlist">${MISSIONS.map((m, i) => `<li class="${i < save.mission ? 'done' : i === save.mission ? 'cur' : ''}">${i < save.mission ? '✅' : i === save.mission ? '👉' : '⬜'} ${esc(m.title)}</li>`).join('')}</ol>`;
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
-      <p>땅의 색은 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶은 것이고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
+      <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
-      <h3>지도 색 읽기</h3><div class="stamps">${CLIMATES.map((x) => x.id).map((c) => `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}</div>`).join('')}</div>
-      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 그래프와 명소 설명은 학습용으로 단순화한 값이에요.</p>
+      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 그래프와 명소 설명은 학습용으로 단순화한 값이에요.</p>
       <div class="actions"><button class="btn" data-resetall>진행 기록 지우기</button></div>`;
   }
   $('#bookSheet').innerHTML = html;
@@ -1139,7 +1152,7 @@ $('#book').addEventListener('click', (e) => {
   if (t.dataset.tab) openBook(t.dataset.tab);
   if (t.dataset.read) { $('#book').hidden = true; openCard(LANDMARKS.find((l) => l.id === t.dataset.read)); }
   if (t.dataset.go) { const lm = LANDMARKS.find((l) => l.id === t.dataset.go); setWaypoint(lm.dir, lm.name); $('#book').hidden = true; paused = false; toast(`📍 ${esc(lm.name)}(으)로 안내할게요`); }
-  if (t.hasAttribute('data-resetall') && confirm('모든 진행 기록(도장·별·미션)을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
+  if (t.hasAttribute('data-resetall') && confirm('모든 진행 기록(별·의뢰·레벨·미션)을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
 });
 
 // ---------------------------------------------------------------- 미니맵
@@ -1149,7 +1162,7 @@ const miniBase = (() => {
   const im = g.createImageData(440, 220), d = im.data, sea = hex('#4aa3e6'), ice = hex('#dfeef6');
   for (let y = 0; y < 220; y++) for (let x = 0; x < 440; x++) {
     const lat = 90 - ((y + 0.5) / 220) * 180, lon = -180 + ((x + 0.5) / 440) * 360, cl = climateAt(lat, lon);
-    const c = cl ? CRGB[cl] : isSeaIce(lat, lon) ? ice : sea, o = (y * 440 + x) * 4;
+    const c = cl ? lcColor(cell(lat, lon)) : isSeaIce(lat, lon) ? ice : sea, o = (y * 440 + x) * 4;
     d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
   }
   g.putImageData(im, 0, 0);
@@ -1863,10 +1876,10 @@ camPos.copy(P).multiplyScalar(R + 60); camLook.copy(P).multiplyScalar(R); camUp.
 updateStats(); renderMission();
 $('#loading').hidden = true;
 $('#start').hidden = false;
-const hasProgress = Object.keys(save.stamps).length || save.mission > 0;
+const hasProgress = save.mission > 0 || Object.keys(save.visited).length > 0;
 if (hasProgress) { $('#bStart').textContent = '이어서 탐험하기'; $('#bReset').hidden = false; }
 if (IS_TOUCH) { $('#keysDesk').hidden = true; $('#keysTouch').hidden = false; }
-$('#bReset').onclick = () => { if (confirm('처음부터 다시 시작할까요? 모은 도장과 별이 지워져요.')) { save = blankSave(); persist(); location.reload(); } };
+$('#bReset').onclick = () => { if (confirm('처음부터 다시 시작할까요? 모은 별과 의뢰, 레벨이 지워져요.')) { save = blankSave(); persist(); location.reload(); } };
 // 가로 화면: 시작하면 전체 화면으로 바꾸고 가로로 고정해요.
 // 아이폰 사파리처럼 고정이 안 되는 브라우저는 세로일 때 안내를 띄우고 잠시 멈춰요.
 let started = false, rotatePaused = false;

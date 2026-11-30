@@ -207,7 +207,6 @@ const MISSIONS = [
  {type:"visit", id:"amazon", title:"아마존 열대 우림으로", hint:"아메리카 대륙을 따라 남쪽으로 내려가요."},
  {type:"visit", id:"cusco", title:"안데스 고산의 마추픽추로", hint:"적도 가까이지만 높은 산 위는 서늘해요."},
  {type:"visit", id:"jangbogo", title:"남극 장보고 과학기지에 도착하기", hint:"남극권(66.5°S)을 지나 얼음 대륙으로!"},
- {type:"stamps", value:14, title:"기후 도장 14개를 모두 모으기", hint:"도감을 보며 아직 못 가 본 기후를 찾아가요."},
  {type:"all", title:"모든 문화 명소 퀴즈에서 별 모으기", hint:"세계 곳곳의 명소를 자유롭게 탐험해요!"}
 ];
 
