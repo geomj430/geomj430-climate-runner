@@ -136,20 +136,7 @@ kbd{font:12px var(--display);background:#f3ead4;border:1px solid var(--line);bor
 #rotate span{color:var(--muted);font-size:14px;line-height:1.6}
 @keyframes rotphone{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){#rotate .phone{animation:none;transform:rotate(-90deg)}}
-#stats #vital{display:flex;align-items:center;gap:6px;padding-right:8px;border-right:2px solid var(--line)}
-#sHp{font-size:13px;letter-spacing:-2px}
-.lv{display:inline-flex;align-items:center;gap:4px}
-.xp{display:inline-block;width:42px;height:7px;border-radius:4px;background:#ead9b8;overflow:hidden}
-.xp i{display:block;height:100%;width:0;background:#6fb36a}
-#mission .mq{font:13px var(--display);color:#4f9150;line-height:1.3}
-.say{position:relative;background:#fffdf5;border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin:12px 0 6px;font-size:16px;line-height:1.6}
-#touch button.atk{width:78px;height:78px;background:#ffe1d6;border-color:#e0806a;font-size:17px}
 #wx{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:background-color 1s}
-#hurt{position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 120px 30px rgba(224,70,60,.6);opacity:0}
-#hurt.on{animation:hurt .5s ease-out}
-@keyframes hurt{from{opacity:1}to{opacity:0}}
-.floaty{position:fixed;left:50%;top:42%;transform:translateX(-50%);font:22px var(--display);color:#fff;text-shadow:0 2px 3px rgba(60,40,20,.7);pointer-events:none;z-index:6;animation:floaty 1.2s ease-out forwards}
-@keyframes floaty{to{transform:translate(-50%,-60px);opacity:0}}
 /* 터치 화면: 방향키(왼쪽 아래)와 겹치지 않게 미니맵은 오른쪽 위로 */
 body.touch #miniWrap{left:auto;right:max(12px,env(safe-area-inset-right));bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 92px);padding:4px}
 body.touch #mini{width:150px;height:75px}
@@ -159,7 +146,7 @@ body.touch #mission{max-width:calc(100vw - 400px);min-width:0;left:calc(50% + 20
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 
 body.touch #touch{display:flex}
-body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
+body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 @media (max-width:900px){
   #mission{max-width:calc(100vw - 280px);min-width:0}
 }
@@ -181,7 +168,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
   #mission .mt{font-size:13.5px}
   #mission .mh{display:none}
   #touch button{width:54px;height:54px;font-size:13px}
-  body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 92px)}
+  body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px)}
 }
 @media (max-width:640px) and (orientation:portrait){
   #mission{left:12px;right:12px;transform:none;max-width:none;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 90px)}
@@ -207,7 +194,6 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
   </div>
   <div id="topbar">
     <div id="stats" class="panel">
-      <span id="vital" title="체력과 레벨"><span id="sHp">❤️❤️❤️❤️❤️</span> <span class="lv">Lv <b id="sLv">1</b><i class="xp"><i id="sXp"></i></i></span></span>
       <span title="퀴즈 별">⭐ <b id="sStar">0</b></span>
       <span title="방문한 명소">🏛 <b id="sVisit">0</b>/<b id="sVisitMax">0</b></span>
     </div>
@@ -220,16 +206,15 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
   </div>
   <div id="mission" class="panel">
     <div id="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 L20 20 L12 15.5 L4 20 Z" fill="#e0663a" stroke="#8a3a1c" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
-    <div><div class="mt" id="mTitle"></div><div class="mh" id="mHint"></div><div class="md" id="mDist"></div><div class="mq" id="mQuest"></div></div>
+    <div><div class="mt" id="mTitle"></div><div class="mh" id="mHint"></div><div class="md" id="mDist"></div></div>
   </div>
   <div id="miniWrap" class="panel"><canvas id="mini" width="440" height="220" aria-label="세계 지도. 누르면 그곳을 목적지로 정해요"></canvas><div class="cap">지도를 누르면 목적지 📍</div></div>
   <div id="zoom"><button class="btn" id="zIn" aria-label="가까이">＋</button><button class="btn" id="zOut" aria-label="멀리">－</button></div>
-  <div id="touch"><button id="tRun">달리기</button><button id="tJump">점프</button><button id="tAtk" class="atk">공격</button></div>
+  <div id="touch"><button id="tRun">달리기</button><button id="tJump">점프</button></div>
   <div id="toasts"></div>
   <div id="hint"></div>
 </div>
 <div id="joy" aria-hidden="true"><div id="knob"></div></div>
-<div id="hurt" aria-hidden="true"></div>
 <div id="wx" aria-hidden="true"></div>
 
 <div id="card" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="cName"><div class="sheet" id="cardSheet"></div></div>
@@ -245,14 +230,13 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
       <li>걸어가면 지금 있는 곳의 <b>기후</b>·지형·나라 정보가 바뀌어요.</li>
       <li>세계 곳곳 <b>문화 명소</b>에서 기후와 생활의 관계를 배우고 퀴즈로 <b>별</b>을 모아요.</li>
       <li>바다에 들어가면 배, 열기구를 켜면 하늘을 날아요.</li>
-      <li>지역마다 그곳의 자연 현상을 닮은 <b>몬스터</b>가 나타나요. 물리치고 명소 <b>주민의 의뢰</b>를 해결해 레벨을 올려요.</li>
     </ul>
     <div class="actions" style="justify-content:center">
       <button class="btn primary" id="bStart">탐험 시작</button>
       <button class="btn" id="bReset" hidden>처음부터</button>
     </div>
-    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>F</kbd> 또는 클릭으로 공격 · <kbd>M</kbd> 지구본 · <kbd>B</kbd> 열기구 · <kbd>J</kbd> 도감</div>
-    <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 공격 버튼으로 몬스터 물리치기 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
+    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>B</kbd> 열기구 · <kbd>J</kbd> 도감</div>
+    <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
   </div>
 </div>
 <div id="rotate" hidden role="alert"><div class="card"><div class="phone" aria-hidden="true"></div><b>휴대폰을 가로로 돌려 주세요</b><span>지구본 탐험대는 가로 화면에서 즐기는 게임이에요. 가로로 돌리면 바로 이어서 할 수 있어요.</span></div></div>
@@ -486,77 +470,6 @@ const MISSIONS = [
  {type:"all", title:"모든 문화 명소 퀴즈에서 별 모으기", hint:"세계 곳곳의 명소를 자유롭게 탐험해요!"}
 ];
 
-// ---------------------------------------------------------------- RPG: 지역마다 다른 적
-// 각 기후 지역에서 자주 일어나는 자연 현상·재해를 몬스터로 표현했어요. 물리치면 그 현상을 배워요.
-// shape: swarm(떼) cloud(구름) spirit(정령) flame(불꽃) beast(짐승) golem(바위)
-const ENEMIES = {
-  Af:{name:"모기 떼", emoji:"🦟", shape:"swarm", color:"#3d3a44", hp:2, spd:3.4, fact:"덥고 습한 열대 우림에는 모기가 많아 말라리아 같은 질병을 조심해야 해요. 그래서 모기장과 바람이 잘 통하는 고상 가옥을 써요."},
-  Am:{name:"몬순 먹구름", emoji:"🌧️", shape:"cloud", color:"#6b7d99", hp:3, spd:2.6, fact:"여름에 바다에서 불어오는 계절풍(몬순)이 수증기를 몰고 와 엄청난 비를 뿌려요. 비가 늦거나 너무 많으면 가뭄과 홍수가 생겨요."},
-  Aw:{name:"메뚜기 떼", emoji:"🦗", shape:"swarm", color:"#8fae3a", hp:2, spd:3.6, fact:"우기와 건기가 뚜렷한 사바나에서는 비가 온 뒤 풀이 무성해지면 메뚜기 떼가 크게 번져 농작물을 해쳐요."},
-  BW:{name:"모래 폭풍 정령", emoji:"🌪️", shape:"spirit", color:"#e0b768", hp:3, spd:3.0, fact:"사막에서는 강한 바람이 모래를 날려 모래 폭풍과 모래 언덕(사구)을 만들어요. 그래서 사막 사람들은 온몸을 가리는 옷과 두건을 써요."},
-  BS:{name:"먼지 회오리", emoji:"💨", shape:"spirit", color:"#c9ad86", hp:3, spd:3.2, fact:"건조한 초원(스텝)에서 땅이 뜨겁게 달궈지면 먼지 회오리가 생겨요. 가축을 너무 많이 풀어 풀이 사라지면 사막화가 진행돼요."},
-  Cs:{name:"산불 불씨", emoji:"🔥", shape:"flame", color:"#ff8a3d", hp:3, spd:3.0, fact:"지중해성 기후는 여름이 덥고 건조해서 산불이 자주 나요. 올리브처럼 잎이 작고 두꺼운 나무가 건조한 여름을 잘 견뎌요."},
-  Cfb:{name:"안개 유령", emoji:"🌫️", shape:"spirit", color:"#c9d3dc", hp:3, spd:2.6, fact:"서안 해양성 기후는 흐리고 안개 낀 날이 많아요. 예전 런던은 안개와 석탄 연기가 섞인 스모그로 유명했어요."},
-  Cw:{name:"황사 먼지구름", emoji:"😷", shape:"cloud", color:"#c9a36a", hp:3, spd:2.8, fact:"봄이 되면 중국 내륙의 사막과 황토 지대에서 날아오른 흙먼지가 편서풍을 타고 동쪽으로 날아와요. 이것이 황사예요."},
-  Cfa:{name:"태풍 소용돌이", emoji:"🌀", shape:"spirit", color:"#7fb3e0", hp:4, spd:3.0, fact:"여름과 초가을에 따뜻한 열대 바다에서 생긴 태풍이 대륙 동쪽 해안으로 올라와 강한 바람과 큰비를 몰고 와요."},
-  Dw:{name:"시베리아 한파", emoji:"🥶", shape:"spirit", color:"#9cc8f0", hp:4, spd:3.0, fact:"겨울에 시베리아 고기압에서 차갑고 건조한 북서 계절풍이 불어와 한파를 몰고 와요. 그래서 겨울이 매우 춥고 건조해요."},
-  Df:{name:"눈보라 늑대", emoji:"🐺", shape:"beast", color:"#d9dee6", hp:4, spd:3.4, fact:"냉대 습윤 기후는 겨울이 길고 눈이 많이 와요. 바늘잎나무 숲(타이가)에는 늑대, 곰, 순록 같은 동물이 살아요."},
-  ET:{name:"동토 진흙 골렘", emoji:"🟫", shape:"golem", color:"#8a6f55", hp:4, spd:2.4, fact:"툰드라에서는 여름에 땅 표면만 녹아 질척한 늪이 생겨요. 그 아래는 1년 내내 언 영구 동토층이라 나무가 뿌리를 내리지 못해요."},
-  EF:{name:"블리자드 정령", emoji:"❄️", shape:"spirit", color:"#f2f8ff", hp:4, spd:3.2, fact:"빙설 기후 지역에는 강한 눈보라(블리자드)가 불어 앞이 보이지 않을 때가 많아요. 1년 내내 0℃ 아래라 눈이 쌓여 두꺼운 빙상이 돼요."},
-  H:{name:"낙석 골렘", emoji:"🪨", shape:"golem", color:"#9a9ca6", hp:5, spd:2.4, fact:"높은 산지는 경사가 급하고 얼었다 녹기를 되풀이해 바위가 부서져 떨어지는 낙석이 잦아요. 공기가 희박해 고산병도 조심해야 해요."}
-};
-
-// ---------------------------------------------------------------- RPG: 명소의 주민과 의뢰
-// [주민 모습, 이름, 의뢰 종류(gather 모으기 / hunt 물리치기), 물건 이모지, 물건 이름, 개수, 부탁하는 말, 끝났을 때 말]
-// hunt 의뢰의 적은 그 명소 기후의 적이에요.
-const NPCS = {
-  hanok:["👵","한옥 마을 할머니","gather","🥬","배추",5,"김장을 하려는데 배추가 모자라요. 밭에서 배추 5포기만 모아 줄래요?","고마워요! 채소가 귀한 겨울을 나려고 늦가을에 김치를 담그는 게 김장이에요."],
-  gassho:["👴","시라카와고 할아버지","hunt","","",3,"겨울 폭설 전에 지붕을 손봐야 하는데 근처에 이상한 녀석들이 돌아다녀요. 3마리만 쫓아 줘요.","덕분에 초가지붕을 다 고쳤어요. 이 지붕은 눈이 잘 미끄러지도록 가파르답니다."],
-  ger:["🧑‍🌾","몽골 유목민 바트","gather","🐑","흩어진 양",4,"바람에 놀란 양들이 흩어졌어요. 양 4마리를 찾아 줄래요?","양들이 다 돌아왔어요! 풀이 줄어들면 우리는 게르를 접고 새 풀밭으로 옮겨 가요."],
-  yaodong:["👨","황토고원 농부","hunt","","",3,"먼지 회오리가 밭을 휩쓸어요. 3개만 물리쳐 줘요.","고마워요. 황토는 바람에 잘 날려서 나무를 심어 흙을 지키고 있어요."],
-  terrace:["👩‍🌾","다랑논 농부","gather","🌾","볏단",5,"계단식 논에서 벼를 다 베었는데 볏단을 나를 손이 모자라요. 5단만 모아 줘요.","고마워요! 비탈을 계단처럼 깎아 물을 가두면 산에서도 벼농사를 지을 수 있어요."],
-  lhasa:["🧘","티베트 순례자","gather","🧈","야크 버터",4,"수유차를 끓이려는데 야크 버터가 필요해요. 4덩이만 구해 줘요.","따뜻한 수유차 한 잔 드세요. 춥고 높은 고원에서는 열량이 높은 음식이 꼭 필요해요."],
-  everest:["🧗","셰르파 텐징","hunt","","",3,"등반로에 낙석이 자꾸 굴러와요. 낙석 골렘 3개를 막아 줘요!","길이 안전해졌어요. 높은 곳은 공기가 희박하니 천천히 올라가야 해요."],
-  mumbai:["👦","뭄바이 소년 아르준","hunt","","",3,"몬순 먹구름이 너무 일찍 몰려왔어요. 3개만 흩어 줘요!","고마워요! 몬순 비는 꼭 필요하지만 한꺼번에 쏟아지면 홍수가 나요."],
-  darjeeling:["👩","차밭 일꾼 프리야","gather","🍃","찻잎",6,"새순이 올라온 찻잎을 따야 해요. 6장만 모아 줘요.","향긋한 다르질링 홍차가 되겠어요. 차나무는 비가 많고 물이 잘 빠지는 비탈을 좋아해요."],
-  kampong:["👨","고상 가옥 아저씨","hunt","","",3,"모기 떼 때문에 잠을 못 자요. 3떼만 쫓아 줘요.","이제 편히 쉬겠어요. 집을 높이 띄우면 습기와 벌레를 줄일 수 있어요."],
-  mekong:["👩","수상 시장 상인","gather","🥭","망고",5,"배에 싣고 팔 망고가 모자라요. 5개만 따다 줘요.","싱싱한 망고 고마워요! 덥고 비가 많은 이곳은 열대 과일이 잘 자라요."],
-  amazon:["🧒","아마존 마을 아이","gather","🥔","카사바",4,"카사바를 캐러 왔는데 혼자 다 못 캐겠어요. 4개만 도와줘요.","고마워요! 카사바 뿌리로 빵과 죽을 만들어요. 열대 우림 사람들의 주식이에요."],
-  congo:["🏹","숲 사냥꾼","gather","🍯","야생 꿀",3,"높은 나무에 있는 야생 꿀을 모아야 해요. 3통만 찾아 줘요.","달콤한 꿀이에요! 숲 사람들은 사냥하고 열매·꿀을 채집하며 살아요."],
-  masai:["🧑🏿","마사이 목동","hunt","","",3,"메뚜기 떼가 소에게 먹일 풀을 먹어 치워요. 3떼만 쫓아 줘요!","풀밭을 지켰어요. 건기가 오면 우리는 물과 풀을 찾아 소를 몰고 이동해요."],
-  cocoa:["👨🏿‍🌾","카카오 농부","gather","🫘","카카오 열매",5,"수확철이라 카카오 열매가 잔뜩 열렸어요. 5개만 따 줘요.","고마워요! 이 열매의 씨를 발효해 말리면 초콜릿 원료가 돼요."],
-  djenne:["👷🏿","젠네 마을 장인","gather","🧱","진흙 덩이",5,"우기가 끝나서 모스크에 새 진흙을 덧발라야 해요. 진흙 5덩이만 모아 줘요.","덕분에 모스크가 새 옷을 입었어요. 나무가 귀한 곳이라 흙으로 집을 지어요."],
-  tuareg:["🧔🏽","투아레그 대상","hunt","","",3,"모래 폭풍 때문에 낙타가 길을 잃겠어요. 3개만 물리쳐 줘요!","고마워요. 우리는 두건을 쓰고 낙타를 타고 오아시스 사이를 오가요."],
-  nile:["👨🏽‍🌾","나일강 농부","gather","🌽","옥수수",5,"강가 밭의 옥수수를 거둬야 해요. 5개만 따 줘요.","풍년이에요! 비는 안 오지만 나일강 물로 사막 한가운데서도 농사를 지어요."],
-  yazd:["🧕","야즈드 물 관리인","gather","💧","카나트 물병",4,"카나트 출구에서 물을 길어 와야 해요. 4병만 모아 줘요.","고마워요. 땅속 수로로 물을 끌어오면 뜨거운 햇볕에 증발하지 않아요."],
-  santorini:["👵","그리스 할머니","gather","🫒","올리브",6,"올리브를 따서 기름을 짜려고 해요. 6알만 모아 줘요.","좋은 올리브유가 나오겠어요. 올리브는 건조한 여름을 잘 견디는 나무예요."],
-  capetown:["🧑","포도밭 주인","hunt","","",3,"건조한 여름이라 산불 불씨가 포도밭 근처에 날아들어요. 3개만 꺼 줘요!","포도밭을 지켰어요. 남반구라서 이곳은 1월이 한여름이에요."],
-  london:["💂","런던 근위병","hunt","","",3,"짙은 안개 속에 유령이 나타났어요. 3마리만 쫓아 주세요!","안개가 걷혔군요. 런던은 1년 내내 비가 조금씩 자주 와요."],
-  dutch:["👩‍🌾","튤립 농부","gather","🌷","튤립",6,"꽃 시장에 낼 튤립이 모자라요. 6송이만 모아 줘요.","고마워요! 바다를 막아 만든 간척지에서 꽃과 젖소를 길러요."],
-  alps:["🧀","알프스 목동","gather","🐄","길 잃은 소",3,"여름 목초지로 올라가다 소 3마리가 흩어졌어요. 찾아 줘요!","다 모였어요! 여름엔 산 위, 겨울엔 마을에서 소를 키우는 게 이목이에요."],
-  fjord:["🎣","피오르 어부","gather","🐟","연어",4,"양식장에서 빠져나간 연어를 잡아야 해요. 4마리만 모아 줘요.","고마워요! 빙하가 깎은 깊고 차가운 피오르는 연어를 기르기 좋아요."],
-  sami:["🧑‍🦰","사미족 목동","gather","🦌","순록",4,"눈보라에 순록들이 흩어졌어요. 4마리만 찾아 줘요.","고마워요! 순록은 고기와 가죽을 주고 썰매도 끌어 줘요."],
-  iceland:["👩‍🔬","지열 발전소 연구원","hunt","","",3,"툰드라의 진흙 골렘이 파이프 근처를 어지럽혀요. 3개만 물리쳐 줘요.","덕분에 발전소가 잘 돌아가요. 땅속 열로 전기와 난방을 해결해요."],
-  moscow:["👱‍♀️","다차 텃밭 아줌마","gather","🥔","감자",5,"짧은 여름에 감자를 다 캐야 해요. 5개만 캐 줘요.","고마워요! 여름이 짧아서 다차 텃밭 농사는 서둘러야 해요."],
-  yakutsk:["🧔","야쿠츠크 주민","hunt","","",3,"눈보라 늑대가 마을 근처를 어슬렁거려요. 3마리만 쫓아 줘요!","휴, 안심이에요. 겨울에는 -40℃ 아래로 떨어지니 단단히 껴입어요."],
-  taiga:["🪓","타이가 벌목꾼","gather","🪵","통나무",5,"제재소로 보낼 통나무가 모자라요. 5개만 모아 줘요.","고마워요! 곧게 자란 바늘잎나무는 목재와 종이 원료가 돼요."],
-  inuit:["🧑‍🦱","이누이트 사냥꾼","hunt","","",3,"질척한 툰드라에서 진흙 골렘이 썰매 길을 막아요. 3개만 치워 줘요.","길이 뚫렸어요! 우리는 개썰매를 타고 얼음 위를 이동해요."],
-  plains:["🤠","대평원 농부","gather","🌾","밀 다발",6,"센터 피벗 밭의 밀을 거둬야 해요. 6다발만 모아 줘요.","풍년이에요! 비가 적어서 지하수를 끌어 올려 원 모양으로 물을 줘요."],
-  mexico:["👩","타코 가게 주인","gather","🌽","옥수수",5,"토르티야를 만들 옥수수가 다 떨어졌어요. 5개만 구해 줘요.","맛있는 타코를 만들 수 있겠어요! 옥수수는 멕시코에서 처음 길렀어요."],
-  hawaii:["🏄","하와이 서퍼","gather","🌺","히비스커스 꽃",5,"축제용 꽃목걸이(레이)를 만들어야 해요. 꽃 5송이만 모아 줘요.","고마워요! 바람을 맞는 동쪽 비탈은 비가 많아 꽃이 잘 자라요."],
-  cusco:["👩‍🦱","안데스 직물 장인","gather","🦙","알파카 털",4,"판초를 짜려는데 알파카 털이 모자라요. 4뭉치만 모아 줘요.","따뜻한 판초가 되겠어요. 고산은 낮과 밤의 기온 차가 커서 판초가 딱이에요."],
-  quito:["👨","키토 꽃 농부","gather","🌹","장미",5,"1년 내내 봄 날씨라 장미가 잘 자라요. 수출할 장미 5송이만 모아 줘요.","고마워요! 적도 근처 고산의 선선한 날씨 덕분에 꽃 재배가 활발해요."],
-  uyuni:["🧑‍🔧","소금 채취꾼","gather","🧂","소금 덩이",5,"소금 사막에서 소금을 캐야 해요. 5덩이만 모아 줘요.","고마워요! 옛 호수가 말라붙어 이렇게 넓은 소금 평원이 생겼어요."],
-  atacama:["🔭","천문대 연구원","hunt","","",3,"모래 폭풍 정령 때문에 망원경에 먼지가 쌓여요. 3개만 물리쳐 줘요!","하늘이 맑아졌어요. 이곳은 비가 거의 없어서 별 보기 좋은 곳이에요."],
-  pampa:["🤠","팜파스의 가우초","gather","🐄","길 잃은 소",4,"초원에 소들이 흩어졌어요. 4마리만 몰아 줘요.","고마워요! 넓은 초원 팜파스는 소를 키우기에 딱 좋아요."],
-  coffee:["👨🏽‍🌾","커피 농장 일꾼","gather","☕","커피 열매",6,"빨갛게 익은 커피 열매를 따야 해요. 6송이만 모아 줘요.","고마워요! 브라질 고원의 붉은 흙 테라 호사가 커피를 잘 키워요."],
-  uluru:["🧑🏾","애버리지니 안내인","hunt","","",3,"모래 폭풍 정령이 성스러운 바위 근처에 몰려와요. 3개만 물리쳐 줘요.","고마워요. 울루루는 우리 조상의 이야기가 담긴 소중한 곳이에요."],
-  maori:["🧑🏽","마오리 조각가","gather","🪵","카우리 나무",3,"새 집회소에 쓸 나무를 모아야 해요. 3토막만 구해 줘요.","멋진 조각을 새길 수 있겠어요. 비가 고르게 와서 숲과 목초지가 푸르러요."],
-  baobab:["👧🏾","바오밥 마을 아이","gather","🍈","바오밥 열매",4,"바오밥 열매로 주스를 만들 거예요. 4개만 따 줘요.","고마워요! 바오밥은 굵은 줄기에 물을 저장해 긴 건기를 견뎌요."],
-  sejong:["🧑‍🔬","세종 기지 대원","gather","🐧","펭귄 관찰 기록",4,"펭귄 무리를 관찰한 기록 카드 4장을 모아 줘요.","소중한 자료예요! 기후 변화가 펭귄에게 어떤 영향을 주는지 연구해요."],
-  jangbogo:["👩‍🔬","장보고 기지 대원","hunt","","",3,"블리자드 정령이 관측 장비를 덮쳐요. 3개만 물리쳐 줘요!","관측을 다시 시작할 수 있어요. 얼음 속 공기 방울로 옛 기후를 알아내요."]
-};
-
 </script>
 <script>
 'use strict';
@@ -577,7 +490,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- 저장
 const SAVE_KEY = 'globe-explorer-v1';
-const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, lv: 1, xp: 0, quests: {}, beasts: {} });
+const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true });
 let save = blankSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') save = Object.assign(blankSave(), s); } catch (e) {}
 let saveTimer = 0;
@@ -1500,9 +1413,6 @@ function tone(freq, dur = 0.12, type = 'sine', vol = 0.12, delay = 0) {
 }
 const sfx = {
   stamp() { tone(660, 0.12, 'triangle'); tone(990, 0.2, 'triangle', 0.12, 0.1); },
-  swing() { tone(520, 0.07, 'triangle', 0.05); tone(380, 0.08, 'triangle', 0.04, 0.04); },
-  hit() { tone(180, 0.09, 'square', 0.07); tone(120, 0.12, 'square', 0.05, 0.05); },
-  hurt() { tone(300, 0.12, 'sawtooth', 0.06); tone(200, 0.18, 'sawtooth', 0.05, 0.08); },
   right() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'triangle', 0.12, i * 0.08)); },
   wrong() { tone(220, 0.25, 'square', 0.06); tone(180, 0.3, 'square', 0.05, 0.12); },
   open() { tone(880, 0.08, 'sine', 0.1); tone(1320, 0.1, 'sine', 0.08, 0.06); },
@@ -1602,12 +1512,6 @@ function updateHere() {
   else wTarget = amt;
 }
 function updateStats() {
-  if (window.__rpgReady) {
-    const mh = maxHp();
-    $('#sHp').textContent = '❤️'.repeat(Math.max(0, hp)) + '🤍'.repeat(Math.max(0, mh - hp));
-    $('#sLv').textContent = save.lv;
-    $('#sXp').style.width = Math.round((save.xp / xpNeed(save.lv)) * 100) + '%';
-  }
   $('#sStar').textContent = Object.keys(save.stars).length;
   $('#sVisit').textContent = Object.keys(save.visited).length;
   $('#sVisitMax').textContent = LANDMARKS.length;
@@ -1640,13 +1544,11 @@ function renderMission() {
   if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
   else if (m) { $('#mTitle').textContent = `미션 ${save.mission + 1}/${MISSIONS.length} · ${m.title}`; $('#mHint').textContent = m.hint; }
   else { $('#mTitle').textContent = '🏆 모든 미션 완료!'; $('#mHint').textContent = '지구 어디든 자유롭게 탐험해요.'; }
-  const aq = typeof activeQuests === 'function' ? activeQuests() : [];
-  $('#mQuest').textContent = aq.length ? aq.slice(0, 2).map((lm) => { const N = NPCS[lm.id], q = save.quests[lm.id]; const what = N[2] === 'hunt' ? ENEMIES[lm.climate].emoji : N[3]; return `📜 ${what} ${q.c}/${N[5]}${q.c >= N[5] ? ' ✔ 돌아가기' : ''}`; }).join(' · ') + (aq.length > 2 ? ` 외 ${aq.length - 2}개` : '') : '';
 }
 function checkMission() {
   const m = MISSIONS[save.mission];
   if (m && missionDone(m)) {
-    save.mission++; persist(); sfx.mission(); confetti(); gainXp(25);
+    save.mission++; persist(); sfx.mission(); confetti();
     toast(`🏅 미션 완료! ${esc(m.title)}`, MISSIONS[save.mission] ? `다음: ${MISSIONS[save.mission].title}` : '모든 미션을 마쳤어요!');
     renderMission();
   }
@@ -1698,7 +1600,6 @@ function openCard(lm) {
 $('#card').addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (e.target === $('#card') || (t && t.hasAttribute('data-close'))) return closeCard();
-  if (t && !openLm && npcAction(t)) return;
   if (t && t.hasAttribute('data-guide')) { closeCard(); openBook('lm'); return; }
   if (t && t.dataset.opt != null && openLm) {
     const lm = openLm, i = +t.dataset.opt, ok = i === lm.a;
@@ -1708,20 +1609,20 @@ $('#card').addEventListener('click', (e) => {
     if (ok) {
       btns.forEach((b) => (b.disabled = true));
       const firstStar = !save.stars[lm.id];
-      if (firstStar) { save.stars[lm.id] = Date.now(); persist(); updateStats(); refreshLandmarkLook(lm); gainXp(15); }
+      if (firstStar) { save.stars[lm.id] = Date.now(); persist(); updateStats(); refreshLandmarkLook(lm); }
       sfx.right();
       $('#qfb').innerHTML = `<b style="color:#4f9150">정답이에요! ${firstStar ? '⭐ 별 1개를 받았어요.' : ''}</b> ${esc(lm.why)}`;
       if (firstStar) confetti();
     } else { sfx.wrong(); $('#qfb').innerHTML = `<b style="color:#c0613a">다시 생각해 봐요.</b> 본문을 다시 읽으면 힌트가 있어요.`; }
   }
 });
-function closeCard() { $('#card').hidden = true; openLm = null; npcLm = null; paused = false; canvas.focus({ preventScroll: true }); }
+function closeCard() { $('#card').hidden = true; openLm = null; paused = false; canvas.focus({ preventScroll: true }); }
 
 // ---------------------------------------------------------------- 도감
 let bookTab = 'k';
 function openBook(tab) {
   if (tab) bookTab = tab; paused = true;
-  const tabs = [['k', '🌈 기후'], ['lm', '🏛 문화 명소'], ['q', '📜 의뢰'], ['e', '👾 몬스터'], ['m', '🏅 미션'], ['i', 'ℹ️ 정보']];
+  const tabs = [['k', '🌈 기후'], ['lm', '🏛 문화 명소'], ['m', '🏅 미션'], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   if (bookTab === 'k') {
@@ -1740,25 +1641,6 @@ function openBook(tab) {
       const vi = save.visited[lm.id], st = save.stars[lm.id];
       html += `<div class="lmrow"><div class="em">${vi ? lm.emoji : '❔'}</div><div class="nm">${esc(lm.name)} ${st ? '⭐' : ''}<small>${esc(lm.country)} · ${fmtLat(lm.lat)} ${fmtLon(lm.lon)}</small></div>
         ${vi ? `<button class="btn" data-read="${lm.id}">읽기</button>` : ''}<button class="btn" data-go="${lm.id}">안내</button></div>`;
-    }
-    html += `</div>`;
-  } else if (bookTab === 'q') {
-    const done = LANDMARKS.filter((lm) => save.quests[lm.id] && save.quests[lm.id].s === 'done').length;
-    html += `<p>명소마다 사는 주민이 의뢰를 맡겨요. 머리 위에 ❗가 있으면 새 의뢰, ❓면 완료할 수 있어요. 완료 ${done} / ${LANDMARKS.length} · Lv ${save.lv}</p><div class="lmlist">`;
-    const order = [...LANDMARKS].sort((a, b) => { const r = (l) => { const q = save.quests[l.id]; return !q ? 2 : q.s === 'done' ? 3 : questReady(l) ? 0 : 1; }; return r(a) - r(b); });
-    for (const lm of order) {
-      const N = NPCS[lm.id], q = save.quests[lm.id];
-      const what = N[2] === 'hunt' ? `${ENEMIES[lm.climate].emoji} ${ENEMIES[lm.climate].name} 물리치기` : `${N[3]} ${N[4]} 모으기`;
-      const st = !q ? '받지 않음' : q.s === 'done' ? '✅ 완료' : questReady(lm) ? '❓ 돌아가서 완료하기' : `진행 중 ${q.c}/${N[5]}`;
-      html += `<div class="lmrow"><div class="em">${N[0]}</div><div class="nm">${esc(N[1])} · ${esc(what)} ${N[5]}<small>${lm.emoji} ${esc(lm.name)} · ${st}</small></div><button class="btn" data-go="${lm.id}">안내</button></div>`;
-    }
-    html += `</div>`;
-  } else if (bookTab === 'e') {
-    const n = CLIMATES.filter((c) => save.beasts[c.id]).length;
-    html += `<p>기후마다 그 지역에서 자주 일어나는 자연 현상이 몬스터로 나타나요. 물리치면 그 현상을 알 수 있어요. 발견 ${n} / ${CLIMATES.length}</p><div class="stamps">`;
-    for (const c of CLIMATES) {
-      const E = ENEMIES[c.id], k = save.beasts[c.id] || 0;
-      html += `<div class="stamp ${k ? '' : 'no'}"><b style="${kChip(c.id)}">${c.id}</b>${k ? `${E.emoji} ${esc(E.name)} · ${k}번` : '❔ 아직 못 만났어요'}<br><span style="color:#8a7563">${esc(c.ko)}${k ? ' · ' + esc(E.fact) : ''}</span></div>`;
     }
     html += `</div>`;
   } else if (bookTab === 'm') {
@@ -1780,7 +1662,7 @@ $('#book').addEventListener('click', (e) => {
   if (t.dataset.tab) openBook(t.dataset.tab);
   if (t.dataset.read) { $('#book').hidden = true; openCard(LANDMARKS.find((l) => l.id === t.dataset.read)); }
   if (t.dataset.go) { const lm = LANDMARKS.find((l) => l.id === t.dataset.go); setWaypoint(lm.dir, lm.name); $('#book').hidden = true; paused = false; toast(`📍 ${esc(lm.name)}(으)로 안내할게요`); }
-  if (t.hasAttribute('data-resetall') && confirm('모든 진행 기록(별·의뢰·레벨·미션)을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
+  if (t.hasAttribute('data-resetall') && confirm('모든 진행 기록(별·방문·미션)을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
 });
 
 // ---------------------------------------------------------------- 미니맵
@@ -1847,7 +1729,6 @@ addEventListener('keydown', (e) => {
   if (k === 'm') toggleGlobe();
   if (k === 'b') toggleBalloon();
   if (k === 'j') openBook();
-  if (k === 'f') attack();
   if (k === '+' || k === '=') zoom(-1);
   if (k === '-' || k === '_') zoom(1);
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -1903,7 +1784,6 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   if (joy.active && e.pointerId === joy.id) { joy.active = false; joy.x = joy.y = 0; $('#knob').style.transform = ''; }
   else if (p && globeView && dragMoved < 8 && e.type === 'pointerup') globeClick(e.clientX, e.clientY);
-  else if (p && !globeView && dragMoved < 6 && e.type === 'pointerup' && e.pointerType === 'mouse' && e.button === 0) attack();
   if (pointers.size < 2) pinch0 = 0;
 }
 canvas.addEventListener('pointerup', endPointer);
@@ -1952,366 +1832,8 @@ for (const [id, dir] of [['#zIn', -1], ['#zOut', 1]]) {
 $('#bSound').onclick = () => { save.sound = !save.sound; persist(); $('#bSound').textContent = save.sound ? '🔊' : '🔇'; };
 $('#bSound').textContent = save.sound ? '🔊' : '🔇';
 $('#tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
-$('#tAtk').addEventListener('pointerdown', (e) => { e.preventDefault(); attack(); });
 $('#tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); running = !running; $('#tRun').classList.toggle('on', running); });
 $('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '더 보기'; };
-
-// ---------------------------------------------------------------- RPG: 체력·레벨·전투·의뢰
-const OUTFIT_OF = { A: 'hot', B: 'dry', C: 'mild', D: 'cold', E: 'polar', H: 'alpine' };
-const maxHp = () => Math.min(10, 4 + save.lv);
-const atkPow = () => 1 + Math.floor((save.lv - 1) / 3);
-const xpNeed = (lv) => 40 + lv * 30;
-let hp = maxHp(), hurtT = 0, lastHurt = -99, atkT = 0, atkCd = 0, spawnT = 12, regenT = 0;
-let lastSafe = null;
-const enemies = [], pickups = [];
-const iconCache = {};
-function iconTex(emoji, bg = '#fff8e7', ring = '#5b4636') {
-  const key = emoji + bg + ring; if (iconCache[key]) return iconCache[key];
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
-  if (bg) { g.fillStyle = bg; g.strokeStyle = ring; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill(); g.stroke(); }
-  g.font = '68px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 70);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (iconCache[key] = t);
-}
-const iconSprite = (emoji, s = 1, bg, ring) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(emoji, bg, ring), depthWrite: false })); sp.scale.setScalar(s); sp.renderOrder = 6; return sp; };
-const rV = new THREE.Vector3(), rMtx = new THREE.Matrix4();
-function orientOn(obj, dir, head, lift) {
-  const h = Math.max(0, hDir(dir));
-  obj.position.copy(dir).multiplyScalar(R + h + lift);
-  const x = rV.crossVectors(dir, head); rMtx.makeBasis(x, dir, head); obj.quaternion.setFromRotationMatrix(rMtx);
-}
-function stepOnSphere(dir, head, dist) {
-  const a = dist / R, c = Math.cos(a), s = Math.sin(a);
-  const np = tmpV2.copy(dir).multiplyScalar(c).addScaledVector(head, s);
-  head.multiplyScalar(c).addScaledVector(dir, -s);
-  dir.copy(np).normalize(); head.addScaledVector(dir, -dir.dot(head)).normalize();
-}
-const gdist = (a, b) => Math.acos(clamp(a.dot(b), -1, 1)) * R;
-const isLand = (d) => hDir(d) > -0.03;
-
-// 적 모형
-function eyes(g, y, z, s = 1) {
-  for (const k of [1, -1]) { part(g, G.sph(0.09 * s, 10, 8), '#ffffff', 0.1 * k * s, y, z); part(g, G.sph(0.045 * s, 8, 6), '#2b2118', 0.1 * k * s, y, z + 0.06 * s); }
-}
-function makeEnemyModel(type) {
-  const E = ENEMIES[type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const anim = [];
-  if (E.shape === 'swarm') {
-    for (let i = 0; i < 7; i++) {
-      const b = new THREE.Group(); body.add(b);
-      part(b, G.ball(0.11, 0), E.color, 0, 0, 0);
-      const w1 = part(b, G.box(0.16, 0.01, 0.07), '#eef6ff', 0.1, 0.05, 0), w2 = part(b, G.box(0.16, 0.01, 0.07), '#eef6ff', -0.1, 0.05, 0);
-      const ph = i * 0.9, r = 0.25 + (i % 3) * 0.12;
-      anim.push((t) => { b.position.set(Math.cos(t * 3 + ph) * r, 0.9 + Math.sin(t * 5 + ph) * 0.2, Math.sin(t * 3 + ph) * r); w1.rotation.z = Math.sin(t * 40 + ph) * 0.6; w2.rotation.z = -w1.rotation.z; });
-    }
-    part(body, G.sph(0.14, 10, 8), E.color, 0, 0.95, 0.05); eyes(body, 1.0, 0.16, 0.8);
-  } else if (E.shape === 'cloud') {
-    for (const [x, y, r] of [[0, 1.4, 0.5], [0.45, 1.3, 0.38], [-0.45, 1.3, 0.4], [0.15, 1.7, 0.33]]) part(body, G.ball(r, 1), E.color, x, y, 0);
-    eyes(body, 1.45, 0.45, 1.3);
-    const drops = [];
-    for (let i = 0; i < 5; i++) drops.push(part(body, G.cyl(0.025, 0.025, 0.18, 5), type === 'Cw' ? '#b8924f' : '#7fc8ff', -0.4 + i * 0.2, 0.8, 0));
-    anim.push((t) => drops.forEach((d, i) => { d.position.y = 0.95 - ((t * 1.6 + i * 0.27) % 1) * 0.8; }));
-    anim.push((t) => { body.position.y = Math.sin(t * 2) * 0.1; });
-  } else if (E.shape === 'spirit') {
-    const mat = new THREE.MeshStandardMaterial({ color: E.color, flatShading: true, roughness: 0.9, transparent: true, opacity: type === 'Cfb' ? 0.75 : 0.92 });
-    const rings = [];
-    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.12 + i * 0.11, 0.07, 6, 12), mat); m.rotation.x = Math.PI / 2; m.position.y = 0.2 + i * 0.32; m.castShadow = true; body.add(m); rings.push(m); }
-    const head = new THREE.Mesh(G.ball(0.36, 1), mat); head.position.y = 1.55; head.castShadow = true; body.add(head);
-    eyes(body, 1.58, 0.3, 1.1);
-    anim.push((t) => { rings.forEach((r, i) => { r.rotation.z = t * (4 + i); r.position.x = Math.sin(t * 3 + i) * 0.06; }); body.rotation.y = Math.sin(t * 1.5) * 0.3; });
-  } else if (E.shape === 'flame') {
-    const outer = part(body, G.cone(0.42, 1.2, 7), E.color, 0, 0.75, 0), inner = part(body, G.cone(0.25, 0.8, 6), '#ffd75a', 0, 0.6, 0.12);
-    part(body, G.ball(0.4, 1), E.color, 0, 0.45, 0);
-    eyes(body, 0.6, 0.36, 1.1);
-    anim.push((t) => { outer.scale.set(1, 1 + Math.sin(t * 12) * 0.12, 1); inner.scale.set(1, 1 + Math.sin(t * 15 + 1) * 0.15, 1); });
-  } else if (E.shape === 'beast') {
-    part(body, G.ball(0.4, 1), E.color, 0, 0.6, 0, { s: [0.8, 0.75, 1.3] });
-    part(body, G.ball(0.27, 1), E.color, 0, 0.85, 0.5);
-    part(body, G.cone(0.13, 0.25, 4), '#b9c1cc', 0, 0.78, 0.75, { r: [Math.PI / 2, 0, 0] });
-    for (const k of [1, -1]) part(body, G.cone(0.08, 0.2, 4), E.color, 0.13 * k, 1.12, 0.45);
-    eyes(body, 0.93, 0.7, 0.8);
-    const legs = [];
-    for (const [x, z] of [[0.18, 0.3], [-0.18, 0.3], [0.18, -0.3], [-0.18, -0.3]]) legs.push(part(body, T(G.cyl(0.06, 0.05, 0.38, 5), 0, -0.19, 0), E.color, x, 0.4, z));
-    part(body, G.cone(0.1, 0.45, 5), E.color, 0, 0.75, -0.6, { r: [-1.1, 0, 0] });
-    anim.push((t) => legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 10 + (i % 2) * Math.PI) * 0.5; }));
-  } else {
-    part(body, G.dode(0.45), E.color, 0, 0.5, 0);
-    part(body, G.dode(0.32), E.color, 0, 1.15, 0.05);
-    for (const k of [1, -1]) part(body, G.dode(0.18), E.color, 0.55 * k, 0.65, 0.05);
-    eyes(body, 1.2, 0.3, 0.9);
-    anim.push((t) => { body.rotation.z = Math.sin(t * 5) * 0.08; });
-  }
-  // 체력 막대
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 10;
-  const tex = new THREE.CanvasTexture(cv);
-  const bar = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); bar.scale.set(1.0, 0.16, 1); bar.position.y = 2.25; bar.renderOrder = 6; g.add(bar);
-  g.scale.setScalar(1.05);
-  return { g, body, anim, bar, cv, tex };
-}
-function drawBar(e) {
-  const c = e.m.cv.getContext('2d'); c.clearRect(0, 0, 64, 10);
-  c.fillStyle = '#5b4636'; c.fillRect(0, 0, 64, 10); c.fillStyle = '#e05a4f'; c.fillRect(2, 2, 60 * (e.hp / e.max), 6);
-  e.m.tex.needsUpdate = true;
-}
-function spawnEnemy(type, dir, quest = null) {
-  const E = ENEMIES[type]; if (!E) return null;
-  const m = makeEnemyModel(type);
-  const head = new THREE.Vector3().randomDirection(); head.addScaledVector(dir, -dir.dot(head)).normalize();
-  const e = { type, m, dir: dir.clone().normalize(), head, hp: E.hp, max: E.hp, spd: E.spd, quest, t: Math.random() * 10, hitT: 0, dead: 0, wander: 0 };
-  drawBar(e); scene.add(m.g); orientOn(m.g, e.dir, e.head, 0); enemies.push(e);
-  return e;
-}
-function removeEnemy(e) { scene.remove(e.m.g); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); }
-// 주어진 곳 둘레 땅 위의 한 지점
-function landAround(center, rMin, rMax) {
-  const t1 = new THREE.Vector3(1, 0, 0); if (Math.abs(center.x) > 0.9) t1.set(0, 1, 0);
-  const a = new THREE.Vector3().crossVectors(center, t1).normalize(), b = new THREE.Vector3().crossVectors(center, a);
-  for (let k = 0; k < 20; k++) {
-    const ang = Math.random() * Math.PI * 2, r = (rMin + Math.random() * (rMax - rMin)) / R;
-    const d = center.clone().multiplyScalar(Math.cos(r)).addScaledVector(a, Math.sin(r) * Math.cos(ang)).addScaledVector(b, Math.sin(r) * Math.sin(ang)).normalize();
-    if (isLand(d)) return d;
-  }
-  return null;
-}
-// 줍는 물건
-function spawnPickup(kind, emoji, dir, quest = null) {
-  const g = new THREE.Group(); const sp = iconSprite(emoji, 1.1, '#ffffff', '#e6a23c'); sp.position.y = 1.0; g.add(sp);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.05, 6, 20), new THREE.MeshBasicMaterial({ color: '#ffcf5a' })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.08; g.add(ring);
-  const p = { kind, emoji, dir: dir.clone(), quest, g, sp, t: Math.random() * 6 };
-  const hd = new THREE.Vector3(0, 1, 0).addScaledVector(p.dir, -p.dir.y); if (hd.lengthSq() < 1e-4) hd.set(1, 0, 0); hd.normalize();
-  orientOn(g, p.dir, hd, 0);
-  scene.add(g); pickups.push(p); return p;
-}
-function removePickup(p) { scene.remove(p.g); const i = pickups.indexOf(p); if (i >= 0) pickups.splice(i, 1); }
-
-// 공격 효과(삽 휘두르기)
-const shovel = new THREE.Group(); shovel.visible = false; armR.add(shovel); shovel.position.set(0, -0.28, 0.04);
-cp(shovel, CYL(0.018, 0.018, 0.5, 8), '#7a6a5a', 0, -0.05, 0.18, { r: [Math.PI / 2, 0, 0] });
-cp(shovel, new THREE.BoxGeometry(0.16, 0.03, 0.2), '#a9aab3', 0, -0.05, 0.5);
-const slash = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.07, 4, 24, Math.PI * 0.9), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
-slash.rotation.set(-Math.PI / 2, 0, Math.PI * 0.05); slash.position.set(0, 0.7, 0.2); player.add(slash);
-function attack() {
-  if (paused || globeView || ballooning || mode === 'boat' || atkCd > 0 || hp <= 0) return;
-  atkCd = 0.42; atkT = 0.3; sfx.swing();
-  let hit = false;
-  for (const e of enemies) {
-    if (e.dead) continue;
-    const d = gdist(e.dir, P); if (d > 2.5) continue;
-    const to = tmpV.copy(e.dir).addScaledVector(P, -P.dot(e.dir)); if (to.lengthSq() > 1e-10) to.normalize();
-    if (d > 1.0 && to.dot(F) < 0.15) continue;
-    hit = true; e.hp -= atkPow(); e.hitT = 0.25; drawBar(e);
-    const kb = to.lengthSq() > 0.5 ? to.clone() : F.clone(); e.head.copy(kb); stepOnSphere(e.dir, e.head, 0.6);
-    if (e.hp <= 0) killEnemy(e);
-  }
-  if (hit) sfx.hit();
-}
-function killEnemy(e) {
-  e.dead = 0.6; const E = ENEMIES[e.type];
-  const first = !save.beasts[e.type];
-  save.beasts[e.type] = (save.beasts[e.type] || 0) + 1;
-  gainXp(6 + e.max * 3);
-  if (first) toast(`👾 새 몬스터를 물리쳤어요! ${E.emoji} ${esc(E.name)}`, E.fact);
-  // 의뢰 진행
-  for (const lm of LANDMARKS) {
-    const q = save.quests[lm.id], N = NPCS[lm.id];
-    if (q && q.s === 'active' && N[2] === 'hunt' && lm.climate === e.type && q.c < N[5]) {
-      q.c++; refreshNpc(lm); toast(`📜 ${esc(N[1])}의 의뢰 · ${E.emoji} ${esc(E.name)} ${q.c}/${N[5]}`, q.c >= N[5] ? '다 물리쳤어요! 의뢰한 사람에게 돌아가요' : '');
-      break;
-    }
-  }
-  if (Math.random() < 0.3 && hp < maxHp()) spawnPickup('heart', '❤️', e.dir);
-  persist(); updateStats(); renderMission();
-}
-function gainXp(n) {
-  save.xp += n;
-  floatText(`+${n} XP`);
-  while (save.xp >= xpNeed(save.lv)) {
-    save.xp -= xpNeed(save.lv); save.lv++; hp = maxHp();
-    sfx.mission(); confetti(); toast(`🎉 레벨 업! Lv ${save.lv}`, `체력 ${maxHp()} · 공격력 ${atkPow()}`);
-  }
-  persist(); updateStats();
-}
-function floatText(t) {
-  const el = document.createElement('div'); el.className = 'floaty'; el.textContent = t;
-  document.body.appendChild(el); setTimeout(() => el.remove(), 1200);
-}
-function hurtPlayer(n) {
-  if (hurtT > 0 || hp <= 0) return;
-  hp = Math.max(0, hp - n); hurtT = 1.2; lastHurt = tick; sfx.hurt();
-  const o = $('#hurt'); o.classList.remove('on'); void o.offsetWidth; o.classList.add('on');
-  updateStats();
-  if (hp <= 0) faint();
-}
-function faint() {
-  toast('😵 쓰러졌어요!', lastSafe ? `${esc(lastSafe.name)}에서 쉬고 다시 출발해요` : '출발점에서 다시 시작해요');
-  setTimeout(() => {
-    for (const e of [...enemies]) if (!e.quest) removeEnemy(e);
-    const d = lastSafe ? landAround(lastSafe.dir, 3, 4) || lastSafe.dir : llDir(START.lat, START.lon, new THREE.Vector3());
-    teleport(d); hp = maxHp(); updateStats();
-  }, 900);
-}
-function teleport(d) {
-  P.copy(d).normalize(); F.copy(camF).addScaledVector(P, -P.dot(camF)); if (F.lengthSq() < 1e-6) F.set(0, 1, 0).addScaledVector(P, -P.y); F.normalize();
-  alt = Math.max(0, hDir(P)); vy = 0; camAlt = alt; camF.copy(F);
-  player.position.copy(P).multiplyScalar(R + alt);
-  camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P);
-}
-
-// 주민(NPC)
-function makeVillager(lm) {
-  const g = new THREE.Group();
-  const of = OUTFITS[OUTFIT_OF[climateGroup(lm.climate || 'Cfa')]];
-  const skins = ['#f6c9a3', '#e8b48a', '#c98e62', '#a8714a', '#7a4f33'];
-  const skin = skins[Math.floor(hash(lm.lat * 10, lm.lon * 10) * skins.length)];
-  for (const k of [1, -1]) cp(g, CAP(0.065, 0.14), of.leg, 0.08 * k, 0.16, 0);
-  cp(g, CAP(0.18, 0.26), of.vest, 0, 0.5, 0);
-  for (const k of [1, -1]) cp(g, CAP(0.055, 0.18), of.arm === SKIN ? skin : of.arm, 0.23 * k, 0.52, 0, { r: [0, 0, 0.25 * k] });
-  cp(g, SPH(0.26), skin, 0, 0.98, 0);
-  for (const k of [1, -1]) { cp(g, SPH(0.03), '#2b2118', 0.09 * k, 0.98, 0.24); cp(g, SPH(0.03), '#ffa38f', 0.15 * k, 0.9, 0.2, { s: [1, 0.6, 0.5] }); }
-  const hatC = { straw: '#f0d080', scarf: '#2f5fa8', beanie: '#2a9d8f', hood: '#e9dcc6', chullo: '#a347c8', cap: '#c0613a' }[of.hat];
-  cp(g, SPH(0.275, 0, Math.PI * 0.45), hatC, 0, 1.0, 0);
-  if (of.hat === 'straw') cp(g, CYL(0.42, 0.42, 0.03, 20), hatC, 0, 1.08, 0);
-  const marks = { new: iconSprite('❗', 0.75, '#ffcf5a', '#c08a1f'), ready: iconSprite('❓', 0.75, '#9be38f', '#4f9150'), active: iconSprite('💬', 0.7, '#ffffff', '#8a7563') };
-  for (const k in marks) { marks[k].position.y = 1.75; marks[k].visible = false; g.add(marks[k]); }
-  g.userData.marks = marks;
-  return g;
-}
-function questReady(lm) {
-  const q = save.quests[lm.id], N = NPCS[lm.id];
-  return q && q.s === 'active' && q.c >= N[5];
-}
-function refreshNpc(lm) {
-  const q = save.quests[lm.id], m = lm.npc.userData.marks;
-  const st = !q ? 'new' : q.s === 'done' ? '' : questReady(lm) ? 'ready' : 'active';
-  for (const k in m) m[k].visible = k === st;
-}
-for (const lm of LANDMARKS) {
-  lm.climate = climateAt(lm.lat, lm.lon);
-  lm.npc = makeVillager(lm); lm.npc.position.set(1.9, 0, 1.9); lm.npc.rotation.y = Math.PI / 4; lm.npc.scale.setScalar(1.15);
-  lm.group.add(lm.npc); refreshNpc(lm);
-}
-function startQuestObjects(lm) {
-  const q = save.quests[lm.id], N = NPCS[lm.id];
-  if (!q || q.s !== 'active') return;
-  const left = N[5] - q.c; if (left <= 0) return;
-  if (N[2] === 'gather') {
-    for (const p of pickups.filter((p) => p.quest === lm.id)) removePickup(p);
-    for (let i = 0; i < left; i++) { const d = landAround(lm.dir, 4, 10); if (d) spawnPickup('quest', N[3], d, lm.id); }
-  } else {
-    const have = enemies.filter((e) => e.quest === lm.id && !e.dead).length;
-    for (let i = have; i < left; i++) { const d = landAround(lm.dir, 6, 11); if (d) spawnEnemy(lm.climate, d, lm.id); }
-  }
-}
-for (const lm of LANDMARKS) startQuestObjects(lm);
-window.__rpgReady = true;
-
-// 주민과 대화
-let npcLm = null;
-function openNpc(lm) {
-  npcLm = lm; paused = true; lastSafe = lm;
-  const first = !save.visited[lm.id];
-  if (first) { save.visited[lm.id] = Date.now(); persist(); refreshLandmarkLook(lm); }
-  const healed = hp < maxHp(); hp = maxHp(); updateStats();
-  const N = NPCS[lm.id], q = save.quests[lm.id];
-  const target = N[2] === 'hunt' ? `${ENEMIES[lm.climate].emoji} ${ENEMIES[lm.climate].name}` : `${N[3]} ${N[4]}`;
-  let say, btn = '';
-  if (!q) { say = N[6]; btn = `<button class="btn primary" data-accept>📜 의뢰 받기</button>`; }
-  else if (q.s === 'done') say = `또 와 줘서 고마워요! ${N[7]}`;
-  else if (questReady(lm)) { say = '벌써 다 해냈군요!'; btn = `<button class="btn primary" data-finish>🎁 의뢰 완료하기</button>`; }
-  else say = `${N[2] === 'hunt' ? '아직 근처에 남아 있어요.' : '아직 다 모으지 못했어요.'} (${target} ${q.c}/${N[5]})`;
-  $('#cardSheet').innerHTML = `
-    <button class="btn close" data-close aria-label="닫기">✕</button>
-    <div class="lmhead"><div class="em">${N[0]}</div><div><h2 id="cName">${esc(N[1])}</h2><div class="ct">${lm.emoji} ${esc(lm.name)} · ${esc(lm.country)}</div></div></div>
-    <div class="say">${esc(say)}</div>
-    ${!q ? `<div class="facts"><span>📜 의뢰: ${N[2] === 'hunt' ? '물리치기' : '모아 오기'} · ${esc(target)} ${N[5]}${N[2] === 'hunt' ? '마리' : '개'}</span><span>🎖 보상: 경험치 40</span></div>` : ''}
-    ${healed ? '<div class="note">🏡 마을에서 쉬어 체력이 모두 회복됐어요.</div>' : ''}
-    <div class="actions"><button class="btn" data-story>📖 이 지역 이야기 듣기${save.stars[lm.id] ? ' ⭐' : ''}</button>${btn}<button class="btn" data-close>떠나기</button></div>`;
-  $('#card').hidden = false; sfx.open();
-}
-function npcAction(t) {
-  const lm = npcLm; if (!lm) return false;
-  const N = NPCS[lm.id];
-  if (t.hasAttribute('data-story')) { openCard(lm); return true; }
-  if (t.hasAttribute('data-accept')) {
-    save.quests[lm.id] = { s: 'active', c: 0 }; persist(); startQuestObjects(lm); refreshNpc(lm); renderMission(); sfx.stamp();
-    toast(`📜 의뢰를 받았어요: ${esc(N[1])}`, N[2] === 'hunt' ? `근처의 ${ENEMIES[lm.climate].emoji} ${ENEMIES[lm.climate].name} ${N[5]}마리를 물리쳐요` : `근처에 흩어진 ${N[3]} ${N[4]} ${N[5]}개를 모아요`);
-    closeCard(); return true;
-  }
-  if (t.hasAttribute('data-finish')) {
-    save.quests[lm.id].s = 'done'; persist(); refreshNpc(lm); renderMission();
-    sfx.right(); confetti(); gainXp(40);
-    $('#cardSheet').querySelector('.say').textContent = N[7];
-    t.remove(); return true;
-  }
-  return false;
-}
-function activeQuests() { return LANDMARKS.filter((lm) => save.quests[lm.id] && save.quests[lm.id].s === 'active'); }
-
-// 매 프레임
-const tmpV5 = new THREE.Vector3(), rA = new THREE.Vector3(), rB = new THREE.Vector3();
-function rpgUpdate(dt) {
-  atkCd = Math.max(0, atkCd - dt); hurtT = Math.max(0, hurtT - dt);
-  // 공격 동작
-  if (atkT > 0) {
-    atkT = Math.max(0, atkT - dt); const k = 1 - atkT / 0.3;
-    armR.rotation.x = -2.6 + k * 3.2; shovel.visible = true;
-    slash.material.opacity = Math.sin(k * Math.PI) * 0.8; slash.rotation.z = Math.PI * 0.05 - k * 1.2;
-  } else { shovel.visible = false; slash.material.opacity = 0; }
-  player.visible = !(hurtT > 0 && Math.floor(hurtT * 12) % 2 === 0);
-  if (paused) return;
-  // 체력 회복
-  if (hp > 0 && hp < maxHp() && tick - lastHurt > 6) { regenT += dt; if (regenT > 10) { regenT = 0; hp++; updateStats(); } } else regenT = 0;
-  // 야생 몬스터 등장
-  const safe = LANDMARKS.some((lm) => lm.dir.dot(P) > Math.cos(7 / R));
-  spawnT -= dt;
-  if (spawnT <= 0) {
-    spawnT = 7 + Math.random() * 6;
-    const wild = enemies.filter((e) => !e.quest && !e.dead).length;
-    if (!globeView && !ballooning && mode === 'walk' && here.code && wild < 3 && !safe) {
-      const d = landAround(P, 11, 17); if (d) { const ty = climateAt(dirLat(d), dirLon(d)); if (ENEMIES[ty]) spawnEnemy(ty, d); }
-    }
-  }
-  // 몬스터 움직임
-  for (const e of [...enemies]) {
-    e.t += dt;
-    for (const f of e.m.anim) f(e.t);
-    if (e.dead) { e.dead -= dt; const s = Math.max(0.01, e.dead / 0.6); e.m.g.scale.setScalar(1.05 * s); e.m.body.rotation.y += dt * 12; if (e.dead <= 0) removeEnemy(e); continue; }
-    const d = gdist(e.dir, P);
-    if (!e.quest && d > 45) { removeEnemy(e); continue; }
-    if (globeView) { orientOn(e.m.g, e.dir, e.head, 0); continue; }
-    const chase = d < 9 && hp > 0 && !ballooning && mode === 'walk';
-    if (chase) {
-      const to = tmpV5.copy(P).addScaledVector(e.dir, -e.dir.dot(P));
-      if (to.lengthSq() > 1e-10) {
-        to.normalize();
-        const ang = Math.atan2(rB.crossVectors(e.head, to).dot(e.dir), clamp(e.head.dot(to), -1, 1));
-        e.head.applyAxisAngle(e.dir, clamp(ang, -4 * dt, 4 * dt)).addScaledVector(e.dir, -e.dir.dot(e.head)).normalize();
-      }
-    } else {
-      e.wander -= dt; if (e.wander <= 0) { e.wander = 1.5 + Math.random() * 2; e.turn = (Math.random() - 0.5) * 1.6; }
-      e.head.applyAxisAngle(e.dir, e.turn * dt);
-    }
-    const sp = (chase ? e.spd : e.spd * 0.35) * dt;
-    if (d > 0.8 || !chase) {
-      const old = rA.copy(e.dir), oh = rB.copy(e.head);
-      stepOnSphere(e.dir, e.head, sp);
-      if (!isLand(e.dir) || (e.quest && !chase && gdist(e.dir, LANDMARKS.find((l) => l.id === e.quest).dir) > 12)) { e.dir.copy(old); e.head.copy(oh).negate(); }
-    }
-    if (e.hitT > 0) { e.hitT -= dt; e.m.body.scale.setScalar(1 + e.hitT * 1.2); } else e.m.body.scale.setScalar(1);
-    orientOn(e.m.g, e.dir, e.head, 0);
-    if (d < 0.95 && chase) { hurtPlayer(1); e.head.negate(); stepOnSphere(e.dir, e.head, 1.0); e.head.negate(); }
-  }
-  // 물건 줍기
-  for (const p of [...pickups]) {
-    p.t += dt; p.sp.position.y = 1.0 + Math.sin(p.t * 3) * 0.15;
-    if (mode !== 'walk' || ballooning) continue;
-    if (gdist(p.dir, P) < 1.3) {
-      removePickup(p);
-      if (p.kind === 'heart') { hp = Math.min(maxHp(), hp + 1); sfx.stamp(); floatText('+1 ❤️'); updateStats(); continue; }
-      const lm = LANDMARKS.find((l) => l.id === p.quest), q = save.quests[p.quest], N = NPCS[p.quest];
-      if (q && q.s === 'active') { q.c = Math.min(N[5], q.c + 1); persist(); refreshNpc(lm); renderMission(); sfx.stamp(); toast(`${N[3]} ${esc(N[4])} ${q.c}/${N[5]}`, q.c >= N[5] ? `다 모았어요! ${esc(N[1])}에게 돌아가요` : ''); }
-    }
-  }
-}
 
 // ---------------------------------------------------------------- 게임 루프
 const clock = new THREE.Clock();
@@ -2485,7 +2007,7 @@ function nearLandmarks() {
   if (window.__noCards || paused || globeView || ballooning) return;
   for (const lm of LANDMARKS) {
     const d = lm.dir.dot(P);
-    if (d > Math.cos(2.6 / R)) { if (!lm.cool) { lm.cool = true; openNpc(lm); return; } }
+    if (d > Math.cos(2.6 / R)) { if (!lm.cool) { lm.cool = true; openCard(lm); return; } }
     else if (d < Math.cos(4.5 / R)) lm.cool = false;
   }
 }
@@ -2498,7 +2020,6 @@ function loop() {
     zoomHoldT += rdt; if (zoomHoldT > 0.25) zoomSmooth(zoomHold, rdt);
   } else zoomHoldLast = 0;
   step(dt);
-  rpgUpdate(dt);
   updateCamera(dt);
   updateWorld(dt);
   const now = performance.now();
@@ -2519,7 +2040,7 @@ $('#start').hidden = false;
 const hasProgress = save.mission > 0 || Object.keys(save.visited).length > 0;
 if (hasProgress) { $('#bStart').textContent = '이어서 탐험하기'; $('#bReset').hidden = false; }
 if (IS_TOUCH) { $('#keysDesk').hidden = true; $('#keysTouch').hidden = false; }
-$('#bReset').onclick = () => { if (confirm('처음부터 다시 시작할까요? 모은 별과 의뢰, 레벨이 지워져요.')) { save = blankSave(); persist(); location.reload(); } };
+$('#bReset').onclick = () => { if (confirm('처음부터 다시 시작할까요? 모은 별과 미션 기록이 지워져요.')) { save = blankSave(); persist(); location.reload(); } };
 // 가로 화면: 시작하면 전체 화면으로 바꾸고 가로로 고정해요.
 // 아이폰 사파리처럼 고정이 안 되는 브라우저는 세로일 때 안내를 띄우고 잠시 멈춰요.
 let started = false, rotatePaused = false;
@@ -2552,7 +2073,7 @@ $('#bStart').onclick = () => {
   updateHere();
   toast(hasProgress ? '다시 만나서 반가워요! 🧭' : '포항에서 출발! 🧭', IS_TOUCH ? '왼쪽 아래를 눌러 움직여요' : 'W·A·S·D 또는 방향키로 움직여요');
 };
-window.__game = { wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, attack, spawnEnemy, enemies, dbg: () => enemies.map((e) => { const to = e.dir.clone().addScaledVector(P, -P.dot(e.dir)).normalize(); return [gdist(e.dir, P).toFixed(2), to.dot(F).toFixed(2), e.hp, paused, atkCd, mode, hDir(e.dir).toFixed(3), e.head.dot(to).toFixed(2), e.dead, e.hitT]; }), getHp: () => hp, openNpc, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
