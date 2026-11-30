@@ -24,7 +24,8 @@ def main():
     tpl = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
     png = base64.b64encode(open(os.path.join(HERE, 'world.png'), 'rb').read()).decode()
     meta = json.load(open(os.path.join(HERE, 'meta.json'), encoding='utf-8'))
-    data = f'const WORLD_PNG="data:image/png;base64,{png}";\nconst WORLD_META={json.dumps(meta, ensure_ascii=False)};'
+    lc = base64.b64encode(open(os.path.join(HERE, 'landcover.png'), 'rb').read()).decode()
+    data = f'const WORLD_PNG="data:image/png;base64,{png}";\nconst LANDCOVER_PNG="data:image/png;base64,{lc}";\nconst WORLD_META={json.dumps(meta, ensure_ascii=False)};'
     content = open(os.path.join(HERE, 'content.js'), encoding='utf-8').read()
     game = open(os.path.join(HERE, 'game.js'), encoding='utf-8').read()
     three = three_js()
