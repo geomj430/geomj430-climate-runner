@@ -871,7 +871,21 @@ function buildSphere(nLon, nLat, hFn, rough) {
   geo.computeVertexNormals();
   return geo;
 }
-const terrainGeo = buildSphere(LOW ? 760 : 1080, LOW ? 380 : 540, terrainH, true);
+const TER_NLON = LOW ? 760 : 1080, TER_NLAT = LOW ? 380 : 540;
+const terrainGeo = buildSphere(TER_NLON, TER_NLAT, terrainH, true);
+// 화면에 그려진 지형 면의 실제 높이(꼭짓점 사이를 삼각형으로 이은 값). 깃발처럼 땅에 딱 붙여야 하는 물건에 써요
+function meshVertH(i, j) {
+  const lat = 90 - (j / TER_NLAT) * 180, lon = -180 + (i / TER_NLON) * 360;
+  let h = terrainH(lat, lon);
+  if (h > 0.12 && j > 0 && j < TER_NLAT) h += (hash(i % TER_NLON, j) - 0.5) * 0.16 * Math.min(1, h / 0.5 + 0.4);
+  return h;
+}
+function meshH(lat, lon) {
+  const fj = ((90 - lat) / 180) * TER_NLAT, fi = ((lon + 180) / 360) * TER_NLON;
+  const j = Math.min(TER_NLAT - 1, Math.floor(fj)), i = Math.floor(fi), v = fj - j, u = fi - i;
+  const ha = meshVertH(i, j), ha1 = meshVertH(i + 1, j), hb = meshVertH(i, j + 1), hb1 = meshVertH(i + 1, j + 1);
+  return u + v <= 1 ? ha + u * (ha1 - ha) + v * (hb - ha) : hb1 + (1 - u) * (hb - hb1) + (1 - v) * (ha1 - hb1);
+}
 const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: canvasTex(landCv), flatShading: true, roughness: 0.95, metalness: 0 }));
 terrain.receiveShadow = true;
 scene.add(terrain);
@@ -1295,7 +1309,7 @@ for (const pk of GEO_PEAKS) {
   let best = -1e9, bl = pk.lat, bo = pk.lon;
   const k = Math.max(0.2, Math.cos(pk.lat * DEG));
   for (let dy = -0.4; dy <= 0.4001; dy += 0.05) for (let dx = -0.4; dx <= 0.4001; dx += 0.05) {
-    const la = pk.lat + dy, lo = pk.lon + dx / k, h = hDir(llDir(la, lo, tmpVg));
+    const la = pk.lat + dy, lo = pk.lon + dx / k, h = meshH(la, lo);
     if (h > best) { best = h; bl = la; bo = lo; }
   }
   const g = new THREE.Group();
@@ -1306,7 +1320,9 @@ for (const pk of GEO_PEAKS) {
   const base = fg.attributes.position.array.slice();
   anims.push((t) => { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 7 - t * 7 + pk.lon) * 0.09 * x); } p.needsUpdate = true; });
   g.scale.setScalar(1.25);
-  placeOnGlobe(g, bl, bo, -0.05, 0); scene.add(g);
+  // 그려진 산꼭대기 면에 딱 붙여 세워요(조금 파묻어 떠 보이지 않게)
+  const fd = llDir(bl, bo, new THREE.Vector3());
+  g.position.copy(fd).multiplyScalar(R + best - 0.12); g.quaternion.setFromUnitVectors(UP, fd); scene.add(g);
   const tag = makeTag(`🚩 ${pk.name} ${pk.h.toLocaleString('ko-KR')}m`); tag.position.y = 2.7; g.add(tag); geoTags.push(tag);
 }
 // 사막 지형물: 바람이 만든 모래 언덕(사구)과, 모래바람에 아래쪽이 깎인 버섯바위
