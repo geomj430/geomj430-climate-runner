@@ -121,6 +121,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .actions .btn{width:100%;min-width:0;padding-left:10px;padding-right:10px;word-break:keep-all}
 .actions #contBtn{grid-column:1/-1}
+.actions.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.actions.three .btn{white-space:nowrap;padding-left:4px;padding-right:4px}
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .chips li{display:flex;align-items:center;gap:6px;font:14px var(--display);background:#fdf0d5;padding:4px 10px 4px 4px;border-radius:999px}
 .chips .code{width:36px;height:24px;font-size:13px;border-radius:999px}
@@ -184,7 +186,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .lb .sch{flex:none;font:12px var(--display);padding:2px 8px;border-radius:999px;background:#fff;border:2px solid var(--line);color:var(--muted)}
 .submit{margin:0;font-size:13px;color:var(--leafD);min-height:1em}
 @media (max-width:640px){.dexzone ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:560px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:18px;border-radius:22px}.stats{gap:6px}.stats div{padding:10px}.actions{gap:8px}.actions .btn{font-size:18px}}
+@media (max-width:560px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:18px;border-radius:22px}.stats{gap:6px}.stats div{padding:10px}.actions{gap:8px}.actions .btn{font-size:18px}.actions.three{gap:6px}.actions.three .btn{font-size:clamp(14px,4.6vw,18px)}}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 </style>
 
@@ -241,10 +243,10 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
       <dt><span class="dot" style="background:linear-gradient(135deg,#ff8fb1,#ffd75a,#9fe0a0,#7cc4f0)"></span> 무지개 구슬</dt><dd>최대 2개 · 보스에게만 <kbd>Space</kbd>(휴대폰은 던지기 버튼)로 던져요</dd>
       <dt><span class="dot" style="background:#b9a0e8;border-radius:3px"></span> 도감 카드</dt><dd>보라색 카드를 모아 기후 도감을 채워요</dd>
     </dl>
-    <div class="row">
+    <div class="actions three">
       <button id="dexBtn" class="btn" type="button">기후 도감</button>
       <button id="lbBtn" class="btn" type="button">순위표</button>
-      <button id="titleMusic" class="btn push-end" type="button">음악 끄기</button>
+      <button id="titleMusic" class="btn" type="button">음악 끄기</button>
     </div>
   </div>
 </section>
