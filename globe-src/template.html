@@ -35,7 +35,7 @@ button{font-family:var(--display);color:var(--ink);cursor:pointer}
 .btn:focus-visible{outline:3px solid #ffcf5a;outline-offset:2px}
 
 /* HUD */
-#hud{position:fixed;inset:0;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 #hud > *{pointer-events:auto}
 #loc{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:min(320px,calc(100vw - 24px));padding:10px 12px;font-size:14px;line-height:1.45}
 #loc .where{font:18px var(--display);display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
@@ -144,6 +144,7 @@ kbd{font:12px var(--display);background:#f3ead4;border:1px solid var(--line);bor
 #mission .mq{font:13px var(--display);color:#4f9150;line-height:1.3}
 .say{position:relative;background:#fffdf5;border:2px solid var(--line);border-radius:16px;padding:12px 14px;margin:12px 0 6px;font-size:16px;line-height:1.6}
 #touch button.atk{width:78px;height:78px;background:#ffe1d6;border-color:#e0806a;font-size:17px}
+#wx{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:background-color 1s}
 #hurt{position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 120px 30px rgba(224,70,60,.6);opacity:0}
 #hurt.on{animation:hurt .5s ease-out}
 @keyframes hurt{from{opacity:1}to{opacity:0}}
@@ -229,6 +230,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 100px)}
 </div>
 <div id="joy" aria-hidden="true"><div id="knob"></div></div>
 <div id="hurt" aria-hidden="true"></div>
+<div id="wx" aria-hidden="true"></div>
 
 <div id="card" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="cName"><div class="sheet" id="cardSheet"></div></div>
 <div id="book" class="modal" hidden role="dialog" aria-modal="true" aria-label="탐험 도감"><div class="sheet" id="bookSheet"></div></div>
