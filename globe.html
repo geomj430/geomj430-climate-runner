@@ -565,9 +565,10 @@ const loadMsg = (t) => { const el = $('#loadMsg'); if (el) el.textContent = t; }
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ---------------------------------------------------------------- 기본 설정
-const R = 100;               // 지구 반지름(게임 단위)
-const EX = 3.3;              // 고도 과장 (에베레스트 ≈ 3.3단위)
-const KM = 6371 / R;         // 1단위 = 약 64 km
+const R = 200;               // 지구 반지름(게임 단위). 캐릭터 키는 약 1.3단위
+const EX = 5.5;              // 고도 과장: 실제보다 약 20배 (고산은 더 과장)
+const KM = 6371 / R;         // 1단위 = 약 32 km
+const ORB_MIN = R * 1.4, ORB_MAX = R * 5.2;   // 지구본 보기 카메라 거리
 const DEG = Math.PI / 180;
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const LOW = IS_TOUCH || Math.min(innerWidth, innerHeight) < 600;
@@ -724,7 +725,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(new THREE.Color('#d6e6ef'), 45, 160);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 3000);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, R * 30);
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -934,7 +935,7 @@ function buildSphere(nLon, nLat, hFn, rough) {
   geo.computeVertexNormals();
   return geo;
 }
-const terrainGeo = buildSphere(LOW ? 540 : 720, LOW ? 270 : 360, terrainH, true);
+const terrainGeo = buildSphere(LOW ? 760 : 1080, LOW ? 380 : 540, terrainH, true);
 const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: canvasTex(landCv), flatShading: true, roughness: 0.95, metalness: 0 }));
 terrain.receiveShadow = true;
 scene.add(terrain);
@@ -947,7 +948,7 @@ waterMat.onBeforeCompile = (sh) => {
     float wv = sin(position.x * 0.9 + uTime * 1.3) * 0.5 + sin(position.z * 1.1 - uTime * 1.1) * 0.5 + sin(position.y * 1.3 + uTime * 0.8) * 0.4;
     transformed += normalize(position) * wv * 0.07;`);
 };
-const water = new THREE.Mesh(buildSphere(360, 180, () => 0), waterMat);
+const water = new THREE.Mesh(buildSphere(540, 270, () => 0), waterMat);
 water.receiveShadow = true;
 scene.add(water);
 // 지구 둘레의 옅은 하늘빛
@@ -1023,7 +1024,7 @@ const VEG = {
 };
 for (const a of 'swf') for (const b of 'abcd') VEG['D' + a + b] = b === 'a' || b === 'b' ? [['decid', 0.22], ['conifer', 0.5]] : [['conifer', 0.4], ['snowcon', 0.35]];
 function addTrees() {
-  const N = LOW ? 60000 : 110000;
+  const N = LOW ? 130000 : 260000;
   const lists = {};
   const v = new THREE.Vector3(); rngSeed = 4242;
   for (let n = 0; n < N; n++) {
@@ -1070,9 +1071,10 @@ function addTrees() {
     });
     im.computeBoundingSphere();
     im.castShadow = !LOW; im.receiveShadow = true;
-    scene.add(im);
+    scene.add(im); treeMeshes.push(im);
   }
 }
+const treeMeshes = [];
 addTrees();
 
 // 구름: 열대 수렴대와 중위도에 많고 사막 위에는 적어요
@@ -1084,7 +1086,7 @@ const clouds = new THREE.Group(); scene.add(clouds);
   const v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); rngSeed = 31337;
   let placed = 0;
   const list = [];
-  for (let n = 0; n < 5000 && placed < (LOW ? 110 : 170); n++) {
+  for (let n = 0; n < 5000 && placed < (LOW ? 240 : 380); n++) {
     const u = rnd() * 2 - 1, t = rnd() * Math.PI * 2, s = Math.sqrt(1 - u * u);
     v.set(s * Math.cos(t), u, s * Math.sin(t));
     const lat = dirLat(v), lon = dirLon(v), k = KC[cell(lat, lon)];
@@ -1373,7 +1375,7 @@ if (save.pos && Array.isArray(save.pos.p) && save.pos.p.length === 3) {
 let alt = Math.max(0, hDir(P)), vy = 0, grounded = true;
 let mode = 'walk';           // walk | boat
 let ballooning = false, globeView = false, running = false, paused = true;
-let camDist = 11, camPitch = 0.5, orbitDist = 290;
+let camDist = 11, camPitch = 0.5, orbitDist = R * 2.9;
 const orbitDir = new THREE.Vector3().copy(P), globeUp = new THREE.Vector3(0, 1, 0);
 const camF = new THREE.Vector3().copy(F);
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camUp = new THREE.Vector3().copy(P);
@@ -1670,7 +1672,7 @@ function openBook(tab) {
     html += `<ol class="mlist">${MISSIONS.map((m, i) => `<li class="${i < save.mission ? 'done' : i === save.mission ? 'cur' : ''}">${i < save.mission ? '✅' : i === save.mission ? '👉' : '⬜'} ${esc(m.title)}</li>`).join('')}</ol>`;
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
-      <p>땅의 색은 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶은 것이고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * R * 6371) / (R * 8.85) / 10) * 10}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
+      <p>땅의 색은 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶은 것이고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
       <h3>지도 색 읽기</h3><div class="stamps">${CLIMATES.map((x) => x.id).map((c) => `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}</div>`).join('')}</div>
       <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 그래프와 명소 설명은 학습용으로 단순화한 값이에요.</p>
@@ -1753,8 +1755,8 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-function zoom(dir) { if (globeView) orbitDist = clamp(orbitDist * (dir > 0 ? 1.15 : 0.87), 140, 520); else camDist = clamp(camDist * (dir > 0 ? 1.2 : 0.83), 4, 60); }
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); const f = Math.exp(e.deltaY * 0.0012); if (globeView) orbitDist = clamp(orbitDist * f, 140, 520); else camDist = clamp(camDist * f, 4, 60); }, { passive: false });
+function zoom(dir) { if (globeView) orbitDist = clamp(orbitDist * (dir > 0 ? 1.15 : 0.87), ORB_MIN, ORB_MAX); else camDist = clamp(camDist * (dir > 0 ? 1.2 : 0.83), 4, 60); }
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); const f = Math.exp(e.deltaY * 0.0012); if (globeView) orbitDist = clamp(orbitDist * f, ORB_MIN, ORB_MAX); else camDist = clamp(camDist * f, 4, 60); }, { passive: false });
 const pointers = new Map(); let pinch0 = 0, dragMoved = 0;
 function setJoy(x, y) {
   let jx = (x - joy.ox) / 46, jy = (y - joy.oy) / 46; const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
@@ -1780,7 +1782,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (pointers.size === 2) {
     const [a, b] = [...pointers.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch0 > 0) { const f = pinch0 / d; if (globeView) orbitDist = clamp(orbitDist * f, 140, 520); else camDist = clamp(camDist * f, 4, 60); }
+    if (pinch0 > 0) { const f = pinch0 / d; if (globeView) orbitDist = clamp(orbitDist * f, ORB_MIN, ORB_MAX); else camDist = clamp(camDist * f, 4, 60); }
     pinch0 = d; return;
   }
   if (paused) return;
@@ -1840,7 +1842,7 @@ $('#bBook').onclick = () => openBook();
 let zoomHold = 0, zoomHoldT = 0, zoomHoldLast = 0;
 function zoomSmooth(dir, dt) {
   const f = Math.exp(dir * dt * 1.5);
-  if (globeView) orbitDist = clamp(orbitDist * f, 140, 520); else camDist = clamp(camDist * f, 4, 60);
+  if (globeView) orbitDist = clamp(orbitDist * f, ORB_MIN, ORB_MAX); else camDist = clamp(camDist * f, 4, 60);
 }
 for (const [id, dir] of [['#zIn', -1], ['#zOut', 1]]) {
   const b = $(id);
@@ -2253,7 +2255,7 @@ function step(dt) {
   const gRaw = hDir(P);
   const onWater = gRaw < -0.05;
   mode = onWater && !ballooning ? 'boat' : 'walk';
-  let speed = ballooning ? (run ? 22 : 13) : mode === 'boat' ? (run ? 14 : 8) : run ? 9 : 5;
+  let speed = ballooning ? (run ? 32 : 20) : mode === 'boat' ? (run ? 18 : 11) : run ? 9 : 5;
   if (mag > 0.08 && mode === 'walk' && !ballooning) {
     const ahead = tmpV.copy(P).addScaledVector(F, 0.8 / R).normalize();
     const slope = (Math.max(0, hDir(ahead)) - Math.max(0, gRaw)) / 0.8;
@@ -2312,6 +2314,12 @@ function updateCamera(dt) {
     tPos = tmpV.copy(anchor).addScaledVector(P, Math.sin(camPitch) * d + 1.0).addScaledVector(camF, -Math.cos(camPitch) * d);
     const cr = tPos.length(), cd = tmpV4.copy(tPos).divideScalar(cr), minR = R + Math.max(0, hDir(cd)) + 1.0;
     if (cr < minR) tPos.multiplyScalar(minR / cr);
+    // 캐릭터와 카메라 사이를 산이 가리면 카메라를 그만큼 위로 올려요
+    const eye = tmpV2.copy(anchor).addScaledVector(P, 1.0), q = new THREE.Vector3();
+    for (const f of [0.25, 0.5, 0.75]) {
+      q.copy(eye).lerp(tPos, f); const qr = q.length(), need = R + Math.max(0, hDir(q.divideScalar(qr))) + 0.7;
+      if (qr < need) tPos.addScaledVector(P, (need - qr) / f);
+    }
     tLook = tmpV2.copy(anchor).addScaledVector(P, 1.0).addScaledVector(camF, 1.5);
     tUp = P;
   }
@@ -2347,6 +2355,8 @@ function updateWorld(dt) {
     lm.ring.material.opacity = 0.55 + 0.35 * Math.sin(tick * 3 + lm.lon);
   }
   const farView = globeView || camDistC > R + 45;
+  // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
+  for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
   scene.fog.near = farView ? 1e5 : 30 + camDist * 1.6; scene.fog.far = farView ? 2e5 : 120 + camDist * 3.5;
   marker.visible = globeView || camDistC > R + 60;
   if (marker.visible) { marker.position.copy(P).multiplyScalar(R + Math.max(0, hDir(P)) + 1); marker.quaternion.setFromUnitVectors(UP, P); marker.scale.setScalar(Math.max(1, camDistC / 120)); }
