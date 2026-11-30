@@ -81,3 +81,6 @@ def q(la,lo):
     y=int((90-la)/180*H);x=int((lo+180)/360*W)%W
     return CL[kout[y,x]-1] if kout[y,x] else '-', elev[y,x], names[cout[y,x]-1] if cout[y,x] else '-'
 for n,la,lo in [('seoul',37.57,126.98),('singapore',1.35,103.8),('cairo',30.0,31.2),('ulan',47.9,106.9),('yakutsk',62.0,129.7)]:print(n,q(la,lo))
+
+# 해상도보다 작아 사라진 섬(제주도·울릉도·독도)을 그려 넣어요
+import islands; islands.main()
