@@ -1523,7 +1523,7 @@ const STOMPABLE = new Set(['frog', 'monkey', 'gnu', 'herd', 'scorpion', 'sheep',
 const hitBox = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 function pbox() { const p = player; return p.slide ? { x: p.x - 4, y: p.y - 28, w: 40, h: 28 } : { x: p.x + 8, y: p.y - 56, w: 22, h: 56 }; }
 function newGame() {
-  G = { dist: 0, speed: 345, zi: 0, prevZi: -1, loop: 0, zoneDist: 0, fade: 1, hearts: 3, bonus: 0, combo: 0, bestCombo: 0, temp: 37, obs: [], items: [], pops: [], shots: [],
+  G = { dist: 0, speed: 365, zi: 0, prevZi: -1, loop: 0, zoneDist: 0, fade: 1, hearts: 3, bonus: 0, combo: 0, bestCombo: 0, temp: 37, obs: [], items: [], pops: [], shots: [],
     gap: 520, since: 0, itemTimer: 2.5, banner: { t: 0 }, toast: null, event: null, eventAt: 0.35, eventDone: false,
     shake: 0, flash: 0, flashC: '255,255,255', cause: '', visited: [0], heartGiven: false, puffs: [],
     quiz: null, quizN: 0, qPools: {}, hold: false, boss: null, bossPending: false, fest: null,
@@ -1564,7 +1564,7 @@ let jumpQueued = false; const keys = { down: false };
 
 function hurt(cause, force) {
   const p = player; if (!force && p.inv > 0) return;
-  G.hearts--; p.inv = 1.6; fxHurt(); G.shake = RM ? 0 : 0.3; G.flash = 0.25; G.flashC = '255,140,150';
+  G.hearts--; p.inv = 1.4; fxHurt(); G.shake = RM ? 0 : 0.3; G.flash = 0.25; G.flashC = '255,140,150';
   if (G.combo >= 5) G.pops.push({ text: '콤보 끊김', x: p.x + 18, y: p.y - 100, t: 0, c: '#8a7563' });
   G.combo = 0; G.nextFever = FEVER_AT; endFever(true);
   beep(220, 0.3, 'triangle', 0.07, -120); G.pops.push({ text: '아야!', x: p.x + 18, y: p.y - 78, t: 0, c: '#ff6f8f' });
@@ -1656,7 +1656,7 @@ function advPlan(B, k) {
 function bnext(B, st) {
   B.st = st; B.t = 0; const k = B.maxHp - B.hp;
   if (st === 'throw') { let i; do { i = Math.floor(Math.random() * THROWS.length); } while (i === B.lastPat && THROWS.length > 1); B.lastPat = i;
-    B.shots = THROWS[i].map(([kind, v, gap]) => ({ kind, v, gap: Math.max(0.34, gap * 0.92 * (1 - 0.05 * k)) })); B.n = B.shots.length; B.cool = 0.5; }
+    B.shots = THROWS[i].map(([kind, v, gap]) => ({ kind, v, gap: Math.max(0.32, gap * 0.87 * (1 - 0.05 * k)) })); B.n = B.shots.length; B.cool = 0.5; }
   if (st === 'adv') B.plan = advPlan(B, k);
   if (st === 'idle') B.idleT = Math.max(0.2, 0.3 + Math.random() * 0.7 - k * 0.07);
 }
@@ -1750,7 +1750,7 @@ function startFest() {
 
 function update(dt, attract) {
   const g = G;
-  g.speed = attract ? 260 : g.fest ? 0 : Math.min(660, 365 + g.dist * 0.0034) + g.loop * 45;
+  g.speed = attract ? 260 : g.fest ? 0 : Math.min(690, 385 + g.dist * 0.0037) + g.loop * 45;
   if (!attract && g.fever > 0 && !g.boss && !g.fest) g.speed *= 1.08;
   const dx = g.speed * dt; scroll += dx;
   if (!attract) g.dist += dx;
@@ -1802,7 +1802,7 @@ function update(dt, attract) {
   fxFeet(dt);
 
   if (!g.boss && !g.fest && !g.bossPending && g.banner.t > CARD_T && !g.quiz) {
-    const d0 = zz.drift(zp, ev) * 1.15 * (1 + 0.15 * g.loop); g.temp += d0 * dt;
+    const d0 = zz.drift(zp, ev) * 1.25 * (1 + 0.15 * g.loop); g.temp += d0 * dt;
     if (g.temp >= 39.5) { g.temp = 37.6; hurt('체온이 39.5°C까지 올라 열사병 직전이었어요', true); }
     else if (g.temp <= 35) { g.temp = 36.4; hurt('체온이 35°C 아래로 떨어져 저체온증이 왔어요', true); }
     if (state !== 'play') return;
@@ -1825,7 +1825,7 @@ function update(dt, attract) {
       const o = g.nextObj || mk(choose()); g.nextObj = mk(choose());
       if (o.pit) { o.y = GROUND; o.h = H - GROUND; } else if (o.y === undefined) o.y = GROUND - o.h;
       o.x = W + 40; g.obs.push(o);
-      g.gap = o.w + g.speed * (0.78 + Math.random() * 0.7) * 0.92 * ({ bw: 0.88, df: 0.9, et: 0.9 }[zz.id] ?? 1) * (g.fever > 0 ? 0.82 : 1) + (o.vx > 0 ? o.vx * 0.5 : 0); // desert: obstacles a little closer together
+      g.gap = o.w + g.speed * (0.78 + Math.random() * 0.7) * 0.86 * ({ bw: 0.88, df: 0.9, et: 0.9 }[zz.id] ?? 1) * (g.fever > 0 ? 0.82 : 1) + (o.vx > 0 ? o.vx * 0.5 : 0); // desert: obstacles a little closer together
       // Plan spacing by when each thing reaches the player (movers arrive sooner than their spawn distance suggests).
       const S = g.speed, Px = player.x + 18, X0 = W + 40, n2 = g.nextObj, v1 = o.vx || 0, v2 = n2.vx || 0;
       const D1 = (X0 + o.w / 2 - Px) * S / (S + v1), base2 = (X0 + n2.w / 2 - Px) * S / (S + v2);
