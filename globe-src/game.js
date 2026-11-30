@@ -159,8 +159,6 @@ function straitAt(lat, lon, extra = 0) {
 }
 const kname = (id) => (CLIMATE[id] ? CLIMATE[id].ko : id);
 // 예전 기록(쾨펜 31가지 도장)을 새 14가지로 옮겨요
-// 기후 도장 미션(14번째)을 없앴어요: 그 뒤 미션 번호를 한 칸 당겨요
-if (!save.mv) { if (save.mission > 13) save.mission--; save.mv = 2; }
 for (const key of Object.keys(save.stamps)) {
   if (!CLIMATE[key]) { const nk = KOPPEN_TO_CLIMATE[key]; if (nk && !save.stamps[nk]) save.stamps[nk] = save.stamps[key]; delete save.stamps[key]; }
 }
@@ -755,77 +753,8 @@ const balloon = new THREE.Group(); balloon.visible = false; player.add(balloon);
   for (const [x, z] of [[0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]]) part(balloon, T(G.cyl(0.012, 0.012, 1.3, 4), 0, 0, 0, 1, 1, 1, 0, Math.atan2(z, 1.3) * 0.6, -Math.atan2(x, 1.3) * 0.6), '#6b4f3a', x * 1.3, 0.9, z * 1.3, { outline: false });
 }
 
-// ---------------------------------------------------------------- 문화 명소 모형
+// 장식 애니메이션
 const anims = [];
-const PROPS = {
-  hanok(g) { part(g, G.box(2.3, 0.25, 1.7), '#b9b3a6', 0, 0.12, 0); part(g, G.box(1.8, 0.75, 1.2), '#f3e6c8', 0, 0.62, 0); for (const x of [-0.85, -0.3, 0.3, 0.85]) part(g, G.box(0.08, 0.75, 0.08), '#7a4a2a', x, 0.62, 0.6, { thin: true }); part(g, T(G.cone(1.6, 0.75, 4), 0, 0, 0, 1.15, 1, 0.8, Math.PI / 4), '#4a4c5e', 0, 1.36, 0); part(g, G.box(2.6, 0.08, 1.9), '#3c3e4e', 0, 1.0, 0); },
-  gassho(g) { part(g, G.box(1.5, 0.7, 1.1), '#8b5a2b', 0, 0.35, 0); for (const x of [-0.35, 0.35]) part(g, G.box(0.3, 0.3, 0.02), '#f6eedc', x, 0.42, 0.56, { thin: true }); part(g, T(G.cone(1.15, 1.9, 4), 0, 0, 0, 0.75, 1, 1.25, Math.PI / 4), '#c9a15a', 0, 1.65, 0); part(g, G.box(0.5, 0.5, 0.5), '#ffffff', 0, 2.55, 0, { s: [0.2, 0.2, 2.5], outline: false }); },
-  ger(g) { part(g, G.cyl(1, 1, 0.8, 18), '#f6f1e6', 0, 0.4, 0); part(g, G.cone(1.08, 0.55, 18), '#f0e9da', 0, 1.07, 0); part(g, G.cyl(0.18, 0.18, 0.08, 10), '#c84b31', 0, 1.36, 0); part(g, G.box(0.42, 0.58, 0.06), '#e07a2f', 0, 0.3, 0.99, { thin: true }); part(g, G.tor(1.0, 0.03), '#c84b31', 0, 0.55, 0, { r: [Math.PI / 2, 0, 0], outline: false }); horse(g, 1.6, 0.6); },
-  cave(g) { part(g, G.sph(1.6, 18, 10, 0, Math.PI / 2), '#d9b77a', 0, 0, -0.4, { s: [1.3, 0.9, 0.9] }); for (const x of [-0.9, 0, 0.9]) { part(g, G.box(0.42, 0.45, 0.1), '#5b3a26', x, 0.3, 0.95, { thin: true }); part(g, G.cyl(0.21, 0.21, 0.1, 12, 1), '#5b3a26', x, 0.52, 0.95, { r: [Math.PI / 2, 0, 0], thin: true }); } },
-  terrace(g) { [[1.7, '#7cc35a'], [1.35, '#9bd36a'], [1.0, '#7cc35a'], [0.65, '#9bd36a']].forEach(([r, c], i) => part(g, G.cyl(r, r + 0.05, 0.28, 16), c, 0, 0.14 + i * 0.28, 0)); part(g, G.cyl(1.2, 1.2, 0.02, 16), '#8fd0f0', 0, 0.58, 0, { outline: false }); },
-  temple(g) { part(g, G.box(2.4, 0.9, 1.3), '#f4efe6', 0, 0.45, 0); part(g, G.box(1.2, 0.7, 1.0), '#b03a2e', 0, 1.25, 0); part(g, G.box(0.5, 0.25, 0.5), '#ffcf5a', 0, 1.72, 0); for (const x of [-0.8, -0.4, 0, 0.4, 0.8]) part(g, G.box(0.16, 0.22, 0.02), '#5b4636', x, 0.55, 0.66, { outline: false }); },
-  flag(g) { part(g, G.cyl(0.04, 0.04, 2.0, 6), '#6b4f3a', 0, 1.0, 0, { thin: true }); part(g, G.box(0.7, 0.45, 0.03), '#e63946', 0.36, 1.75, 0, { thin: true }); ['#2f6fd0', '#fff', '#e63946', '#2a9d8f', '#ffcf5a'].forEach((c, i) => part(g, G.box(0.18, 0.22, 0.02), c, -0.25 - i * 0.24, 1.55 - i * 0.12, 0, { outline: false })); part(g, G.dode(0.35), '#9aa0a0', 0, 0.15, 0); },
-  tower(g) { part(g, G.box(0.8, 2.4, 0.8), '#c9d3dd', 0, 1.2, 0); part(g, G.cone(0.5, 0.6, 4), '#6c8aa8', 0, 2.7, 0, { r: [0, Math.PI / 4, 0] }); part(g, G.box(0.7, 1.2, 0.7), '#e9b872', 1.0, 0.6, 0.2); part(g, G.box(0.6, 0.9, 0.6), '#9fc8a0', -0.9, 0.45, 0.3); for (let y = 0.4; y < 2.2; y += 0.4) part(g, G.box(0.82, 0.08, 0.82), '#8aa0b8', 0, y, 0, { outline: false }); },
-  stilt(g) { for (const [x, z] of [[-0.65, -0.45], [0.65, -0.45], [-0.65, 0.45], [0.65, 0.45]]) part(g, G.cyl(0.05, 0.05, 0.9, 6), '#6b4f3a', x, 0.45, z, { thin: true }); part(g, G.box(1.6, 0.12, 1.2), '#8b5a3c', 0, 0.92, 0); part(g, G.box(1.3, 0.6, 0.95), '#d9b26a', 0, 1.28, 0); part(g, T(G.cone(1.25, 0.9, 4), 0, 0, 0, 1.0, 1, 0.8, Math.PI / 4), '#a8783c', 0, 2.03, 0); part(g, G.box(0.3, 0.4, 0.02), '#5b3a26', 0, 1.22, 0.49, { thin: true }); part(g, T(G.box(0.3, 0.9, 0.04), 0, 0, 0, 1, 1, 1, 0, -0.5), '#8b5a3c', 0, 0.45, 0.85, { thin: true }); },
-  boat(g) { part(g, T(G.cyl(0.5, 0.3, 0.3, 4), 0, 0, 0, 1, 1, 2.3, Math.PI / 4), '#2f6fd0', 0, 0.15, 0); for (const [x, z, c] of [[0.1, 0.3, '#ffcf5a'], [-0.12, 0, '#e63946'], [0.08, -0.35, '#7cc35a'], [-0.05, 0.6, '#ff9f43']]) part(g, G.ball(0.15, 0), c, x, 0.38, z, { thin: true }); part(g, G.cone(0.32, 0.22, 14), '#f0d080', 0, 0.75, -0.7, { thin: true }); part(g, G.cyl(1.5, 1.5, 0.03, 20), '#6cc7e8', 0, 0.02, 0, { outline: false }); },
-  hut(g, c) { const roof = c === 'masai' ? '#c8a165' : '#5c9e45'; for (const [x, z] of [[0, 0], [1.3, -0.4], [-1.1, -0.6]]) { part(g, G.cyl(0.6, 0.65, 0.6, 12), '#a0683c', x, 0.3, z); part(g, G.cone(0.82, 0.75, 12), roof, x, 0.97, z); part(g, G.box(0.25, 0.35, 0.05), '#4a2e1a', x, 0.2, z + 0.62, { outline: false }); } },
-  farm(g, c) { const crop = { cocoa: '#8a5a2b', capetown: '#7b3f8c', pampa: '#d9c46a', coffee: '#b83b3b' }[c] || '#e3c94a'; for (let i = 0; i < 4; i++) part(g, G.box(0.5, 0.05, 2.0), i % 2 ? '#7cc35a' : '#a3d36a', -1.2 + i * 0.55, 0.03, 0, { outline: false }); for (let i = 0; i < 6; i++) { part(g, G.ball(0.22, 0), '#4f9a48', -1.2 + (i % 3) * 0.55, 0.3, -0.6 + Math.floor(i / 3) * 1.1, { thin: true }); part(g, G.ball(0.07, 0), crop, -1.1 + (i % 3) * 0.55, 0.35, -0.45 + Math.floor(i / 3) * 1.1, { outline: false }); } part(g, G.box(0.9, 0.7, 0.8), '#c0392b', 1.2, 0.35, 0); part(g, T(G.cone(0.75, 0.5, 4), 0, 0, 0, 1, 1, 0.85, Math.PI / 4), '#f4efe6', 1.2, 0.95, 0); if (c === 'pampa') cow(g, 0.2, 1.4); },
-  mosque(g) { part(g, G.box(2.0, 1.0, 1.4), '#c08a5a', 0, 0.5, 0); for (const x of [-0.75, 0, 0.75]) { part(g, G.box(0.36, 1.7, 0.36), '#b87d4e', x, 0.85, 0.6); part(g, G.cone(0.2, 0.3, 4), '#b87d4e', x, 1.85, 0.6, { r: [0, Math.PI / 4, 0] }); for (let y = 0.5; y < 1.6; y += 0.35) part(g, G.cyl(0.02, 0.02, 0.55, 4), '#6b4f3a', x, y, 0.6, { r: [Math.PI / 2, 0, 0], outline: false }); } },
-  tent(g, c) { if (c === 'sami') { part(g, G.cone(0.9, 1.8, 10), '#d8c3a0', 0, 0.9, 0); for (let i = 0; i < 5; i++) part(g, G.cyl(0.02, 0.02, 0.5, 4), '#6b4f3a', Math.cos(i * 1.25) * 0.06, 1.95, Math.sin(i * 1.25) * 0.06, { r: [Math.cos(i * 1.25) * 0.3, 0, Math.sin(i * 1.25) * 0.3], outline: false }); reindeer(g, 1.4, 0.5); } else { part(g, T(G.cone(1.3, 0.8, 4), 0, 0, 0, 1.3, 1, 0.8, Math.PI / 4), '#6b4b3a', 0, 0.4, 0); part(g, G.box(0.5, 0.45, 0.05), '#3a2a20', 0, 0.22, 0.75, { outline: false }); camel(g, 1.6, 0.4); part(g, T(G.cyl(0.04, 0.06, 1.1, 6), 0, 0, 0, 1, 1, 1, 0, 0, 0.1), '#a07a4a', -1.5, 0.55, -0.4); part(g, G.ball(0.4, 0), '#4caf50', -1.45, 1.1, -0.4, { s: [1, 0.35, 1] }); part(g, G.cyl(0.6, 0.6, 0.03, 14), '#6cc7e8', -1.3, 0.02, 0.4, { outline: false }); } },
-  pyramid(g) { part(g, G.cone(1.6, 1.7, 4), '#e3c27a', 0, 0.85, 0, { r: [0, Math.PI / 4, 0] }); part(g, G.cone(0.9, 1.0, 4), '#d9b56a', 1.8, 0.5, -0.8, { r: [0, Math.PI / 4, 0] }); part(g, G.cone(0.6, 0.65, 4), '#e3c27a', -1.6, 0.32, -1.0, { r: [0, Math.PI / 4, 0] }); },
-  windtower(g) { part(g, G.box(1.8, 0.8, 1.3), '#d6b483', 0, 0.4, 0); part(g, G.box(0.42, 1.6, 0.42), '#ccaa78', 0.6, 0.8, -0.2); for (const y of [1.25, 1.45]) part(g, G.box(0.44, 0.12, 0.3), '#5b3a26', 0.6, y, -0.2, { outline: false }); part(g, G.sph(0.4, 14, 8, 0, Math.PI / 2), '#e2c595', -0.4, 0.8, 0.1); part(g, G.box(0.3, 0.4, 0.05), '#5b3a26', -0.4, 0.2, 0.66, { outline: false }); },
-  white(g) { part(g, G.box(1.3, 0.85, 1.1), '#fbfbf7', 0, 0.42, 0); part(g, G.sph(0.48, 16, 8, 0, Math.PI / 2), '#2f6fd0', 0, 0.85, 0); part(g, G.box(0.9, 0.6, 0.9), '#fbfbf7', 1.1, 0.3, 0.3); part(g, G.box(0.8, 0.5, 0.8), '#fbfbf7', -1.0, 0.25, 0.4); for (const [x, y, z] of [[0, 0.4, 0.56], [1.1, 0.3, 0.76], [-1.0, 0.25, 0.81]]) part(g, G.box(0.18, 0.22, 0.02), '#2f6fd0', x, y, z, { outline: false }); for (let i = 0; i < 3; i++) part(g, G.ball(0.25, 0), '#8faa62', -1.8 + i * 0.3, 0.3, -0.8 + i * 0.4, { thin: true }); },
-  clock(g) { part(g, G.box(0.6, 2.6, 0.6), '#c8a46a', 0, 1.3, 0); for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) { const c = part(g, G.cyl(0.2, 0.2, 0.04, 16), '#fffaf0', Math.sin(r) * 0.31, 2.1, Math.cos(r) * 0.31, { r: [Math.PI / 2, 0, -r], thin: true }); } part(g, G.cone(0.42, 0.9, 4), '#4a5a4a', 0, 3.05, 0, { r: [0, Math.PI / 4, 0] }); part(g, G.box(0.35, 0.8, 0.35), '#d62828', 1.0, 0.4, 0.4); part(g, G.cone(0.45, 0.25, 8), '#2b2b3a', -0.9, 0.95, 0.5, { thin: true }); part(g, G.cyl(0.015, 0.015, 0.9, 4), '#2b2b3a', -0.9, 0.5, 0.5, { outline: false }); },
-  windmill(g) { part(g, G.cyl(0.32, 0.6, 1.9, 8), '#8b5a3c', 0, 0.95, 0); part(g, G.cone(0.42, 0.5, 8), '#4a3a30', 0, 2.1, 0); const hub = new THREE.Group(); hub.position.set(0, 1.75, 0.5); g.add(hub); for (let i = 0; i < 4; i++) { const b = part(hub, T(G.box(0.18, 1.3, 0.03), 0, 0.7, 0), '#f5f0e6', 0, 0, 0, { thin: true }); b.rotation.z = (i * Math.PI) / 2; } anims.push((t) => (hub.rotation.z = t * 1.2)); for (let i = 0; i < 14; i++) part(g, G.ball(0.1, 0), ['#e63946', '#ffcf5a', '#ff8fab'][i % 3], -1.4 + (i % 7) * 0.22, 0.1, 0.9 + Math.floor(i / 7) * 0.3, { outline: false }); },
-  chalet(g) { part(g, G.box(1.6, 0.9, 1.2), '#9c6b3f', 0, 0.45, 0); part(g, T(G.cone(1.35, 0.55, 4), 0, 0, 0, 1.15, 1, 0.95, Math.PI / 4), '#5b4636', 0, 1.18, 0); part(g, G.box(1.9, 0.08, 1.5), '#f6f6f2', 0, 1.0, 0, { outline: false }); part(g, G.cyl(0.32, 0.32, 0.22, 14), '#ffcf5a', 1.2, 0.11, 0.6); cow(g, -1.4, 0.6); },
-  cabin(g) { part(g, G.box(1.4, 0.8, 1.0), '#b5482f', 0, 0.4, 0); part(g, T(G.cone(1.1, 0.6, 4), 0, 0, 0, 1.0, 1, 0.75, Math.PI / 4), '#3c3e4e', 0, 1.1, 0); for (const x of [-0.35, 0.35]) part(g, G.box(0.25, 0.25, 0.02), '#fff8e0', x, 0.5, 0.51, { outline: false }); for (let i = 0; i < 3; i++) part(g, G.cyl(0.1, 0.1, 0.8, 8), '#a07a4a', 1.2, 0.1 + i * 0.19, 0.3, { r: [Math.PI / 2, 0, 0], thin: true }); },
-  geo(g) { part(g, G.cyl(0.9, 0.9, 0.05, 16), '#6ec6e8', 0, 0.03, 0, { outline: false }); for (let i = 0; i < 5; i++) part(g, G.dode(0.25), '#7d7a78', Math.cos(i * 1.3) * 1.05, 0.1, Math.sin(i * 1.3) * 1.05); const st = []; for (let i = 0; i < 4; i++) { const s = part(g, G.ball(0.3, 1), '#ffffff', 0, 0.5 + i * 0.5, 0, { outline: false }); s.material = new THREE.MeshStandardMaterial({ color: '#ffffff', flatShading: true, roughness: 1, transparent: true, opacity: 0.8 }); s.castShadow = false; st.push(s); } anims.push((t) => st.forEach((s, i) => { const f = (t * 0.4 + i / 4) % 1; s.position.y = 0.3 + f * 2.2; s.scale.setScalar(0.6 + f * 1.2); s.material.opacity = 0.85 * (1 - f); })); },
-  onion(g) { part(g, G.box(1.4, 1.1, 1.4), '#e9e2d0', 0, 0.55, 0); [[0, 1.6, 0, '#e63946', 0.42], [0.55, 1.35, 0.55, '#2a9d8f', 0.28], [-0.55, 1.35, 0.55, '#ffcf5a', 0.28], [0.55, 1.35, -0.55, '#3a86ff', 0.28], [-0.55, 1.35, -0.55, '#7cc35a', 0.28]].forEach(([x, y, z, c, r]) => { part(g, G.cyl(r * 0.6, r * 0.6, 0.4, 10), '#f4efe6', x, y - 0.25, z); part(g, G.sph(r, 12, 10), c, x, y + r * 0.3, z, { s: [1, 1.2, 1] }); part(g, G.cone(r * 0.3, r * 0.9, 8), '#ffcf5a', x, y + r * 1.6, z); }); },
-  piles(g) { for (let i = 0; i < 8; i++) part(g, G.cyl(0.05, 0.05, 0.6, 6), '#7d7a78', -0.75 + (i % 4) * 0.5, 0.3, i < 4 ? -0.45 : 0.45, { thin: true }); part(g, G.box(1.9, 1.0, 1.2), '#9aa7b8', 0, 1.1, 0); for (let i = 0; i < 4; i++) part(g, G.box(0.25, 0.3, 0.02), '#ffe9a8', -0.66 + i * 0.44, 1.15, 0.61, { outline: false }); part(g, G.box(2.0, 0.12, 1.3), '#ffffff', 0, 1.66, 0); },
-  igloo(g) { part(g, G.sph(0.95, 18, 10, 0, Math.PI / 2), '#f4fbff', 0, 0, 0); part(g, G.cyl(0.35, 0.35, 0.6, 12, 1), '#eaf6ff', 0, 0.2, 0.95, { r: [Math.PI / 2, 0, 0], s: [1, 1, 1] }); part(g, G.box(0.36, 0.3, 0.05), '#3a4a5a', 0, 0.15, 1.25, { outline: false }); for (let i = 0; i < 3; i++) dog(g, 1.3 + i * 0.35, -0.6 + i * 0.1); },
-  pivot(g) { part(g, G.cyl(1.8, 1.8, 0.05, 28), '#7cc35a', 0, 0.03, 0, { outline: false }); part(g, G.cyl(1.0, 1.0, 0.05, 20), '#d9c46a', 2.4, 0.03, 1.4, { outline: false }); const arm = new THREE.Group(); g.add(arm); part(arm, G.box(1.8, 0.06, 0.06), '#c9d3dd', 0.9, 0.45, 0, { thin: true }); for (let x = 0.3; x <= 1.8; x += 0.5) part(arm, G.cyl(0.02, 0.02, 0.45, 4), '#c9d3dd', x, 0.22, 0, { outline: false }); part(g, G.cyl(0.08, 0.08, 0.5, 6), '#8a9aa8', 0, 0.25, 0); anims.push((t) => (arm.rotation.y = t * 0.3)); for (let i = 0; i < 6; i++) part(g, G.cyl(0.04, 0.03, 0.5, 5), '#e3c94a', -1.0 + Math.cos(i) * 0.5, 0.25, -0.5 + Math.sin(i) * 0.5, { outline: false }); },
-  salt(g) { for (let i = 0; i < 19; i++) { const a = i * 2.4, r = Math.sqrt(i) * 0.55; part(g, G.cyl(0.28, 0.28, 0.04, 6), i % 2 ? '#ffffff' : '#eef6fb', Math.cos(a) * r, 0.02, Math.sin(a) * r, { outline: false }); } part(g, G.cone(0.25, 0.4, 6), '#ffffff', 0.4, 0.2, 0.2); part(g, G.cone(0.2, 0.32, 6), '#ffffff', -0.3, 0.16, -0.3); },
-  observatory(g) { part(g, G.cyl(0.75, 0.75, 0.7, 16), '#f4f4f0', 0, 0.35, 0); part(g, G.sph(0.75, 16, 10, 0, Math.PI / 2), '#e9eef2', 0, 0.7, 0); part(g, G.box(0.25, 0.6, 0.1), '#2b3a55', 0, 1.15, 0.6, { r: [-0.5, 0, 0], outline: false }); part(g, G.cyl(0.4, 0.4, 0.5, 12), '#f4f4f0', 1.4, 0.25, -0.4); part(g, G.sph(0.4, 12, 8, 0, Math.PI / 2), '#e9eef2', 1.4, 0.5, -0.4); },
-  rock(g) { part(g, G.ball(1.4, 1), '#c4572c', 0, 0.3, 0, { s: [1.7, 0.6, 1.0] }); },
-  baobab(g) { for (const [x, z, s] of [[0, 0, 1], [1.3, -0.6, 0.8], [-1.2, -0.4, 0.9]]) { part(g, G.cyl(0.28 * s, 0.38 * s, 1.9 * s, 10), '#a08068', x, 0.95 * s, z); for (let i = 0; i < 4; i++) part(g, G.ball(0.25 * s, 0), '#6aa84f', x + Math.cos(i * 1.6) * 0.35 * s, 1.95 * s + (i % 2) * 0.12, z + Math.sin(i * 1.6) * 0.35 * s, { thin: true }); } },
-  station(g) { for (const [x, z] of [[-0.8, -0.35], [0.8, -0.35], [-0.8, 0.35], [0.8, 0.35]]) part(g, G.cyl(0.05, 0.05, 0.5, 6), '#7d7a78', x, 0.25, z, { thin: true }); part(g, G.box(2.0, 0.7, 0.95), '#f0882e', 0, 0.85, 0); for (let i = 0; i < 4; i++) part(g, G.box(0.25, 0.2, 0.02), '#2f6fd0', -0.7 + i * 0.46, 0.92, 0.48, { outline: false }); part(g, G.cyl(0.02, 0.02, 1.0, 4), '#7d7a78', 0.8, 1.7, 0, { thin: true }); part(g, G.box(0.36, 0.24, 0.02), '#ffffff', 0.98, 2.05, 0, { thin: true }); part(g, G.ball(0.06, 0), '#c0392b', 0.98, 2.05, 0.02, { outline: false }); for (let i = 0; i < 3; i++) penguin(g, -1.4 + i * 0.35, 0.8 - i * 0.15); }
-};
-function animal(g, x, z, c, opt = {}) {
-  const a = new THREE.Group(); a.position.set(x, 0, z); a.rotation.y = opt.ry || 0.6; g.add(a);
-  part(a, G.ball(0.25, 1), c, 0, opt.h || 0.42, 0, { s: [1.5, 0.9, 0.9], thin: true });
-  for (const [lx, lz] of [[0.22, 0.12], [-0.22, 0.12], [0.22, -0.12], [-0.22, -0.12]]) part(a, G.cyl(0.04, 0.04, (opt.h || 0.42) - 0.05, 5), c, lx, ((opt.h || 0.42) - 0.05) / 2, lz, { thin: true });
-  part(a, G.cyl(0.06, 0.08, opt.neck || 0.3, 6), c, 0.38, (opt.h || 0.42) + 0.15, 0, { r: [0, 0, -0.6], thin: true });
-  part(a, G.ball(0.12, 1), c, 0.52, (opt.h || 0.42) + 0.32, 0, { s: [1.3, 0.9, 0.9], thin: true });
-  return a;
-}
-function horse(g, x, z) { animal(g, x, z, '#8b5a3c'); }
-function cow(g, x, z) { const a = animal(g, x, z, '#ffffff'); part(a, G.ball(0.12, 0), '#2b2118', 0.05, 0.55, 0.15, { outline: false }); }
-function camel(g, x, z) { const a = animal(g, x, z, '#d6a660', { h: 0.55, neck: 0.4 }); part(a, G.ball(0.16, 1), '#d6a660', 0, 0.82, 0, { thin: true }); }
-function reindeer(g, x, z) { const a = animal(g, x, z, '#8b6b4a'); for (const s of [1, -1]) part(a, G.cyl(0.015, 0.015, 0.3, 4), '#e9dcc6', 0.5, 0.95, 0.07 * s, { r: [0.4 * s, 0, 0.3], outline: false }); }
-function dog(g, x, z) { animal(g, x, z, '#9aa7b8', { h: 0.25, neck: 0.15, ry: 1.2 }).scale.setScalar(0.8); }
-function penguin(g, x, z) { const p = new THREE.Group(); p.position.set(x, 0, z); g.add(p); part(p, G.ball(0.16, 1), '#2b2b3a', 0, 0.2, 0, { s: [1, 1.5, 1], thin: true }); part(p, G.ball(0.12, 1), '#ffffff', 0, 0.18, 0.06, { s: [0.9, 1.4, 0.8], outline: false }); part(p, G.cone(0.04, 0.08, 5), '#ffa94d', 0, 0.38, 0.14, { r: [Math.PI / 2, 0, 0], outline: false }); }
-
-// 명소 배치
-function makeLabel(text, emoji) {
-  const cv = document.createElement('canvas'); const g = cv.getContext('2d');
-  g.font = '44px Jua, "Gowun Dodum", sans-serif';
-  const w = Math.ceil(g.measureText(text).width) + 120; cv.width = w; cv.height = 96;
-  g.font = '44px Jua, "Gowun Dodum", sans-serif';
-  g.fillStyle = '#fff8e7'; g.strokeStyle = '#5b4636'; g.lineWidth = 5;
-  const r = 40; g.beginPath(); g.roundRect(4, 6, w - 8, 84, r); g.fill(); g.stroke();
-  g.font = '46px sans-serif'; g.textBaseline = 'middle'; g.fillText(emoji, 18, 50);
-  g.font = '44px Jua, "Gowun Dodum", sans-serif'; g.fillStyle = '#5b4636'; g.fillText(text, 84, 52);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false }));
-  sp.scale.set((w / 96) * 1.15, 1.15, 1); sp.renderOrder = 5; return sp;
-}
-function makeEmoji(emoji, ring) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
-  g.fillStyle = '#fff8e7'; g.strokeStyle = ring; g.lineWidth = 10; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill(); g.stroke();
-  g.font = '64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, 64, 70);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); sp.renderOrder = 5; return sp;
-}
 const UP = new THREE.Vector3(0, 1, 0);
 function placeOnGlobe(obj, lat, lon, lift = 0, yaw = 0) {
   const d = llDir(lat, lon, new THREE.Vector3());
@@ -833,20 +762,6 @@ function placeOnGlobe(obj, lat, lon, lift = 0, yaw = 0) {
   obj.position.copy(d).multiplyScalar(R + h + lift);
   obj.quaternion.setFromUnitVectors(UP, d).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
   return d;
-}
-const ringGeo = new THREE.TorusGeometry(2.4, 0.09, 6, 40);
-for (const lm of LANDMARKS) {
-  const g = new THREE.Group();
-  (PROPS[lm.prop] || PROPS.tower)(g, lm.id);
-  g.scale.setScalar(0.85);
-  lm.dir = placeOnGlobe(g, lm.lat, lm.lon, -0.05, hash(lm.lat * 100, lm.lon * 100) * 6.28);
-  scene.add(g);
-  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: '#ffcf5a', transparent: true, opacity: 0.8 }));
-  ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; g.add(ring);
-  lm.ring = ring;
-  lm.label = makeLabel(lm.name, lm.emoji); lm.label.position.set(0, 4.2, 0); g.add(lm.label);
-  lm.icon = makeEmoji(lm.emoji, '#e6a23c'); lm.icon.position.set(0, 4.5, 0); lm.icon.visible = false; g.add(lm.icon);
-  lm.group = g;
 }
 // 독도: 바다에서 솟은 작은 바위섬 두 개(서도가 조금 더 높아요)와 둘레의 작은 바위. 울릉도보다 훨씬 작게 그려요
 for (const q of ROCKY_ISLES) {
@@ -856,12 +771,6 @@ for (const q of ROCKY_ISLES) {
   for (const [x, z, r] of [[0.02, 0.4, 0.07], [-0.7, -0.2, 0.08], [0.75, -0.35, 0.06]]) part(g, G.dode(r), '#9c9ea5', x, 0.02, z);
   placeOnGlobe(g, q.lat, q.lon, -0.05, 0.4); scene.add(g);
 }
-function refreshLandmarkLook(lm) {
-  const st = save.stars[lm.id], vi = save.visited[lm.id];
-  lm.ring.material.color.set(st ? '#7cc35a' : vi ? '#74c0fc' : '#ffcf5a');
-}
-LANDMARKS.forEach(refreshLandmarkLook);
-
 // 목적지 핀, 지구본 보기용 플레이어 표시
 const pin = new THREE.Group(); pin.visible = false; scene.add(pin);
 part(pin, G.cone(0.35, 1.0, 10), '#e63946', 0, 0.5, 0, { r: [Math.PI, 0, 0] }); part(pin, G.ball(0.42, 1), '#e63946', 0, 1.25, 0); part(pin, G.ball(0.16, 1), '#ffffff', 0, 1.25, 0.32, { outline: false });
@@ -906,8 +815,7 @@ const P = new THREE.Vector3(), F = new THREE.Vector3(), tmpV = new THREE.Vector3
 const START = { lat: 36.02, lon: 129.2 };
 function resetPos() {
   llDir(START.lat, START.lon, P);
-  const target = LANDMARKS[0].dir;
-  F.copy(target).addScaledVector(P, -P.dot(target)).normalize();
+  F.set(0, 1, 0).addScaledVector(P, -P.y).normalize();   // 북쪽을 보고 출발해요
 }
 if (save.pos && Array.isArray(save.pos.p) && save.pos.p.length === 3) {
   P.fromArray(save.pos.p).normalize(); F.fromArray(save.pos.f); F.addScaledVector(P, -P.dot(F));
@@ -968,25 +876,6 @@ function fmtLon(lon) { return `${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : '
 const kmStr = (km) => (km < 1 ? '바로 앞' : `${Math.round(km).toLocaleString('ko-KR')} km`);
 const kChip = (code) => `background:${CLIMATE[code] ? CLIMATE[code].color : '#ddd'}`;
 
-function climograph(cg) {
-  const c = CLIMO[cg]; if (!c) return '';
-  const W = 320, H = 170, L = 34, Rr = 34, Tp = 14, B = 24, w = W - L - Rr, h = H - Tp - B;
-  const tmin = Math.min(-10, Math.floor(Math.min(...c.t) / 10) * 10), tmax = Math.max(30, Math.ceil(Math.max(...c.t) / 10) * 10);
-  const pmax = Math.max(100, Math.ceil(Math.max(...c.p) / 100) * 100);
-  const ty = (t) => Tp + h - ((t - tmin) / (tmax - tmin)) * h, py = (p) => Tp + h - (p / pmax) * h, mx = (i) => L + (i + 0.5) * (w / 12);
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.name)} 기후 그래프"><rect x="${L}" y="${Tp}" width="${w}" height="${h}" fill="#fbf6ea" stroke="#ead9b8"/>`;
-  for (let t = tmin; t <= tmax; t += 10) { const y = ty(t); s += `<line x1="${L}" x2="${L + w}" y1="${y}" y2="${y}" stroke="#ead9b8" stroke-dasharray="2 3"/><text x="${L - 4}" y="${y + 4}" font-size="10" text-anchor="end" fill="#d9534f">${t}</text>`; }
-  for (let i = 0; i <= 4; i++) { const p = (pmax * i) / 4; s += `<text x="${L + w + 4}" y="${py(p) + 4}" font-size="10" fill="#3b82c4">${p}</text>`; }
-  c.p.forEach((p, i) => { const bw = w / 12 - 4; s += `<rect x="${mx(i) - bw / 2}" y="${py(p)}" width="${bw}" height="${Tp + h - py(p)}" fill="#7fb8ea" rx="2"/>`; });
-  if (tmin < 0 && tmax > 0) s += `<line x1="${L}" x2="${L + w}" y1="${ty(0)}" y2="${ty(0)}" stroke="#c9b8a0"/>`;
-  s += `<polyline points="${c.t.map((t, i) => `${mx(i)},${ty(t)}`).join(' ')}" fill="none" stroke="#e05a4f" stroke-width="2.5" stroke-linejoin="round"/>`;
-  c.t.forEach((t, i) => (s += `<circle cx="${mx(i)}" cy="${ty(t)}" r="2.8" fill="#e05a4f"/>`));
-  for (let i = 0; i < 12; i++) s += `<text x="${mx(i)}" y="${H - 8}" font-size="10" text-anchor="middle" fill="#8a7563">${i + 1}</text>`;
-  s += `<text x="4" y="10" font-size="10" fill="#d9534f">℃</text><text x="${W - 4}" y="10" font-size="10" text-anchor="end" fill="#3b82c4">mm</text></svg>`;
-  const ty2 = c.t.reduce((a, b) => a + b, 0) / 12, py2 = c.p.reduce((a, b) => a + b, 0);
-  return `<div class="climo">${s}<div class="cap">${esc(c.name)} 기후 그래프 · 연평균 약 ${ty2.toFixed(1)}℃ · 연 강수량 약 ${Math.round(py2).toLocaleString('ko-KR')}mm · 연교차 약 ${(Math.max(...c.t) - Math.min(...c.t)).toFixed(0)}℃ (대략적인 평년값)</div></div>`;
-}
-
 // ---------------------------------------------------------------- 위치 정보
 let here = { lat: 0, lon: 0, code: '', country: '', ocean: '', elev: 0, onWater: false, terrain: '' };
 function terrainLabel(lat, lon, code, m) {
@@ -1037,47 +926,12 @@ function updateHere() {
   if (kind !== wKind) { if (wAmt < 0.05) { wKind = kind; const p = WX[kind]; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(p.color); wMat.size = p.size; wMat.needsUpdate = true; $('#wx').style.background = p.tint; wTarget = amt; } else wTarget = 0; }
   else wTarget = amt;
 }
-function updateStats() {
-  $('#sStar').textContent = Object.keys(save.stars).length;
-  $('#sVisit').textContent = Object.keys(save.visited).length;
-  $('#sVisitMax').textContent = LANDMARKS.length;
-}
-
-// ---------------------------------------------------------------- 미션과 길 안내
-function missionTarget() {
-  if (waypoint) return waypoint;
-  const m = MISSIONS[save.mission]; if (!m) return null;
-  if (m.type === 'visit') { const lm = LANDMARKS.find((l) => l.id === m.id); return { dir: lm.dir, name: lm.name }; }
-  if (m.type === 'elev' || m.type === 'lat') return { dir: llDir(m.lat, m.lon, new THREE.Vector3()), name: m.title };
-  if (m.type === 'all') {
-    let best = null, bd = -2;
-    for (const lm of LANDMARKS) if (!save.stars[lm.id]) { const d = lm.dir.dot(P); if (d > bd) { bd = d; best = lm; } }
-    return best ? { dir: best.dir, name: best.name } : null;
-  }
-  return null;
-}
-function missionDone(m) {
-  if (!m) return false;
-  if (m.type === 'visit') return !!save.visited[m.id];
-  if (m.type === 'elev') return !here.onWater && here.elev >= m.value;
-  if (m.type === 'lat') return here.lat >= m.value;
-  if (m.type === 'stamps') return Object.keys(save.stamps).length >= m.value;
-  if (m.type === 'all') return LANDMARKS.every((l) => save.stars[l.id]);
-  return false;
-}
+// ---------------------------------------------------------------- 목적지 안내
 function renderMission() {
-  const m = MISSIONS[save.mission];
   if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
-  else if (m) { $('#mTitle').textContent = `미션 ${save.mission + 1}/${MISSIONS.length} · ${m.title}`; $('#mHint').textContent = m.hint; }
-  else { $('#mTitle').textContent = '🏆 모든 미션 완료!'; $('#mHint').textContent = '지구 어디든 자유롭게 탐험해요.'; }
+  else { $('#mTitle').textContent = '🧭 자유 탐험'; $('#mHint').textContent = '미니맵이나 🌍 지구본에서 누른 곳이 목적지가 돼요'; }
 }
-function checkMission() {
-  const m = MISSIONS[save.mission];
-  if (m && missionDone(m)) {
-    save.mission++; persist(); sfx.mission(); confetti();
-    toast(`🏅 미션 완료! ${esc(m.title)}`, MISSIONS[save.mission] ? `다음: ${MISSIONS[save.mission].title}` : '모든 미션을 마쳤어요!');
-    renderMission();
-  }
+function checkArrival() {
   if (waypoint && waypoint.dir.dot(P) > Math.cos(2.0 / R)) { toast(`📍 목적지 도착: ${esc(waypoint.name)}`); waypoint = null; pin.visible = false; renderMission(); }
 }
 function setWaypoint(dir, name) {
@@ -1087,7 +941,7 @@ function setWaypoint(dir, name) {
   renderMission(); tone(700, 0.08);
 }
 function updateArrow() {
-  const tg = missionTarget(); const ar = $('#arrow svg');
+  const tg = waypoint; const ar = $('#arrow svg');
   if (!tg) { $('#mDist').textContent = ''; ar.style.opacity = 0.25; return; }
   ar.style.opacity = 1;
   const d = tmpV.copy(tg.dir).addScaledVector(P, -P.dot(tg.dir));
@@ -1098,57 +952,11 @@ function updateArrow() {
   $('#mDist').textContent = `목표까지 ${kmStr(km)}`;
 }
 
-// ---------------------------------------------------------------- 정보 카드
-let openLm = null;
-function openCard(lm) {
-  openLm = lm; paused = true;
-  const first = !save.visited[lm.id];
-  if (first) { save.visited[lm.id] = Date.now(); persist(); updateStats(); refreshLandmarkLook(lm); }
-  const code = climateAt(lm.lat, lm.lon), gi = code ? GROUP_INFO[climateGroup(code)] : null;
-  const em = Math.round(elevMeters(lm.lat, lm.lon) / 50) * 50;
-  const done = !!save.stars[lm.id];
-  $('#cardSheet').innerHTML = `
-    <button class="btn close" data-close aria-label="닫기">✕</button>
-    <div class="lmhead"><div class="em">${lm.emoji}</div><div><h2 id="cName">${esc(lm.name)}</h2><div class="ct">${esc(lm.country)} · ${fmtLat(lm.lat)} ${fmtLon(lm.lon)}</div></div></div>
-    <div class="facts">${code ? `<span style="${kChip(code)}">${code} ${esc(kname(code))}</span>` : ''}<span>⛰ 해발 약 ${em.toLocaleString('ko-KR')}m</span>${gi && code !== 'H' ? `<span>${gi.emoji} ${gi.name}</span>` : ''}</div>
-    <p>${esc(lm.body)}</p>
-    ${lm.note ? `<div class="note">💡 ${esc(lm.note)}</div>` : ''}
-    ${lm.cg ? climograph(lm.cg) : ''}
-    <div class="quiz" id="quiz">
-      <div class="qq">❓ ${esc(lm.q)} ${done ? '<span style="color:#4f9150">⭐ 별 받음</span>' : ''}</div>
-      <div class="opts">${lm.o.map((o, i) => `<button data-opt="${i}">${['①', '②', '③'][i]} ${esc(o)}</button>`).join('')}</div>
-      <div class="fb" id="qfb" aria-live="polite"></div>
-    </div>
-    <div class="actions"><button class="btn" data-guide>📖 도감 열기</button><button class="btn primary" data-close>계속 탐험하기</button></div>`;
-  $('#card').hidden = false; sfx.open();
-  $('#cardSheet').querySelector('[data-opt]').focus({ preventScroll: true });
-}
-$('#card').addEventListener('click', (e) => {
-  const t = e.target.closest('button');
-  if (e.target === $('#card') || (t && t.hasAttribute('data-close'))) return closeCard();
-  if (t && t.hasAttribute('data-guide')) { closeCard(); openBook('lm'); return; }
-  if (t && t.dataset.opt != null && openLm) {
-    const lm = openLm, i = +t.dataset.opt, ok = i === lm.a;
-    const btns = [...$('#cardSheet').querySelectorAll('[data-opt]')];
-    btns.forEach((b) => b.classList.remove('right', 'wrong'));
-    t.classList.add(ok ? 'right' : 'wrong');
-    if (ok) {
-      btns.forEach((b) => (b.disabled = true));
-      const firstStar = !save.stars[lm.id];
-      if (firstStar) { save.stars[lm.id] = Date.now(); persist(); updateStats(); refreshLandmarkLook(lm); }
-      sfx.right();
-      $('#qfb').innerHTML = `<b style="color:#4f9150">정답이에요! ${firstStar ? '⭐ 별 1개를 받았어요.' : ''}</b> ${esc(lm.why)}`;
-      if (firstStar) confetti();
-    } else { sfx.wrong(); $('#qfb').innerHTML = `<b style="color:#c0613a">다시 생각해 봐요.</b> 본문을 다시 읽으면 힌트가 있어요.`; }
-  }
-});
-function closeCard() { $('#card').hidden = true; openLm = null; paused = false; canvas.focus({ preventScroll: true }); }
-
 // ---------------------------------------------------------------- 도감
 let bookTab = 'k';
 function openBook(tab) {
   if (tab) bookTab = tab; paused = true;
-  const tabs = [['k', '🌈 기후'], ['lm', '🏛 문화 명소'], ['m', '🏅 미션'], ['i', 'ℹ️ 정보']];
+  const tabs = [['k', '🌈 기후'], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   if (bookTab === 'k') {
@@ -1161,22 +969,12 @@ function openBook(tab) {
       }
       html += `</div>`;
     }
-  } else if (bookTab === 'lm') {
-    html += `<p>방문 ${Object.keys(save.visited).length} / ${LANDMARKS.length} · 별 ${Object.keys(save.stars).length}개. <b>안내</b>를 누르면 그곳을 목적지로 정해요.</p><div class="lmlist">`;
-    for (const lm of LANDMARKS) {
-      const vi = save.visited[lm.id], st = save.stars[lm.id];
-      html += `<div class="lmrow"><div class="em">${vi ? lm.emoji : '❔'}</div><div class="nm">${esc(lm.name)} ${st ? '⭐' : ''}<small>${esc(lm.country)} · ${fmtLat(lm.lat)} ${fmtLon(lm.lon)}</small></div>
-        ${vi ? `<button class="btn" data-read="${lm.id}">읽기</button>` : ''}<button class="btn" data-go="${lm.id}">안내</button></div>`;
-    }
-    html += `</div>`;
-  } else if (bookTab === 'm') {
-    html += `<ol class="mlist">${MISSIONS.map((m, i) => `<li class="${i < save.mission ? 'done' : i === save.mission ? 'cur' : ''}">${i < save.mission ? '✅' : i === save.mission ? '👉' : '⬜'} ${esc(m.title)}</li>`).join('')}</ol>`;
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
       <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
-      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 그래프와 명소 설명은 학습용으로 단순화한 값이에요.</p>
-      <div class="actions"><button class="btn" data-resetall>진행 기록 지우기</button></div>`;
+      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 설명은 학습용으로 단순화했어요.</p>
+      <div class="actions"><button class="btn" data-resetall>저장 기록 지우기</button></div>`;
   }
   $('#bookSheet').innerHTML = html;
   $('#book').hidden = false;
@@ -1186,9 +984,7 @@ $('#book').addEventListener('click', (e) => {
   if (e.target === $('#book') || (t && t.hasAttribute('data-close'))) { $('#book').hidden = true; paused = false; canvas.focus({ preventScroll: true }); return; }
   if (!t) return;
   if (t.dataset.tab) openBook(t.dataset.tab);
-  if (t.dataset.read) { $('#book').hidden = true; openCard(LANDMARKS.find((l) => l.id === t.dataset.read)); }
-  if (t.dataset.go) { const lm = LANDMARKS.find((l) => l.id === t.dataset.go); setWaypoint(lm.dir, lm.name); $('#book').hidden = true; paused = false; toast(`📍 ${esc(lm.name)}(으)로 안내할게요`); }
-  if (t.hasAttribute('data-resetall') && confirm('모든 진행 기록(별·방문·미션)을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
+  if (t.hasAttribute('data-resetall') && confirm('저장된 위치와 설정을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
 });
 
 // ---------------------------------------------------------------- 미니맵
@@ -1216,13 +1012,7 @@ const miniBase = (() => {
 const mxy = (lat, lon) => [((lon + 180) / 360) * 440, ((90 - lat) / 180) * 220];
 function drawMini() {
   mg.drawImage(miniBase, 0, 0);
-  for (const lm of LANDMARKS) {
-    const [x, y] = mxy(lm.lat, lm.lon);
-    mg.fillStyle = save.stars[lm.id] ? '#4f9150' : save.visited[lm.id] ? '#2f6fd0' : '#ffcf5a';
-    mg.strokeStyle = '#5b4636'; mg.lineWidth = 1.5; mg.setLineDash([]);
-    mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); mg.stroke();
-  }
-  const tg = missionTarget();
+  const tg = waypoint;
   if (tg) { const [x, y] = mxy(dirLat(tg.dir), dirLon(tg.dir)); mg.strokeStyle = '#e63946'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, 9 + Math.sin(performance.now() / 200) * 2, 0, 7); mg.stroke(); }
   const [px, py] = mxy(here.lat, here.lon);
   const east = tmpV.set(Math.cos(here.lon * DEG), 0, -Math.sin(here.lon * DEG));
@@ -1235,19 +1025,14 @@ function drawMini() {
 mini.addEventListener('pointerdown', (e) => {
   e.stopPropagation(); e.preventDefault();
   const r = mini.getBoundingClientRect(), lon = ((e.clientX - r.left) / r.width) * 360 - 180, lat = 90 - ((e.clientY - r.top) / r.height) * 180;
-  let best = null, bd = 1e9;
-  for (const lm of LANDMARKS) { const d = (lm.lat - lat) ** 2 + ((lm.lon - lon) * 0.7) ** 2; if (d < bd) { bd = d; best = lm; } }
-  if (best && bd < 16) setWaypoint(best.dir, best.name);
-  else {
-    const k = KC[cell(lat, lon)];
-    setWaypoint(llDir(lat, lon, new THREE.Vector3()), k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
-  }
+  const k = KC[cell(lat, lon)];
+  setWaypoint(llDir(lat, lon, new THREE.Vector3()), k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
 });
 
 // ---------------------------------------------------------------- 입력
-const isTyping = () => !$('#card').hidden || !$('#book').hidden || !$('#start').hidden;
+const isTyping = () => !$('#book').hidden || !$('#start').hidden;
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!$('#card').hidden) closeCard(); else if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } return; }
+  if (e.key === 'Escape') { if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } return; }
   if (isTyping()) return;
   const k = e.key.toLowerCase();
   keys[e.code] = true;
@@ -1320,10 +1105,8 @@ function globeClick(x, y) {
   const o = ray.ray.origin, d = ray.ray.direction, b = o.dot(d), c = o.dot(o) - R * R, disc = b * b - c;
   if (disc < 0) return;
   const hit = o.clone().addScaledVector(d, -b - Math.sqrt(disc)).normalize();
-  let best = null, bd = Math.cos(4 * DEG);
-  for (const lm of LANDMARKS) { const dd = lm.dir.dot(hit); if (dd > bd) { bd = dd; best = lm; } }
-  if (best) setWaypoint(best.dir, best.name);
-  else { const lat = dirLat(hit), lon = dirLon(hit), k = KC[cell(lat, lon)]; setWaypoint(hit, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon)); }
+  const lat = dirLat(hit), lon = dirLon(hit), k = KC[cell(lat, lon)];
+  setWaypoint(hit, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
   toast(`📍 목적지를 정했어요: ${esc(waypoint.name)}`, '🌍 버튼을 눌러 다시 걸어가요');
 }
 function turn(a) {
@@ -1488,19 +1271,6 @@ function updateWorld(dt) {
   clouds.rotation.y += dt * 0.004;
   for (const f of anims) f(tick);
   const camDistC = camera.position.length();
-  // 명소 표시
-  for (const lm of LANDMARKS) {
-    const dd = lm.group.position.distanceTo(player.position);
-    if (globeView || camDistC > R + 60) {
-      lm.label.visible = false; lm.icon.visible = true; lm.icon.scale.setScalar(Math.max(3, camDistC / 28));
-      lm.icon.position.y = 4 + camDistC / 40;
-    } else {
-      lm.label.visible = dd > 7 && dd < 45; lm.icon.visible = dd >= 45 && dd < 120; lm.icon.scale.setScalar(3.2);
-      lm.icon.position.y = 4.5 + Math.sin(tick * 2 + lm.lat) * 0.3;
-      lm.label.position.y = 4.2 + Math.sin(tick * 2 + lm.lat) * 0.25;
-    }
-    lm.ring.material.opacity = 0.55 + 0.35 * Math.sin(tick * 3 + lm.lon);
-  }
   const farView = globeView || camDistC > R + 45;
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
@@ -1529,14 +1299,6 @@ function updateWorld(dt) {
   }
   wGeo.attributes.position.needsUpdate = true;
 }
-function nearLandmarks() {
-  if (window.__noCards || paused || globeView || ballooning) return;
-  for (const lm of LANDMARKS) {
-    const d = lm.dir.dot(P);
-    if (d > Math.cos(2.6 / R)) { if (!lm.cool) { lm.cool = true; openCard(lm); return; } }
-    else if (d < Math.cos(4.5 / R)) lm.cool = false;
-  }
-}
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, clock.getDelta());
@@ -1550,7 +1312,7 @@ function loop() {
   updateWorld(dt);
   const now = performance.now();
   if (now - lastHud > 140 && !$('#hud').hidden) {
-    lastHud = now; updateHere(); checkMission(); updateArrow(); drawMini(); nearLandmarks();
+    lastHud = now; updateHere(); checkArrival(); updateArrow(); drawMini();
     saveTimer += 1;
     if (saveTimer > 20) { saveTimer = 0; save.pos = { p: P.toArray(), f: F.toArray() }; persist(); }
   }
@@ -1558,15 +1320,14 @@ function loop() {
 }
 
 // ---------------------------------------------------------------- 시작
-for (const lm of LANDMARKS) if (lm.dir.dot(P) > Math.cos(2.6 / R)) lm.cool = true;
 camPos.copy(P).multiplyScalar(R + 60); camLook.copy(P).multiplyScalar(R); camUp.copy(F);
-updateStats(); renderMission();
+renderMission();
 $('#loading').hidden = true;
 $('#start').hidden = false;
-const hasProgress = save.mission > 0 || Object.keys(save.visited).length > 0;
+const hasProgress = !!save.pos;
 if (hasProgress) { $('#bStart').textContent = '이어서 탐험하기'; $('#bReset').hidden = false; }
 if (IS_TOUCH) { $('#keysDesk').hidden = true; $('#keysTouch').hidden = false; }
-$('#bReset').onclick = () => { if (confirm('처음부터 다시 시작할까요? 모은 별과 미션 기록이 지워져요.')) { save = blankSave(); persist(); location.reload(); } };
+$('#bReset').onclick = () => { if (confirm('처음 위치(포항)에서 다시 시작할까요?')) { save = blankSave(); persist(); location.reload(); } };
 // 가로 화면: 시작하면 전체 화면으로 바꾸고 가로로 고정해요.
 // 아이폰 사파리처럼 고정이 안 되는 브라우저는 세로일 때 안내를 띄우고 잠시 멈춰요.
 let started = false, rotatePaused = false;
@@ -1585,7 +1346,7 @@ function checkOrient() {
   const need = started && IS_TOUCH && matchMedia('(orientation: portrait)').matches;
   $('#rotate').hidden = !need;
   if (need && !rotatePaused) { rotatePaused = true; paused = true; for (const k in keys) keys[k] = false; joy.active = false; joy.x = joy.y = 0; $('#knob').style.transform = ''; }
-  else if (!need && rotatePaused) { rotatePaused = false; if ($('#card').hidden && $('#book').hidden) paused = false; }
+  else if (!need && rotatePaused) { rotatePaused = false; if ($('#book').hidden) paused = false; }
 }
 addEventListener('resize', checkOrient);
 addEventListener('orientationchange', () => setTimeout(checkOrient, 150));
@@ -1599,7 +1360,7 @@ $('#bStart').onclick = () => {
   updateHere();
   toast(hasProgress ? '다시 만나서 반가워요! 🧭' : '포항에서 출발! 🧭', IS_TOUCH ? '왼쪽 아래를 눌러 움직여요' : 'W·A·S·D 또는 방향키로 움직여요');
 };
-window.__game = { wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
