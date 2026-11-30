@@ -137,6 +137,26 @@ const climateAt = (lat, lon) => climateOfCell(cell(lat, lon), lat);
 // 나무 없는 바위섬 (독도: 동도·서도). 게임 속 독도 위치(islands.py)와 맞춰요
 const ROCKY_ISLES = [{ lat: 37.25, lon: 132.125, r: 0.42 }];
 const isRockyIsle = (lat, lon) => ROCKY_ISLES.some((q) => Math.abs(lat - q.lat) < q.r && Math.abs(lon - q.lon) < q.r);
+// 나무를 심지 않는 곳: 제주도(게임 속 제주도 범위, islands.py와 맞춰요)
+const NO_TREE = [{ lat: 33.37, lon: 126.55, rlat: 0.45, rlon: 0.75 }];
+const noTreeZone = (lat, lon) => NO_TREE.some((q) => Math.abs(lat - q.lat) < q.rlat && Math.abs(lon - q.lon) < q.rlon);
+// 좁은 해협: 데이터 칸(약 28km)보다 훨씬 좁아서 실제 물길을 따라 물줄기를 따로 그려요. 폭은 보이도록 조금 넓혔어요
+const STRAITS = [
+  { name: '보스포루스 해협', w: 0.1, pts: [[40.93, 28.99], [40.99, 29.0], [41.03, 29.01], [41.07, 29.04], [41.1, 29.06], [41.15, 29.08], [41.2, 29.12], [41.26, 29.14], [41.33, 29.16]] },
+  { name: '다르다넬스 해협', w: 0.12, pts: [[39.93, 26.08], [40.02, 26.2], [40.1, 26.3], [40.15, 26.4], [40.2, 26.45], [40.3, 26.55], [40.4, 26.66], [40.45, 26.75], [40.5, 26.9], [40.56, 27.06]] }
+];
+function straitAt(lat, lon, extra = 0) {
+  const k = Math.cos(lat * DEG);
+  for (const st of STRAITS) {
+    for (let i = 0; i < st.pts.length - 1; i++) {
+      const [ay, ax] = st.pts[i], [by, bx] = st.pts[i + 1];
+      const px = lon * k, qx = ax * k, rx = bx * k, dx = rx - qx, dy = by - ay;
+      const t = clamp(((px - qx) * dx + (lat - ay) * dy) / (dx * dx + dy * dy), 0, 1);
+      if (Math.hypot(px - (qx + t * dx), lat - (ay + t * dy)) <= st.w / 2 + extra) return st;
+    }
+  }
+  return null;
+}
 const kname = (id) => (CLIMATE[id] ? CLIMATE[id].ko : id);
 // 예전 기록(쾨펜 31가지 도장)을 새 14가지로 옮겨요
 // 기후 도장 미션(14번째)을 없앴어요: 그 뒤 미션 번호를 한 칸 당겨요
@@ -148,9 +168,11 @@ for (const key of Object.keys(save.stamps)) {
 // ---------------------------------------------------------------- 지명
 function oceanName(lat, lon) {
   const inB = (a, b, c, d) => lat >= a && lat <= b && lon >= c && lon <= d;
+  const st = straitAt(lat, lon); if (st) return st.name;
   if (lat > 66) return '북극해';
   if (lat < -60) return '남극해';
   if (inB(30, 46, -6, 36.5)) return '지중해';
+  if (inB(40.3, 41.05, 26.9, 29.95)) return '마르마라해';
   if (inB(40.5, 47.5, 27, 42)) return '흑해';
   if (inB(36, 47.5, 46, 55.5)) return '카스피해';
   if (inB(53, 66, 9, 31)) return '발트해';
@@ -255,9 +277,13 @@ function makeLandCanvas() {
         r *= br; gg *= br; b *= br;
         // 국경선
         const c0 = CT[ci];
-        const c1 = CT[clampY(Math.floor(dy)) * WW + wrapX(Math.floor(dx + 0.7))];
-        const c2 = CT[clampY(Math.floor(dy + 0.7)) * WW + wrapX(Math.floor(dx))];
-        if (c0 && ((c1 && c1 !== c0) || (c2 && c2 !== c0))) { r *= 0.8; gg *= 0.8; b *= 0.82; }
+        // 둘레 네 방향을 보고 나라가 바뀌면 진한 선을 그어요(약 2픽셀 굵기)
+        if (c0) {
+          const o = 0.6, yA = clampY(Math.floor(dy)) * WW, xA = wrapX(Math.floor(dx));
+          const n1 = CT[yA + wrapX(Math.floor(dx + o))], n2 = CT[yA + wrapX(Math.floor(dx - o))];
+          const n3 = CT[clampY(Math.floor(dy + o)) * WW + xA], n4 = CT[clampY(Math.floor(dy - o)) * WW + xA];
+          if ((n1 && n1 !== c0) || (n2 && n2 !== c0) || (n3 && n3 !== c0) || (n4 && n4 !== c0)) { r = r * 0.45 + 70 * 0.55; gg = gg * 0.45 + 52 * 0.55; b = b * 0.45 + 64 * 0.55; }
+        }
       }
       const o = (y * TW + x) * 4;
       d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
@@ -415,6 +441,36 @@ waterMat.onBeforeCompile = (sh) => {
 const water = new THREE.Mesh(buildSphere(540, 270, () => 0), waterMat);
 water.receiveShadow = true;
 scene.add(water);
+// 해협 물줄기: 물길을 따라 땅 위에 얇은 물 띠를 깔아요
+(function () {
+  const mat = new THREE.MeshStandardMaterial({ color: '#4c9fe2', flatShading: true, roughness: 0.35, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), side = new THREE.Vector3();
+  for (const st of STRAITS) {
+    const pts = [];
+    for (let i = 0; i < st.pts.length - 1; i++) {
+      const [ay, ax] = st.pts[i], [by, bx] = st.pts[i + 1], n = Math.max(2, Math.ceil(Math.hypot(by - ay, bx - ax) / 0.01));
+      for (let j = 0; j < n; j++) pts.push([ay + ((by - ay) * j) / n, ax + ((bx - ax) * j) / n]);
+    }
+    pts.push(st.pts[st.pts.length - 1]);
+    const pos = [];
+    for (let i = 0; i < pts.length; i++) {
+      llDir(pts[i][0], pts[i][1], d);
+      llDir(...pts[Math.max(0, i - 1)], a); llDir(...pts[Math.min(pts.length - 1, i + 1)], b);
+      side.crossVectors(d, b.sub(a)).normalize();
+      for (const s of [-1, 1]) {
+        const v = d.clone().addScaledVector(side, (s * st.w * DEG) / 2).normalize();
+        pos.push(v.multiplyScalar(R + Math.max(0, hDir(v)) + 0.12));
+      }
+    }
+    const arr = new Float32Array((pts.length - 1) * 6 * 3); let o = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pos[i * 2], p1 = pos[i * 2 + 1], p2 = pos[i * 2 + 2], p3 = pos[i * 2 + 3];
+      for (const p of [p0, p2, p1, p1, p2, p3]) { arr[o++] = p.x; arr[o++] = p.y; arr[o++] = p.z; }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.material.side = THREE.DoubleSide; scene.add(m);
+  }
+})();
 // 지구 둘레의 옅은 하늘빛
 const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 96, 48), new THREE.ShaderMaterial({
   vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
@@ -496,7 +552,7 @@ function addTrees() {
     v.set(s * Math.cos(t), u, s * Math.sin(t));
     const lat = dirLat(v), lon = dirLon(v);
     const ci = cell(lat, lon), k = KC[ci];
-    if (!k || isRockyIsle(lat, lon)) continue;
+    if (!k || isRockyIsle(lat, lon) || noTreeZone(lat, lon) || straitAt(lat, lon, 0.06)) continue;
     const code = CLASSES[k - 1], spec = VEG[code]; if (!spec || !spec.length) continue;
     const e = ELEV[ci] / 248; if (e > 0.78 && code !== 'EF') continue;
     let tot = 0; for (const sp of spec) tot += sp[1];
@@ -814,10 +870,10 @@ const marker = new THREE.Group(); marker.visible = false; scene.add(marker);
   const c = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.4, 12), new THREE.MeshBasicMaterial({ color: '#ff6b6b' })); c.rotation.x = Math.PI; c.position.y = 3.2; marker.add(c); }
 
 // ---------------------------------------------------------------- 날씨 입자
-const WEATHER_N = LOW ? 500 : 900;
+const WEATHER_N = LOW ? 900 : 1600;
 const weather = new THREE.Group(); scene.add(weather);
 const wPos = new Float32Array(WEATHER_N * 3);
-for (let i = 0; i < WEATHER_N; i++) { wPos[i * 3] = (Math.random() - 0.5) * 30; wPos[i * 3 + 1] = Math.random() * 16; wPos[i * 3 + 2] = (Math.random() - 0.5) * 30; }
+for (let i = 0; i < WEATHER_N; i++) { wPos[i * 3] = (Math.random() - 0.5) * 26; wPos[i * 3 + 1] = Math.random() * 12; wPos[i * 3 + 2] = (Math.random() - 0.5) * 26; }
 const wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
 function dotTex(kind) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d');
@@ -829,10 +885,21 @@ const wTex = { rain: dotTex('rain'), dot: dotTex('dot') };
 const wMat = new THREE.PointsMaterial({ size: 0.35, map: wTex.dot, transparent: true, depthWrite: false, opacity: 0 });
 const wPts = new THREE.Points(wGeo, wMat); wPts.frustumCulled = false; weather.add(wPts);
 let wKind = 'none', wAmt = 0, wTarget = 0;
+// 기후별 날씨 효과: 냉대·한대는 눈보라, 사막·스텝은 모래바람, 열대 우림·몬순은 비, 서안 해양성은 안개
 function weatherFor(code) {
-  return ({ Af: ['rain', 0.9], Am: ['rain', 0.6], Aw: ['rain', 0.2], BW: ['dust', 0.55], BS: ['dust', 0.2], Cfb: ['rain', 0.3], Cfa: ['rain', 0.15], Cw: ['rain', 0.15],
-    Dw: ['snow', 0.35], Df: ['snow', 0.5], ET: ['snow', 0.5], EF: ['blizzard', 1.0], H: ['snow', 0.3] })[code] || ['none', 0];
+  return ({ Af: ['rain', 0.9], Am: ['rain', 0.75], BW: ['dust', 0.9], BS: ['dust', 0.35], Cfb: ['fog', 0.85],
+    Dw: ['blizzard', 0.6], Df: ['blizzard', 0.7], ET: ['blizzard', 0.8], EF: ['blizzard', 1.0], H: ['snow', 0.35] })[code] || ['none', 0];
 }
+// 종류별 모습: 입자 크기·색, 떨어지는 속도, 바람, 화면 색감, 안개 거리
+const WX = {
+  none: { size: 0.3, color: '#ffffff', fall: 2, drift: 0.5, op: 1, tint: '#ffffff', ta: 0, fog: '#d6e6ef', near: 0, far: 0 },
+  rain: { size: 0.62, color: '#e2f1ff', fall: 22, drift: 1.5, op: 0.95, tint: '#4c5d72', ta: 0.2, fog: '#a3b2bf', near: 12, far: 80 },
+  dust: { size: 0.5, color: '#d9b26a', fall: 0.8, drift: 11, op: 0.95, tint: '#d8a85a', ta: 0.3, fog: '#dfc28a', near: 4, far: 45 },
+  blizzard: { size: 0.42, color: '#ffffff', fall: 4.5, drift: 11, op: 1, tint: '#eef4fa', ta: 0.3, fog: '#e6edf3', near: 6, far: 50 },
+  fog: { size: 4.2, color: '#ffffff', fall: 0.15, drift: 0.9, op: 0.35, tint: '#eef1f3', ta: 0.4, fog: '#e2e7ea', near: 2, far: 32 },
+  snow: { size: 0.32, color: '#ffffff', fall: 2.2, drift: 0.6, op: 0.9, tint: '#ffffff', ta: 0, fog: '#d6e6ef', near: 0, far: 0 }
+};
+const FOG_BASE = new THREE.Color('#d6e6ef'), FOG_W = new THREE.Color();
 
 // ---------------------------------------------------------------- 상태
 const P = new THREE.Vector3(), F = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
@@ -970,8 +1037,8 @@ function updateHere() {
   $('#lOutfit').textContent = OUTFITS[of].label;
   // 날씨
   const [kind, amt] = weatherFor(here.code);
-  if (kind !== wKind) { wKind = kind; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(kind === 'dust' ? '#e6c48a' : kind === 'rain' ? '#d8ecff' : '#ffffff'); wMat.size = kind === 'rain' ? 0.5 : kind === 'dust' ? 0.3 : 0.32; wMat.needsUpdate = true; }
-  wTarget = amt;
+  if (kind !== wKind) { if (wAmt < 0.05) { wKind = kind; const p = WX[kind]; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(p.color); wMat.size = p.size; wMat.needsUpdate = true; $('#wx').style.background = p.tint; wTarget = amt; } else wTarget = 0; }
+  else wTarget = amt;
 }
 function updateStats() {
   if (window.__rpgReady) {
@@ -1164,6 +1231,13 @@ const miniBase = (() => {
     const lat = 90 - ((y + 0.5) / 220) * 180, lon = -180 + ((x + 0.5) / 440) * 360, cl = climateAt(lat, lon);
     const c = cl ? lcColor(cell(lat, lon)) : isSeaIce(lat, lon) ? ice : sea, o = (y * 440 + x) * 4;
     d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+  }
+  // 미니맵에도 국경선을 그어요
+  for (let y = 0; y < 220; y++) for (let x = 0; x < 440; x++) {
+    const lat = 90 - ((y + 0.5) / 220) * 180, lon = -180 + ((x + 0.5) / 440) * 360, c0 = CT[cell(lat, lon)];
+    if (!c0) continue;
+    const c1 = CT[cell(lat, lon + 360 / 440)], c2 = CT[cell(lat - 180 / 220, lon)];
+    if ((c1 && c1 !== c0) || (c2 && c2 !== c0)) { const o = (y * 440 + x) * 4; d[o] = d[o] * 0.4 + 42; d[o + 1] = d[o + 1] * 0.4 + 31; d[o + 2] = d[o + 2] * 0.4 + 38; }
   }
   g.putImageData(im, 0, 0);
   g.setLineDash([4, 4]); g.lineWidth = 1;
@@ -1716,8 +1790,8 @@ function step(dt) {
       turn(clamp(ang, -9 * dt, 9 * dt));
     }
   }
-  const gRaw = hDir(P);
-  const onWater = gRaw < -0.05;
+  const gRaw = hDir(P), inStrait = gRaw > -0.05 && !!straitAt(dirLat(P), dirLon(P));
+  const onWater = gRaw < -0.05 || inStrait;
   mode = onWater && !ballooning ? 'boat' : 'walk';
   let speed = ballooning ? (run ? 32 : 20) : mode === 'boat' ? (run ? 18 : 11) : run ? 9 : 5;
   if (mag > 0.08 && mode === 'walk' && !ballooning) {
@@ -1734,7 +1808,7 @@ function step(dt) {
     F.addScaledVector(P, -P.dot(F)).normalize();
   } else curSpd = 0;
   // 높이: 땅을 부드럽게 따라가요
-  const surface = onWater ? 0.06 : groundAt(P);
+  const surface = inStrait ? Math.max(0, gRaw) + 0.14 : onWater ? 0.06 : groundAt(P);
   if (ballooning) { alt += (Math.max(0, gRaw) + 6.5 - alt) * Math.min(1, dt * 1.5); vy = 0; grounded = false; }
   else if (!grounded || vy > 0) {
     vy -= 16 * dt; alt += vy * dt;
@@ -1821,22 +1895,27 @@ function updateWorld(dt) {
   const farView = globeView || camDistC > R + 45;
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
-  scene.fog.near = farView ? 1e5 : 30 + camDist * 1.6; scene.fog.far = farView ? 2e5 : 120 + camDist * 3.5;
+  // 날씨가 짙을수록 안개가 가까워지고 화면 색감이 바뀌어요
+  const wp = WX[wKind] || WX.none, wa = clamp(wAmt, 0, 1) * (wp.ta > 0 ? 1 : 0);
+  const baseNear = 30 + camDist * 1.6, baseFar = 120 + camDist * 3.5;
+  scene.fog.near = farView ? 1e5 : baseNear + (wp.near + camDist * 0.6 - baseNear) * wa;
+  scene.fog.far = farView ? 2e5 : baseFar + (wp.far + camDist * 1.5 - baseFar) * wa;
+  scene.fog.color.copy(FOG_BASE).lerp(FOG_W.set(wp.fog), wa);
+  $('#wx').style.opacity = globeView ? 0 : (wp.ta * wa).toFixed(3);
   marker.visible = globeView || camDistC > R + 60;
   if (marker.visible) { marker.position.copy(P).multiplyScalar(R + Math.max(0, hDir(P)) + 1); marker.quaternion.setFromUnitVectors(UP, P); marker.scale.setScalar(Math.max(1, camDistC / 120)); }
   if (pin.visible) pin.scale.setScalar(globeView ? 4 : 1.6);
   // 날씨
   wAmt += (wTarget - wAmt) * Math.min(1, dt * 1.5);
-  wMat.opacity = Math.min(0.9, wAmt * 1.2) * (globeView ? 0 : 1);
+  wMat.opacity = Math.min(0.9, wAmt * 1.2) * (WX[wKind] || WX.none).op * (globeView || ballooning && wKind === 'fog' ? 0 : 1);
   weather.position.copy(player.position); weather.quaternion.copy(player.quaternion);
-  const fall = wKind === 'rain' ? 22 : wKind === 'dust' ? 0.6 : wKind === 'blizzard' ? 5 : 2.2;
-  const drift = wKind === 'dust' ? 5 : wKind === 'blizzard' ? 9 : 0.6;
+  const fall = (WX[wKind] || WX.none).fall, drift = (WX[wKind] || WX.none).drift;
   const visN = Math.floor(WEATHER_N * clamp(wAmt, 0, 1));
   wGeo.setDrawRange(0, visN);
   for (let i = 0; i < visN; i++) {
     let y = wPos[i * 3 + 1] - fall * dt * (0.7 + (i % 5) * 0.1);
     let x = wPos[i * 3] + drift * dt * (0.6 + (i % 3) * 0.2) + (wKind === 'snow' ? Math.sin(tick * 1.5 + i) * dt * 0.8 : 0);
-    if (y < -1) y += 17; if (x > 15) x -= 30;
+    if (y < -1) y += 13; if (x > 13) x -= 26;
     wPos[i * 3 + 1] = y; wPos[i * 3] = x;
   }
   wGeo.attributes.position.needsUpdate = true;
@@ -1912,7 +1991,7 @@ $('#bStart').onclick = () => {
   updateHere();
   toast(hasProgress ? '다시 만나서 반가워요! 🧭' : '포항에서 출발! 🧭', IS_TOUCH ? '왼쪽 아래를 눌러 움직여요' : 'W·A·S·D 또는 방향키로 움직여요');
 };
-window.__game = { cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, attack, spawnEnemy, enemies, dbg: () => enemies.map((e) => { const to = e.dir.clone().addScaledVector(P, -P.dot(e.dir)).normalize(); return [gdist(e.dir, P).toFixed(2), to.dot(F).toFixed(2), e.hp, paused, atkCd, mode, hDir(e.dir).toFixed(3), e.head.dot(to).toFixed(2), e.dead, e.hitT]; }), getHp: () => hp, openNpc, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, attack, spawnEnemy, enemies, dbg: () => enemies.map((e) => { const to = e.dir.clone().addScaledVector(P, -P.dot(e.dir)).normalize(); return [gdist(e.dir, P).toFixed(2), to.dot(F).toFixed(2), e.hp, paused, atkCd, mode, hDir(e.dir).toFixed(3), e.head.dot(to).toFixed(2), e.dead, e.hitT]; }), getHp: () => hp, openNpc, LANDMARKS, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
