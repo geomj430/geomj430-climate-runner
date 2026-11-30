@@ -93,7 +93,7 @@ const EBLUR = new Float32Array(WW * WH);
   }
 })();
 const HIGH_T = 80 / 248;   // 해발 약 2,000m
-function terrainH(lat, lon) {
+function terrainBase(lat, lon) {
   sampleLE(lat, lon, _s);
   const s = smooth(0.3, 0.7, _s.land);
   const e = _s.elev / 248, eb = _s.blur / 248;
@@ -102,6 +102,27 @@ function terrainH(lat, lon) {
   const w = smooth(HIGH_T - 0.05, HIGH_T + 0.05, Math.max(e, eb));
   if (w > 0) landH = Math.max(0.16, landH + w * (EX * 0.45 * Math.max(0, e - HIGH_T) + EX * 1.0 * (e - eb)));
   return -0.8 + (landH + 0.8) * s;
+}
+// 깃발이 있는 최고봉은 둘레보다 뾰족하게 조금 더 솟게 해서 높은 산임을 알아보기 쉽게 해요
+const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
+  let best = -1e9, bl = pk.lat, bo = pk.lon;
+  const k = Math.max(0.2, Math.cos(pk.lat * DEG));
+  for (let dy = -0.4; dy <= 0.4001; dy += 0.05) for (let dx = -0.4; dx <= 0.4001; dx += 0.05) {
+    const h = terrainBase(pk.lat + dy, pk.lon + dx / k);
+    if (h > best) { best = h; bl = pk.lat + dy; bo = pk.lon + dx / k; }
+  }
+  return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
+});
+function terrainH(lat, lon) {
+  let h = terrainBase(lat, lon);
+  for (const b of PEAK_BUMPS) {
+    const dy = lat - b.lat; if (dy > 1.3 || dy < -1.3) continue;
+    let dx = lon - b.lon; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
+    dx *= b.k; if (dx > 1.3 || dx < -1.3) continue;
+    const q = (dx * dx + dy * dy) / (b.sig * b.sig);
+    if (q < 9) h += b.amp * Math.exp(-q);
+  }
+  return h;
 }
 const elevMeters = (lat, lon) => { sampleLE(lat, lon, _s); return _s.land < 0.5 ? 0 : Math.max(0, _s.elev * 25); };
 const dirLat = (v) => Math.asin(clamp(v.y, -1, 1)) / DEG;
@@ -863,8 +884,23 @@ for (const pk of GEO_PEAKS) {
 }
 // 사막 지형물: 바람이 만든 모래 언덕(사구)과, 모래바람에 아래쪽이 깎인 버섯바위
 (function () {
-  const dune = (c1, c2) => merge([colored(T(G.sph(1, 10, 4, 0, Math.PI / 2), 0, 0, 0, 1.6, 0.34, 0.75), c1), colored(T(G.sph(1, 8, 3, 0, Math.PI / 2), 0.95, 0, 0.12, 0.85, 0.2, 0.45), c2), colored(T(G.sph(1, 8, 3, 0, Math.PI / 2), -0.95, 0, 0.12, 0.85, 0.2, 0.45), c2)]);
-  const DUNE = { sand: dune('#efcf8f', '#e8c27c'), red: dune('#e0a060', '#d48f52') };
+  // 바르한: 바람이 불어오는 쪽(-x)은 완만하고, 반대쪽은 가파른 미끄럼면이 있는 초승달 모양 사구. 양 끝 뿔이 바람 방향(+x)으로 뻗어요
+  const dune = (c1, c2) => {
+    const n = 22, geo = new THREE.PlaneGeometry(3, 3, n, n); geo.rotateX(-Math.PI / 2);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getZ(i);
+      const dOut = Math.hypot(x / 1.2, z / 1.25), dIn = Math.hypot((x - 0.55) / 0.95, z / 0.95);
+      const body = Math.min(1 - dOut, (dIn - 1) * 1.6);
+      p.setY(i, body > 0 ? 0.55 * Math.pow(Math.min(1, body * 2.2), 0.7) * (1 - Math.max(0, x) * 0.25) : -0.3);
+    }
+    geo.computeVertexNormals();
+    const g2 = geo.toNonIndexed(), cnt = g2.attributes.position.count, col = new Float32Array(cnt * 3), ca = new THREE.Color(c1), cb = new THREE.Color(c2);
+    for (let i = 0; i < cnt; i += 3) { const c = (g2.attributes.position.getY(i) + g2.attributes.position.getY(i + 1) + g2.attributes.position.getY(i + 2)) / 3 > 0.25 ? ca : cb; for (let j = 0; j < 3; j++) { col[(i + j) * 3] = c.r; col[(i + j) * 3 + 1] = c.g; col[(i + j) * 3 + 2] = c.b; } }
+    g2.setAttribute('color', new THREE.BufferAttribute(col, 3)); g2.deleteAttribute('uv');
+    return g2;
+  };
+  const DUNE = { sand: dune('#f3d698', '#e7c17c'), red: dune('#e6a868', '#d48f52') };
   const ROCK = merge([colored(T(G.cyl(0.11, 0.2, 0.6, 6), 0, 0.3, 0), '#b07246'), colored(T(G.dode(0.5), 0, 0.72, 0, 1.15, 0.5, 1.0), '#c98b5a')]);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -874,7 +910,7 @@ for (const pk of GEO_PEAKS) {
     for (const [la, lo] of ds.poly) { la0 = Math.min(la0, la); la1 = Math.max(la1, la); lo0 = Math.min(lo0, lo); lo1 = Math.max(lo1, lo); }
     const area = (la1 - la0) * (lo1 - lo0) * Math.cos(((la0 + la1) / 2) * DEG);
     const wind = rnd() * Math.PI;
-    for (const [kind, geo, n] of [['dune', ds.red ? DUNE.red : DUNE.sand, Math.round(area * 1.5 * (ds.sand || 0))], ['rock', ROCK, Math.round(area * 0.14 * (ds.rock || 0))]]) {
+    for (const [kind, geo, n] of [['dune', ds.red ? DUNE.red : DUNE.sand, ds.sand ? Math.max(3, Math.round(area * 0.07 * ds.sand)) : 0], ['rock', ROCK, ds.rock ? Math.max(2, Math.round(area * 0.03 * ds.rock)) : 0]]) {
       if (n < 1) continue;
       const mats = [];
       for (let tries = 0; tries < n * 6 && mats.length < n; tries++) {
@@ -883,7 +919,7 @@ for (const pk of GEO_PEAKS) {
         const ci = cell(la, lo); if (!KC[ci] || ELEV[ci] > 120) continue;
         llDir(la, lo, d); const h = hDir(d); if (h < 0.1) continue;
         q.setFromUnitVectors(up, d); q2.setFromAxisAngle(up, kind === 'dune' ? wind + (rnd() - 0.5) * 0.5 : rnd() * 6.28); q.multiply(q2);
-        const s = kind === 'dune' ? 1.0 + rnd() * 1.4 : 0.8 + rnd() * 0.7;
+        const s = kind === 'dune' ? 1.3 + rnd() * 1.2 : 0.9 + rnd() * 0.6;
         sc.set(s, kind === 'dune' ? s * (0.7 + rnd() * 0.6) : s, s);
         mats.push(m4.compose(d.clone().multiplyScalar(R + h - 0.06), q, sc).clone());
       }
