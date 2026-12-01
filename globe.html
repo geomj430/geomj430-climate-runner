@@ -37,17 +37,19 @@ button{font-family:var(--display);color:var(--ink);cursor:pointer}
 /* HUD */
 #hud{position:fixed;inset:0;z-index:2;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 #hud > *{pointer-events:auto}
-#loc{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:min(320px,calc(100vw - 24px));padding:10px 12px;font-size:14px;line-height:1.45}
-#loc .where{font:18px var(--display);display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
-#loc .coord{font:13px var(--body);color:var(--muted)}
-#loc .kline{display:flex;align-items:center;gap:8px;margin-top:6px}
-#loc .chip{font:15px var(--display);padding:1px 9px;border-radius:8px;border:2px solid rgba(0,0,0,.12);color:#2e2a24;flex:none}
-#loc .kname{font:16px var(--display)}
-#loc .kdesc{color:var(--muted);font-size:13px;margin-top:3px}
-#loc .row{display:flex;gap:6px;margin-top:5px;font-size:13px}
-#loc .row b{font-family:var(--display);font-weight:400;flex:none}
-#loc .row b.geo{flex:initial;color:#3f7d3d}
-#locToggle{display:none}
+/* 위치 정보: 화면 위쪽에 가로로 긴 띠(게임 화면을 덜 가려요) */
+#loc{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:min(860px,calc(100vw - 430px));padding:6px 12px 6px;font-size:13.5px;line-height:1.4}
+#loc .line1{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px}
+#loc .where{font:17px var(--display);display:inline-flex;gap:6px;align-items:baseline;white-space:nowrap}
+#loc .coord{font:12.5px var(--body);color:var(--muted)}
+#loc .kline{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#loc .chip{font:14px var(--display);padding:0 8px;border-radius:7px;border:2px solid rgba(0,0,0,.12);color:#2e2a24;flex:none}
+#loc .kname{font:15px var(--display)}
+#loc .terr{font-size:13px}
+#loc .terr b.geo{font-family:var(--display);font-weight:400;color:#3f7d3d}
+#loc .kdesc{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+#loc.open .kdesc{white-space:normal}
+#locToggle{display:none;font-size:11.5px;padding:0 8px;border-bottom-width:2px;flex:none;margin-left:auto}
 #topbar{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:calc(100vw - 24px)}
 #stats{display:flex;gap:6px;padding:5px 8px;font:16px var(--display)}
 #stats span{padding:2px 6px;white-space:nowrap}
@@ -61,7 +63,7 @@ button{font-family:var(--display);color:var(--ink);cursor:pointer}
 #miniWrap{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:5px;border-radius:14px}
 #mini{display:block;width:220px;height:110px;border-radius:9px;cursor:crosshair}
 #miniWrap .cap{font-size:11px;color:var(--muted);text-align:center;margin-top:2px}
-#toasts{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(440px,calc(100vw - 24px))}
+#toasts{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 74px);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(440px,calc(100vw - 24px))}
 .toast{background:#fffdf5;border:2px solid #e6c25a;border-bottom-width:4px;border-radius:14px;padding:8px 14px;font:16px var(--display);text-align:center;animation:pop .35s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .toast small{display:block;font:13px var(--body);color:var(--muted)}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.4s}
@@ -152,13 +154,16 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
   #mission{max-width:calc(100vw - 280px);min-width:0}
 }
 @media (max-width:640px), (max-height:520px){
-  #loc{width:min(250px,calc(100vw - 24px));padding:7px 10px;font-size:12px}
-  #loc .where{font-size:15px}
-  #loc .kname{font-size:14px}
-  #loc .kdesc,#loc .row.extra{display:none}
-  #loc.open .kdesc,#loc.open .row.extra{display:block}
-  #loc.open .row.extra{display:flex}
-  #locToggle{display:inline-block;font-size:12px;padding:1px 8px;margin-top:4px}
+  #loc{width:calc(100vw - 250px - env(safe-area-inset-left) - env(safe-area-inset-right));padding:4px 10px;font-size:12px}
+  #loc .line1{gap:2px 10px}
+  #loc .where{font-size:14px}
+  #loc .coord{display:none}
+  #loc .kname{font-size:13px}
+  #loc .chip{font-size:12.5px}
+  #loc .terr{font-size:12px}
+  #loc .kdesc{display:none}
+  #loc.open .kdesc{display:block}
+  #locToggle{display:inline-block}
   #stats{font-size:13px;padding:3px 6px}
   .btn{font-size:13px;padding:4px 9px}
   #tools .lbl{display:none}
@@ -175,9 +180,9 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
   #mission{left:12px;right:12px;transform:none;max-width:none;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 90px)}
   #hint{display:none}
   #loc{width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
-  #topbar{top:calc(max(10px,env(safe-area-inset-top)) + 114px);flex-direction:row-reverse;align-items:center;left:12px;justify-content:space-between}
-  #loc.open + #topbar{top:calc(max(10px,env(safe-area-inset-top)) + 150px)}
-  #toasts{top:calc(max(12px,env(safe-area-inset-top)) + 160px)}
+  #topbar{top:calc(max(10px,env(safe-area-inset-top)) + 70px);flex-direction:row-reverse;align-items:center;left:12px;justify-content:space-between}
+  #loc.open + #topbar{top:calc(max(10px,env(safe-area-inset-top)) + 110px)}
+  #toasts{top:calc(max(12px,env(safe-area-inset-top)) + 120px)}
 }
 </style>
 </head>
@@ -186,12 +191,13 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 
 <div id="hud" hidden>
   <div id="loc" class="panel" aria-live="polite">
-    <div class="where"><span id="lPlace">—</span><span class="coord" id="lCoord"></span></div>
-    <div class="kline"><span class="chip" id="lChip">—</span><span class="kname" id="lKname"></span></div>
+    <div class="line1">
+      <span class="where"><span id="lPlace">—</span><span class="coord" id="lCoord"></span></span>
+      <span class="kline"><span class="chip" id="lChip">—</span><span class="kname" id="lKname"></span></span>
+      <span class="terr">⛰ <span id="lTerrain"></span></span>
+      <button class="btn" id="locToggle" aria-label="기후 설명 펼치기">설명</button>
+    </div>
     <div class="kdesc" id="lKdesc"></div>
-    <div class="row"><b>⛰ 지형</b><span id="lTerrain"></span></div>
-    <div class="row extra"><b>👕 옷차림</b><span id="lOutfit"></span></div>
-    <button class="btn" id="locToggle">더 보기</button>
   </div>
   <div id="topbar">
     <div id="tools">
@@ -1583,7 +1589,7 @@ function updateHere() {
   if (here.code) {
     chip.textContent = here.code; chip.style.cssText = kChip(here.code);
     $('#lKname').textContent = kname(here.code);
-    $('#lKdesc').textContent = (GROUP_INFO[climateGroup(here.code)].emoji + ' ') + CLIMATE[here.code].d;
+    $('#lKdesc').textContent = (GROUP_INFO[climateGroup(here.code)].emoji + ' ') + CLIMATE[here.code].d; $('#lKdesc').title = CLIMATE[here.code].d;
   } else {
     const isLake = !!lake && !straitAt(lat, lon);
     chip.textContent = isLake ? '호수' : '바다'; chip.style.cssText = 'background:#7fd4ec';
@@ -1599,7 +1605,6 @@ function updateHere() {
   } else if (Math.abs(lat) > 60) of = 'polar';
   else of = outfit || 'mild';
   setOutfit(of);
-  $('#lOutfit').textContent = OUTFITS[of].label;
   // 날씨
   const [kind, amt] = weatherFor(here.code);
   if (kind !== wKind) { if (wAmt < 0.05) { wKind = kind; const p = WX[kind]; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(p.color); wMat.size = p.size; wMat.needsUpdate = true; $('#wx').style.background = p.tint; wTarget = amt; } else wTarget = 0; }
@@ -1821,7 +1826,7 @@ $('#bSound').onclick = () => { save.sound = !save.sound; persist(); $('#bSound')
 $('#bSound').textContent = save.sound ? '🔊' : '🔇';
 $('#tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
 $('#tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); running = !running; $('#tRun').classList.toggle('on', running); });
-$('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '더 보기'; };
+$('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '설명'; };
 
 // ---------------------------------------------------------------- 게임 루프
 const clock = new THREE.Clock();
