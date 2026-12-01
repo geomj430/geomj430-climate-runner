@@ -18,7 +18,7 @@ NAMES = {
   '메콩강': (1, ['Mekong', 'Lancang']), '시장강': (2, ['Xi']), '홍강': (2, ['Hong']),
   '미시시피강': (1, ['Mississippi']), '미주리강': (1, ['Missouri', 'Madison']), '오하이오강': (2, ['Ohio']),
   '리오그란데강': (2, ['Rio Grande']), '콜로라도강': (2, ['Colorado']), '컬럼비아강': (2, ['Columbia']),
-  '세인트로렌스강': (2, ['St. Lawrence']), '매켄지강': (1, ['Mackenzie', 'Slave', 'Peace']), '유콘강': (2, ['Yukon']),
+  '세인트로렌스강': (2, ['St. Lawrence']), '허드슨강': (2, ['Hudson']), '매켄지강': (1, ['Mackenzie', 'Slave', 'Peace']), '유콘강': (2, ['Yukon']),
   '콩고강': (1, ['Congo', 'Lualaba']), '니제르강': (1, ['Niger']), '잠베지강': (2, ['Zambezi']), '오렌지강': (2, ['Orange']),
   '림포포강': (2, ['Limpopo']), '세네갈강': (2, ['Sénégal']),
   '도나우강(다뉴브강)': (1, ['Danube', 'Donau', 'Borcea', 'Bratul Chillia', 'Bratul Sulina', 'Bratul Sfintu Gheorghe']),
@@ -33,6 +33,10 @@ NAMES = {
   '유프라테스강': (2, ['Euphrates', 'Al Furat', 'Firat']), '티그리스강': (2, ['Tigris', 'Dicle']), '샤트알아랍강': (2, ['Shatt al Arab']),
   '아무다리야강': (2, ['Amu  Darya', 'Panj']), '시르다리야강': (2, ['Syr Darya', 'Naryn']), '타림강': (2, ['Tarim']), '요르단강': (2, ['Jordan']),
   '머리강': (2, ['Murray']), '달링강': (2, ['Darling', 'Barwon']),
+}
+# Natural Earth에 없는 강: 지도를 보고 대략적인 물길을 직접 넣었어요 (위도, 경도)
+MANUAL = {
+  '대동강': (2, [[[40.05, 126.95], [39.88, 126.7], [39.75, 126.32], [39.55, 126.05], [39.43, 125.93], [39.2, 125.8], [39.02, 125.75], [38.9, 125.62], [38.78, 125.5], [38.72, 125.38]]]),
 }
 KOREA = {'한강': (2, ['Han', 'Namhan']), '낙동강': (2, ['Nakdong']), '압록강': (2, ['Yalu']), '두만강': (2, ['Tumen'])}
 def lines_of(g):
@@ -60,11 +64,12 @@ def main(p50, p10):
     out = {}
     collect(p50, NAMES, out)
     collect(p10, KOREA, out)
+    for ko, (rank, lines) in MANUAL.items(): out[ko] = {'n': ko, 'r': rank, 'l': lines}
     res = list(out.values())
     path = os.path.join(HERE, 'rivers.json')
     json.dump(res, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(len(res), 'rivers', sum(len(p) for r in res for p in r['l']), 'points', os.path.getsize(path) // 1024, 'KB')
-    missing = [k for k in list(NAMES) + list(KOREA) if k not in out]
+    missing = [k for k in list(NAMES) + list(KOREA) + list(MANUAL) if k not in out]
     if missing: print('missing', missing)
 if __name__ == '__main__':
     main(sys.argv[1], sys.argv[2])
