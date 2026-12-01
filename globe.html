@@ -1948,8 +1948,8 @@ function updateWorld(dt) {
   scene.fog.color.copy(FOG_BASE).lerp(FOG_W.set(wp.fog), wa);
   $('#wx').style.opacity = globeView ? 0 : (wp.ta * wa).toFixed(3);
   marker.visible = globeView || camDistC > R + 60;
-  if (marker.visible) { marker.position.copy(P).multiplyScalar(R + Math.max(0, hDir(P)) + 1); marker.quaternion.setFromUnitVectors(UP, P); marker.scale.setScalar(Math.max(1, camDistC / 120)); }
-  if (pin.visible) pin.scale.setScalar(globeView ? 4 : 1.6);
+  if (marker.visible) { marker.position.copy(P).multiplyScalar(R + Math.max(0, hDir(P)) + 1); marker.quaternion.setFromUnitVectors(UP, P); marker.scale.setScalar(Math.max(0.5, camDistC / 300)); /* 멀리서도 화면에서 적당한 크기 */ }
+  if (pin.visible) pin.scale.setScalar(globeView ? 2.2 : 1.6);
   // 날씨
   wAmt += (wTarget - wAmt) * Math.min(1, dt * 1.5);
   wMat.opacity = Math.min(0.9, wAmt * 1.2) * (WX[wKind] || WX.none).op * (globeView || ballooning && wKind === 'fog' ? 0 : 1);
