@@ -1342,7 +1342,16 @@ const smokeMat = new THREE.MeshStandardMaterial({ color: '#b9b3ad', flatShading:
 anims.push((t) => { lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 3) * 0.35; });
 for (const v of GEO_VOLCANOES) {
   const g = new THREE.Group();
-  const H = 2.4, rT = 0.42, rB = 1.7;
+  const rT = 0.42, rB = 1.7;
+  // 밑면 둘레의 그려진 땅 높이를 재서, 가장 낮은 곳에 밑동을 묻고 가운데 땅보다 충분히 높게 솟게 해요(떠 보이지 않게)
+  const vd = llDir(v.lat, v.lon, new THREE.Vector3()), ax = new THREE.Vector3(0, 1, 0).addScaledVector(vd, -vd.y);
+  if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0); ax.normalize(); const az = new THREE.Vector3().crossVectors(vd, ax);
+  const hc = meshH(v.lat, v.lon); let hmin = hc;
+  for (const rr of [0.6, 1.2, 1.9]) for (let k = 0; k < 12; k++) {
+    const an = (k / 12) * Math.PI * 2, q = vd.clone().addScaledVector(ax, (Math.cos(an) * rr) / R).addScaledVector(az, (Math.sin(an) * rr) / R).normalize();
+    hmin = Math.min(hmin, meshH(dirLat(q), dirLon(q)));
+  }
+  const baseY = Math.max(-0.8, hmin - 0.15), H = Math.max(2.4, hc - baseY + 1.6);
   part(g, G.cyl(rT, rB, H, 9), '#5b4a44', 0, H / 2, 0);
   part(g, G.cyl(rT * 0.95, rT * 0.95, 0.06, 9), '#3a2f2c', 0, H + 0.01, 0);
   const pool = new THREE.Mesh(G.cyl(rT * 0.75, rT * 0.75, 0.08, 9), lavaMat); pool.position.y = H + 0.02; g.add(pool);
@@ -1357,7 +1366,8 @@ for (const v of GEO_VOLCANOES) {
   const puffs = [];
   for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(G.ball(0.28, 1), smokeMat); g.add(s); puffs.push(s); }
   anims.push((t) => puffs.forEach((s, i) => { const f = (t * 0.25 + i / 4) % 1; s.position.set(Math.sin(i * 2 + t * 0.3) * 0.2 * f, H + 0.2 + f * 2.4, f * 0.5); s.scale.setScalar(0.6 + f * 1.6); }));
-  placeOnGlobe(g, v.lat, v.lon, -0.4, hash(v.lat, v.lon) * 6.28); scene.add(g);
+  g.position.copy(vd).multiplyScalar(R + baseY);
+  g.quaternion.setFromUnitVectors(UP, vd).multiply(new THREE.Quaternion().setFromAxisAngle(UP, hash(v.lat, v.lon) * 6.28)); scene.add(g);
   const tag = makeTag(`🌋 ${v.name}`, '#ffe6d6', '#8a3a1c'); tag.position.y = H + 3.4; g.add(tag); geoTags.push(tag);
 }
 // 최고봉: 정상(둘레에서 가장 높은 곳)에 깃발을 꽂아요
