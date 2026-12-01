@@ -459,6 +459,61 @@ function meshH(lat, lon) {
   const ha = meshVertH(i, j), ha1 = meshVertH(i + 1, j), hb = meshVertH(i, j + 1), hb1 = meshVertH(i + 1, j + 1);
   return u + v <= 1 ? ha + u * (ha1 - ha) + v * (hb - ha) : hb1 + (1 - u) * (hb - hb1) + (1 - v) * (ha1 - hb1);
 }
+// ---------------------------------------------------------------- 대륙별 주요 하천 (Natural Earth)
+// 1° 칸마다 물길 조각을 모아 두면 가까운 강을 빨리 찾을 수 있어요
+const RIVER_BUCKET = new Map();
+RIVERS.forEach((rv, ri) => {
+  for (const ln of rv.l) for (let i = 0; i < ln.length - 1; i++) {
+    const [ay, ax] = ln[i], [by, bx] = ln[i + 1];
+    for (let y = Math.floor(Math.min(ay, by)); y <= Math.floor(Math.max(ay, by)); y++)
+      for (let x = Math.floor(Math.min(ax, bx)); x <= Math.floor(Math.max(ax, bx)); x++) {
+        const k = y * 1000 + x; if (!RIVER_BUCKET.has(k)) RIVER_BUCKET.set(k, []); RIVER_BUCKET.get(k).push([ri, ay, ax, by, bx]);
+      }
+  }
+});
+function riverNear(lat, lon, maxD) {
+  const k = Math.cos(lat * DEG); let best = null, bd = maxD;
+  for (let y = Math.floor(lat - maxD); y <= Math.floor(lat + maxD); y++) for (let x = Math.floor(lon - maxD / k); x <= Math.floor(lon + maxD / k); x++) {
+    const list = RIVER_BUCKET.get(y * 1000 + x); if (!list) continue;
+    for (const [ri, ay, ax, by, bx] of list) {
+      const px = lon * k, qx = ax * k, rx = bx * k, dx = rx - qx, dy = by - ay, L = dx * dx + dy * dy;
+      const t = L > 0 ? clamp(((px - qx) * dx + (lat - ay) * dy) / L, 0, 1) : 0;
+      const d = Math.hypot(px - (qx + t * dx), lat - (ay + t * dy));
+      if (d < bd) { bd = d; best = RIVERS[ri]; }
+    }
+  }
+  return best;
+}
+// 물줄기: 강을 따라 그려진 땅 면 위에 얇은 물 띠를 깔아요(바다·호수 위는 건너뛰어요)
+(function () {
+  const pos = [];
+  const d = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), side = new THREE.Vector3(), v = new THREE.Vector3();
+  const edge = (lat, lon, s, w, out) => { llDir(lat, lon, d); out.copy(d).addScaledVector(side, s * w * DEG).normalize(); const la = dirLat(out), lo = dirLon(out); return out.multiplyScalar(R + meshH(la, lo) + 0.05); };
+  for (const rv of RIVERS) {
+    const w = rv.r === 1 ? 0.055 : 0.038;   // 반폭(°): 보이도록 실제보다 넓게
+    for (const ln of rv.l) {
+      const pts = [];
+      for (let i = 0; i < ln.length - 1; i++) {
+        const [ay, ax] = ln[i], [by, bx] = ln[i + 1], n = Math.max(1, Math.ceil(Math.hypot(by - ay, (bx - ax) * Math.cos(ay * DEG)) / 0.04));
+        for (let j = 0; j < n; j++) pts.push([ay + ((by - ay) * j) / n, ax + ((bx - ax) * j) / n]);
+      }
+      pts.push(ln[ln.length - 1]);
+      let prev = null;
+      for (let i = 0; i < pts.length; i++) {
+        const [la, lo] = pts[i];
+        if (meshH(la, lo) < 0.03) { prev = null; continue; }
+        llDir(...pts[Math.max(0, i - 1)], a); llDir(...pts[Math.min(pts.length - 1, i + 1)], b); llDir(la, lo, d);
+        side.crossVectors(d, b.sub(a)); if (side.lengthSq() < 1e-14) continue; side.normalize();
+        const L = edge(la, lo, -1, w, new THREE.Vector3()), Rr = edge(la, lo, 1, w, new THREE.Vector3());
+        if (prev) for (const p of [prev[0], L, prev[1], prev[1], L, Rr]) pos.push(p.x, p.y, p.z);
+        prev = [L, Rr];
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: '#4ea3e4', roughness: 0.35, metalness: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; scene.add(m);
+})();
 const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: canvasTex(landCv), flatShading: true, roughness: 0.95, metalness: 0 }));
 terrain.receiveShadow = true;
 scene.add(terrain);
@@ -585,7 +640,7 @@ function addTrees() {
     v.set(s * Math.cos(t), u, s * Math.sin(t));
     const lat = dirLat(v), lon = dirLon(v);
     const ci = cell(lat, lon), k = KC[ci];
-    if (!k || isRockyIsle(lat, lon) || noTreeZone(lat, lon) || straitAt(lat, lon, 0.06)) continue;
+    if (!k || isRockyIsle(lat, lon) || noTreeZone(lat, lon) || straitAt(lat, lon, 0.06) || riverNear(lat, lon, 0.07)) continue;
     const code = CLASSES[k - 1], spec = VEG[code]; if (!spec || !spec.length) continue;
     const e = ELEV[ci] / 248; if (e > 0.78 && code !== 'EF') continue;
     let tot = 0; for (const sp of spec) tot += sp[1];
@@ -834,6 +889,7 @@ function geoNameAt(lat, lon) {
   for (const v of GEO_VOLCANOES) if (geoDist(lat, lon, v.lat, v.lon) < 0.45) return `🌋 ${v.name}(활화산)`;
   for (const p of GEO_PEAKS) if (geoDist(lat, lon, p.lat, p.lon) < 0.45) return `🚩 ${p.name} ${p.h.toLocaleString('ko-KR')}m(${p.of})`;
   const lk = lakeAt(lat, lon); if (lk) return `💧 ${lk.name}`;
+  const rv = riverNear(lat, lon, 0.12); if (rv) return `🏞️ ${rv.n}`;
   const ds = GEO_DESERTS.find((g) => inGeo(lat, lon, g)); if (ds) return `🏜️ ${ds.name}`;
   const rg = GEO_RANGES.find((g) => inGeo(lat, lon, g)); if (rg) return `⛰️ ${rg.name}`;
   const pl = GEO_PLATEAUS.find((g) => inGeo(lat, lon, g)); if (pl) return `🗻 ${pl.name}`;
@@ -1158,7 +1214,7 @@ function openBook(tab) {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
       <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
-      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 3D 엔진: three.js(MIT). 기후 설명은 학습용으로 단순화했어요.</p>
+      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:110m(world-atlas, ISC) · 하천: Natural Earth 1:50m·1:10m 하천 자료(공공 저작물) · 3D 엔진: three.js(MIT). 기후 설명은 학습용으로 단순화했어요.</p>
       <div class="actions"><button class="btn" data-resetall>저장 기록 지우기</button></div>`;
   }
   $('#bookSheet').innerHTML = html;
