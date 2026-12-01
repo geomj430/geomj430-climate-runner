@@ -1155,7 +1155,7 @@ function updateHere() {
   if (here.code) {
     chip.textContent = here.code; chip.style.cssText = kChip(here.code);
     $('#lKname').textContent = kname(here.code);
-    $('#lKdesc').textContent = (GROUP_INFO[climateGroup(here.code)].emoji + ' ') + CLIMATE[here.code].d;
+    $('#lKdesc').textContent = (GROUP_INFO[climateGroup(here.code)].emoji + ' ') + CLIMATE[here.code].d; $('#lKdesc').title = CLIMATE[here.code].d;
   } else {
     const isLake = !!lake && !straitAt(lat, lon);
     chip.textContent = isLake ? '호수' : '바다'; chip.style.cssText = 'background:#7fd4ec';
@@ -1171,7 +1171,6 @@ function updateHere() {
   } else if (Math.abs(lat) > 60) of = 'polar';
   else of = outfit || 'mild';
   setOutfit(of);
-  $('#lOutfit').textContent = OUTFITS[of].label;
   // 날씨
   const [kind, amt] = weatherFor(here.code);
   if (kind !== wKind) { if (wAmt < 0.05) { wKind = kind; const p = WX[kind]; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(p.color); wMat.size = p.size; wMat.needsUpdate = true; $('#wx').style.background = p.tint; wTarget = amt; } else wTarget = 0; }
@@ -1393,7 +1392,7 @@ $('#bSound').onclick = () => { save.sound = !save.sound; persist(); $('#bSound')
 $('#bSound').textContent = save.sound ? '🔊' : '🔇';
 $('#tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
 $('#tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); running = !running; $('#tRun').classList.toggle('on', running); });
-$('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '더 보기'; };
+$('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '설명'; };
 
 // ---------------------------------------------------------------- 게임 루프
 const clock = new THREE.Clock();
