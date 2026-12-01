@@ -1762,13 +1762,9 @@ let tick = 0, lastHud = 0;
 const frameUp = new THREE.Vector3(), basisX = new THREE.Vector3(), mtx = new THREE.Matrix4();
 const tmpV3 = new THREE.Vector3(), tmpV4 = new THREE.Vector3();
 let camAlt = alt, curSpd = 0;
-// 발 주변 다섯 곳의 높이를 평균 내어 울퉁불퉁한 흔들림을 줄여요
-function groundAt(p) {
-  let s = hDir(p) * 2, n = 2;
-  const left = tmpV4.crossVectors(p, F);
-  for (const [a, b] of [[0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) { tmpV3.copy(p).addScaledVector(F, a / R).addScaledVector(left, b / R).normalize(); s += hDir(tmpV3); n++; }
-  return s / n;
-}
+// 캐릭터는 화면에 그려진 땅 면 높이를 그대로 따라 걸어요(뜨거나 묻혀 보이지 않게)
+// 면이 이어진 값이라 갑자기 튀지 않고, 오르내림은 아래 높이 따라가기와 카메라가 부드럽게 해 줘요
+function groundAt(p) { return meshH(dirLat(p), dirLon(p)); }
 function step(dt) {
   // 화면(카메라) 기준 이동: W 앞, S 뒤(카메라 쪽), A 왼쪽, D 오른쪽. 캐릭터는 가는 방향을 바라봐요
   let ix = 0, iy = 0, cyaw = 0;
