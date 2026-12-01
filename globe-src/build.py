@@ -25,7 +25,8 @@ def main():
     png = base64.b64encode(open(os.path.join(HERE, 'world.png'), 'rb').read()).decode()
     meta = json.load(open(os.path.join(HERE, 'meta.json'), encoding='utf-8'))
     lc = base64.b64encode(open(os.path.join(HERE, 'landcover.png'), 'rb').read()).decode()
-    data = f'const WORLD_PNG="data:image/png;base64,{png}";\nconst LANDCOVER_PNG="data:image/png;base64,{lc}";\nconst WORLD_META={json.dumps(meta, ensure_ascii=False)};'
+    rivers = open(os.path.join(HERE, 'rivers.json'), encoding='utf-8').read()
+    data = f'const WORLD_PNG="data:image/png;base64,{png}";\nconst LANDCOVER_PNG="data:image/png;base64,{lc}";\nconst WORLD_META={json.dumps(meta, ensure_ascii=False)};\nconst RIVERS={rivers};'
     content = open(os.path.join(HERE, 'content.js'), encoding='utf-8').read()
     game = open(os.path.join(HERE, 'game.js'), encoding='utf-8').read()
     three = three_js()
