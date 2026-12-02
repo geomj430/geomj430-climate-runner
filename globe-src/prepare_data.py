@@ -44,7 +44,7 @@ kout=np.where(landf,kfill,0).astype(np.uint8)
 elev=np.where(landf,np.maximum(topo,1),0).astype(np.uint8)
 print('land frac',landf.mean())
 # countries
-tj=json.load(open(D+'wa/package/countries-110m.json'))
+tj=json.load(open(D+'wa/package/countries-50m.json'))   # Natural Earth 1:50m 국경
 sc=tj['transform']['scale'];tr=tj['transform']['translate']
 arcs=[]
 for a in tj['arcs']:
@@ -62,13 +62,30 @@ geoms=tj['objects']['countries']['geometries']
 names=[g['properties']['name'] for g in geoms]
 SS=4
 img=Image.new('L',(W*SS,H*SS),0);dr=ImageDraw.Draw(img)
-for ci,g in enumerate(geoms):
+def bbox_area(g):
+    pts=[p for poly in (g['arcs'] if g['type']=='MultiPolygon' else [g['arcs']] if g['type']=='Polygon' else []) for p in ring(poly[0])]
+    if not pts: return 0
+    xs=[p[0] for p in pts]; ys=[p[1] for p in pts]; return (max(xs)-min(xs))*(max(ys)-min(ys))
+# 큰 나라부터 그리고 작은 나라를 나중에 덮어 그려서, 작은 나라(바티칸·산마리노 등)가 사라지지 않게 해요
+order=sorted(range(len(geoms)),key=lambda i:-bbox_area(geoms[i]))
+for ci in order:
+    g=geoms[ci]
     polys=g['arcs'] if g['type']=='MultiPolygon' else [g['arcs']] if g['type']=='Polygon' else []
     for poly in polys:
         for k,r in enumerate(poly):
             pts=[((lo+180)/360*W*SS,(90-la)/180*H*SS) for lo,la in ring(r)]
             if len(pts)>2: dr.polygon(pts,fill=(ci+1) if k==0 else 0)
-cty=np.array(img)[SS//2::SS,SS//2::SS]
+sub=np.array(img).reshape(H,SS,W,SS).transpose(0,2,1,3).reshape(H,W,SS*SS)
+cnt=np.bincount(sub.ravel(),minlength=256)
+# 칸 안에서 가장 많이 차지한 나라를 쓰되, 아주 작은 나라(전체 면적이 2칸 미만)가 걸쳐 있으면 그 나라를 써요
+small=(cnt<SS*SS*2)&(np.arange(256)>0)
+cty=np.zeros((H,W),np.uint8)
+flat=sub.reshape(-1,SS*SS)
+for i,row in enumerate(flat):
+    nz=row[row>0]
+    if not len(nz): continue
+    sm=nz[small[nz]]
+    cty.flat[i]=sm[0] if len(sm) else np.bincount(nz).argmax()
 cm=cty==0
 d2,(jy,jx)=ndimage.distance_transform_edt(cm,return_indices=True)
 cfill=np.where(d2<12,cty[jy,jx],0)
