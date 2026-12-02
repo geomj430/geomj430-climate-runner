@@ -166,3 +166,49 @@ const GEO_PEAKS = [
   {name:"설악산", h:1708, of:"태백산맥 최고봉", lat:38.119, lon:128.465},
   {name:"지리산", h:1915, of:"소백산맥 최고봉", lat:35.337, lon:127.731}
 ];
+
+// ---------------------------------------------------------------- 대륙별 인문 랜드마크 (모형과 이름표)
+// rr: 둘레에 나무·사구를 두지 않는 반지름(°), yaw: 모형 방향(°, 남쪽이 앞), water: 물 위에 놓는 모형(다리 등)
+// island: 섬에 있어 바다 위 섬 받침에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
+const HUMAN_LANDMARKS = [
+  {id:"gyeongbok", name:"경복궁", country:"대한민국", emoji:"🏯", lat:37.5796, lon:126.977, yaw:0},
+  {id:"greatwall", name:"만리장성", country:"중국", emoji:"🧱", lat:40.4319, lon:116.5704, rr:0.6, yaw:20},
+  {id:"fushimi", name:"후시미 이나리 신사", country:"일본", emoji:"⛩️", lat:34.9671, lon:135.7727, yaw:0},
+  {id:"tajmahal", name:"타지마할", country:"인도", emoji:"🕌", lat:27.1751, lon:78.0421, yaw:0},
+  {id:"angkor", name:"앙코르와트", country:"캄보디아", emoji:"🛕", lat:13.4125, lon:103.867, yaw:0},
+  {id:"kaaba", name:"메카 카바 신전", country:"사우디아라비아", emoji:"🕋", lat:21.4225, lon:39.8262, yaw:0},
+  {id:"burj", name:"부르즈 할리파", country:"아랍에미리트", emoji:"🏙️", lat:25.1972, lon:55.2744, yaw:0},
+  {id:"mbs", name:"마리나 베이 샌즈", country:"싱가포르", emoji:"🏨", lat:1.33, lon:103.86, yaw:0},
+  {id:"hagiasophia", name:"아야 소피아", country:"튀르키예", emoji:"🕌", lat:41.0086, lon:28.9802, yaw:0},
+  {id:"eiffel", name:"에펠탑", country:"프랑스", emoji:"🗼", lat:48.8584, lon:2.2945, yaw:0},
+  {id:"bigben", name:"빅벤과 국회 의사당", country:"영국", emoji:"🕰️", lat:51.5007, lon:-0.1246, yaw:0},
+  {id:"colosseum", name:"콜로세움", country:"이탈리아", emoji:"🏟️", lat:41.8902, lon:12.4922, yaw:0},
+  {id:"parthenon", name:"파르테논 신전", country:"그리스", emoji:"🏛️", lat:37.9715, lon:23.7267, yaw:0},
+  {id:"brandenburg", name:"브란덴부르크 문", country:"독일", emoji:"🚪", lat:52.5163, lon:13.3777, yaw:0},
+  {id:"sagrada", name:"사그라다 파밀리아", country:"에스파냐", emoji:"⛪", lat:41.4036, lon:2.1744, yaw:0},
+  {id:"kremlin", name:"크렘린과 성 바실리 대성당", country:"러시아", emoji:"⛪", lat:55.7525, lon:37.6231, yaw:0},
+  {id:"giza", name:"기자 피라미드", country:"이집트", emoji:"🔺", lat:29.9792, lon:31.1342, rr:0.5, yaw:0},
+  {id:"djenne", name:"젠네 대모스크", country:"말리", emoji:"🕌", lat:13.9052, lon:-4.5551, yaw:0},
+  {id:"lalibela", name:"랄리벨라 암굴 교회", country:"에티오피아", emoji:"✝️", lat:12.0317, lon:39.0475, yaw:0},
+  {id:"zimbabwe", name:"그레이트 짐바브웨 유적", country:"짐바브웨", emoji:"🪨", lat:-20.2674, lon:30.9338, yaw:0},
+  {id:"fes", name:"페스 구시가지(메디나)", country:"모로코", emoji:"🏘️", lat:34.0617, lon:-4.9775, yaw:0},
+  {id:"robben", name:"로벤섬", country:"남아프리카 공화국", emoji:"🏝️", lat:-33.8076, lon:18.3712, yaw:0, island:1},
+  {id:"liberty", name:"자유의 여신상", country:"미국", emoji:"🗽", lat:40.6892, lon:-74.0445, yaw:0, island:1},
+  {id:"goldengate", name:"금문교", country:"미국", emoji:"🌉", lat:37.8199, lon:-122.4783, rr:0.5, yaw:0, water:1},
+  {id:"whitehouse", name:"백악관", country:"미국", emoji:"🏛️", lat:38.8977, lon:-77.0365, yaw:0},
+  {id:"cntower", name:"CN 타워", country:"캐나다", emoji:"🗼", lat:43.6426, lon:-79.3871, yaw:0},
+  {id:"chichen", name:"치첸이트사", country:"멕시코", emoji:"🔺", lat:20.6843, lon:-88.5678, yaw:0},
+  {id:"teotihuacan", name:"테오티우아칸", country:"멕시코", emoji:"🔺", lat:19.6925, lon:-98.8438, rr:0.5, yaw:0},
+  {id:"panama", name:"파나마 운하", country:"파나마", emoji:"🚢", lat:9.08, lon:-79.68, rr:0.5, yaw:-50},
+  {id:"havana", name:"아바나 구시가지", country:"쿠바", emoji:"🚗", lat:23.1367, lon:-82.3589, yaw:0},
+  {id:"machupicchu", name:"마추픽추", country:"페루", emoji:"🦙", lat:-13.1631, lon:-72.545, yaw:0},
+  {id:"cristo", name:"리우데자네이루 예수상", country:"브라질", emoji:"✝️", lat:-22.9519, lon:-43.2105, yaw:0},
+  {id:"brasilia", name:"브라질리아 대성당", country:"브라질", emoji:"⛪", lat:-15.7983, lon:-47.8756, yaw:0},
+  {id:"obelisco", name:"부에노스아이레스 오벨리스크", country:"아르헨티나", emoji:"🗼", lat:-34.6037, lon:-58.3816, yaw:0},
+  {id:"moai", name:"이스터섬 모아이", country:"칠레", emoji:"🗿", lat:-27.1127, lon:-109.3497, yaw:0, island:1},
+  {id:"opera", name:"시드니 오페라하우스", country:"오스트레일리아", emoji:"🎭", lat:-33.8568, lon:151.2153, yaw:0},
+  {id:"canberra", name:"캔버라 국회 의사당", country:"오스트레일리아", emoji:"🏛️", lat:-35.3081, lon:149.1245, yaw:0},
+  {id:"marae", name:"마오리 집회소(로토루아)", country:"뉴질랜드", emoji:"🛖", lat:-38.1368, lon:176.2497, yaw:0},
+  {id:"sejongstn", name:"세종 과학기지", country:"남극", emoji:"🐧", lat:-62.2232, lon:-58.7869, yaw:0, island:1},
+  {id:"jangbogostn", name:"장보고 과학기지", country:"남극", emoji:"🧊", lat:-74.6237, lon:164.2283, yaw:0}
+];
