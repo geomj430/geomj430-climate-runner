@@ -634,6 +634,16 @@ const G = {
 };
 
 // ---------------------------------------------------------------- 식생
+// 해안 도시 랜드마크가 바다 칸에 걸리면 가장 가까운 땅(그려진 땅 높이가 충분한 곳)으로 옮겨요
+for (const lm of HUMAN_LANDMARKS) {
+  if (lm.island || lm.water || (KC[cell(lm.lat, lm.lon)] && meshH(lm.lat, lm.lon) > 0.15)) continue;
+  search: for (let rr = 0.05; rr <= 0.8; rr += 0.05) for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2, la = lm.lat + Math.sin(a) * rr, lo = lm.lon + (Math.cos(a) * rr) / Math.cos(lm.lat * DEG);
+    if (KC[cell(la, lo)] && meshH(la, lo) > 0.15) { lm.lat = la; lm.lon = lo; break search; }
+  }
+}
+// 인문 랜드마크 둘레에는 나무·사구를 두지 않아요
+const lmNear = (lat, lon) => HUMAN_LANDMARKS.some((l) => { const r = l.rr || 0.4; return Math.abs(lat - l.lat) < r && Math.abs(lon - l.lon) * Math.cos(lat * DEG) < r; });
 const TRUNK = '#7a5a3c';
 const treeU = { uCam: { value: new THREE.Vector3(0, 0, 1e4) }, uPly: { value: new THREE.Vector3(0, 0, 1e4) } };
 const TREE_TYPES = {
@@ -668,7 +678,7 @@ function addTrees() {
     v.set(s * Math.cos(t), u, s * Math.sin(t));
     const lat = dirLat(v), lon = dirLon(v);
     const ci = cell(lat, lon), k = KC[ci];
-    if (!k || isRockyIsle(lat, lon) || noTreeZone(lat, lon) || straitAt(lat, lon, 0.06) || riverNear(lat, lon, 0.07)) continue;
+    if (!k || lmNear(lat, lon) || isRockyIsle(lat, lon) || noTreeZone(lat, lon) || straitAt(lat, lon, 0.06) || riverNear(lat, lon, 0.07)) continue;
     const code = CLASSES[k - 1], spec = VEG[code]; if (!spec || !spec.length) continue;
     const e = ELEV[ci] / 248; if (e > 0.78 && code !== 'EF') continue;
     let tot = 0; for (const sp of spec) tot += sp[1];
@@ -926,6 +936,7 @@ const inGeo = (lat, lon, g) => (g.line ? inLine(lat, lon, g.line, g.w) : g.poly 
 const lakeAt = (lat, lon) => GEO_LAKES.find((g) => inGeo(lat, lon, g));
 // 지금 있는 곳의 지형 이름 (가까운 화산·최고봉 → 호수 → 사막 → 산맥 → 고원)
 function geoNameAt(lat, lon) {
+  for (const l of HUMAN_LANDMARKS) if (geoDist(lat, lon, l.lat, l.lon) < 0.35) return `${l.emoji} ${l.name}`;
   for (const v of GEO_VOLCANOES) if (geoDist(lat, lon, v.lat, v.lon) < 0.45) return `🌋 ${v.name}(활화산)`;
   for (const p of GEO_PEAKS) if (geoDist(lat, lon, p.lat, p.lon) < 0.45) return `🚩 ${p.name} ${p.h.toLocaleString('ko-KR')}m(${p.of})`;
   const lk = lakeAt(lat, lon); if (lk) return `💧 ${lk.name}`;
@@ -1042,7 +1053,7 @@ for (const pk of GEO_PEAKS) {
       for (let tries = 0; tries < n * 6 && mats.length < n; tries++) {
         const la = la0 + rnd() * (la1 - la0), lo = lo0 + rnd() * (lo1 - lo0);
         if (!inPoly(la, lo, ds.poly)) continue;
-        const ci = cell(la, lo); if (!KC[ci] || ELEV[ci] > 120) continue;
+        const ci = cell(la, lo); if (!KC[ci] || ELEV[ci] > 120 || lmNear(la, lo)) continue;
         llDir(la, lo, d); const h = meshH(la, lo); if (h < 0.1) continue;
         q.setFromUnitVectors(up, d); q2.setFromAxisAngle(up, kind === 'dune' ? wind + (rnd() - 0.5) * 0.5 : rnd() * 6.28); q.multiply(q2);
         const s = kind === 'dune' ? 0.7 + rnd() * 0.5 : 0.9 + rnd() * 0.6;
@@ -1058,6 +1069,320 @@ for (const pk of GEO_PEAKS) {
     }
   }
 })();
+
+// ---------------------------------------------------------------- 대륙별 인문 랜드마크 모형
+const LMB = (() => {
+  const P = (g, geo, c, x = 0, y = 0, z = 0, o = {}) => part(g, geo, c, x, y, z, o);
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (a, b, h, s = 10) => new THREE.CylinderGeometry(a, b, h, s);
+  const cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s), sph = (r, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
+  const dome = (r, s = 16) => new THREE.SphereGeometry(r, s, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const roof4 = (g, w, d, h, c, y) => P(g, T(cone(0.71, 1, 4), 0, 0, 0, w, h, d, Math.PI / 4), c, 0, y + h / 2, 0);
+  const W = '#f6f3ea', GOLD = '#d9b13b';
+  return {
+    gyeongbok(g) {
+      P(g, box(2.8, 0.18, 2.0), '#cfc6b4', 0, 0.09, 0); P(g, box(2.0, 0.16, 1.3), '#ddd5c4', 0, 0.26, 0);
+      P(g, box(1.5, 0.5, 0.85), '#efe3c8', 0, 0.59, 0);
+      for (let x = -0.66; x <= 0.67; x += 0.33) P(g, cyl(0.035, 0.035, 0.5, 6), '#b8322a', x, 0.59, 0.45);
+      roof4(g, 2.4, 1.5, 0.32, '#3c3f4a', 0.84); P(g, box(1.0, 0.22, 0.55), '#efe3c8', 0, 1.2, 0); roof4(g, 1.7, 1.05, 0.28, '#3c3f4a', 1.3);
+      P(g, box(1.4, 0.35, 0.3), '#efe3c8', 0, 0.18, 1.35); for (const x of [-0.45, 0, 0.45]) P(g, box(0.22, 0.24, 0.32), '#b8322a', x, 0.12, 1.36);
+      roof4(g, 1.8, 0.55, 0.2, '#3c3f4a', 0.36);
+      for (const [x, z, w, d] of [[0, -1.1, 2.9, 0.08], [-1.45, 0, 0.08, 2.2], [1.45, 0, 0.08, 2.2]]) P(g, box(w, 0.2, d), '#c9b89a', x, 0.1, z);
+    },
+    greatwall(g) {
+      const pts = [[-2.6, 0.3], [-1.6, -0.5], [-0.6, 0.35], [0.5, -0.45], [1.5, 0.4], [2.6, -0.3]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), a = -Math.atan2(z1 - z0, x1 - x0);
+        const y0 = 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.35, y1 = 0.25 + Math.abs(Math.sin((i + 1) * 1.7)) * 0.35;
+        const seg = P(g, box(L, 0.32, 0.24), '#b9a98c', (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, { r: [0, a, Math.atan2(y1 - y0, L)] });
+        for (let k = 0; k < 5; k++) { const u = (k + 0.5) / 5; P(g, box(0.08, 0.08, 0.06), '#a8977a', x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + 0.2, z0 + (z1 - z0) * u - 0.1); }
+        P(g, box(L, 0.6, 0.6), '#8fa86a', (x0 + x1) / 2, (y0 + y1) / 2 - 0.4, (z0 + z1) / 2, { r: [0, a, Math.atan2(y1 - y0, L)] });
+      }
+      pts.forEach(([x, z], i) => { const y = 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.35; P(g, box(0.42, 0.55, 0.42), '#c2b294', x, y + 0.12, z); P(g, box(0.48, 0.06, 0.48), '#8a7a62', x, y + 0.42, z); });
+    },
+    fushimi(g) {
+      for (const side of [-0.32, 0.32]) for (let i = 0; i < 11; i++) {
+        const z = -1.7 + i * 0.32, x = side + Math.sin(i * 0.35) * 0.25;
+        for (const s of [-1, 1]) P(g, cyl(0.03, 0.035, 0.55, 6), '#e0412a', x + s * 0.12, 0.28, z);
+        P(g, box(0.36, 0.045, 0.06), '#222222', x, 0.58, z); P(g, box(0.3, 0.035, 0.04), '#e0412a', x, 0.47, z);
+      }
+      P(g, box(1.0, 0.45, 0.7), '#e0412a', 0, 0.3, 1.9); P(g, box(0.9, 0.25, 0.6), W, 0, 0.32, 1.92); roof4(g, 1.5, 1.05, 0.3, '#5a4a3a', 0.52);
+      P(g, cyl(0.03, 0.035, 0.9, 6), '#e0412a', -0.3, 0.45, 1.3); P(g, cyl(0.03, 0.035, 0.9, 6), '#e0412a', 0.3, 0.45, 1.3); P(g, box(0.8, 0.07, 0.08), '#222222', 0, 0.92, 1.3);
+    },
+    tajmahal(g) {
+      P(g, box(3.2, 0.12, 3.2), '#e9e3d6', 0, 0.06, 0); P(g, box(1.8, 0.2, 1.8), W, 0, 0.22, 0);
+      P(g, box(1.3, 0.7, 1.3), W, 0, 0.67, 0); for (const r of [0, 1, 2, 3]) { const a = r * Math.PI / 2; P(g, box(0.4, 0.5, 0.05), '#b9b2a2', Math.sin(a) * 0.66, 0.62, Math.cos(a) * 0.66, { r: [0, a, 0] }); }
+      P(g, cyl(0.42, 0.42, 0.25, 16), W, 0, 1.14, 0); P(g, dome(0.5), W, 0, 1.26, 0, { s: [1, 1.35, 1] }); P(g, cone(0.04, 0.3, 6), GOLD, 0, 2.05, 0);
+      for (const [x, z] of [[0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]]) { P(g, cyl(0.1, 0.1, 0.2, 8), W, x, 1.1, z); P(g, dome(0.13, 10), W, x, 1.2, z); }
+      for (const [x, z] of [[0.85, 0.85], [-0.85, 0.85], [0.85, -0.85], [-0.85, -0.85]]) { P(g, cyl(0.06, 0.08, 1.4, 8), W, x, 1.0, z); P(g, dome(0.09, 8), W, x, 1.7, z); }
+      P(g, box(0.25, 0.03, 1.3), '#7cc3e8', 0, 0.13, 2.1); P(g, box(3.2, 0.06, 1.6), '#8cc56a', 0, 0.04, 2.3);
+    },
+    angkor(g) {
+      for (const [x, z, w, d] of [[0, 1.9, 4.0, 0.4], [0, -1.9, 4.0, 0.4], [1.9, 0, 0.4, 3.4], [-1.9, 0, 0.4, 3.4]]) P(g, box(w, 0.05, d), '#5fa8d8', x, 0.03, z);
+      P(g, box(2.6, 0.3, 2.6), '#a8957a', 0, 0.15, 0); P(g, box(1.9, 0.35, 1.9), '#b09d80', 0, 0.48, 0); P(g, box(1.2, 0.35, 1.2), '#b8a588', 0, 0.82, 0);
+      const bud = (x, z, s, y) => { P(g, cyl(0.16 * s, 0.2 * s, 0.25 * s, 8), '#a8957a', x, y, z); P(g, sph(0.2 * s, 10, 8), '#b09d80', x, y + 0.3 * s, z, { s: [1, 2.2, 1] }); P(g, cone(0.05 * s, 0.25 * s, 6), '#a8957a', x, y + 0.75 * s, z); };
+      bud(0, 0, 1.4, 1.1); for (const [x, z] of [[0.55, 0.55], [-0.55, 0.55], [0.55, -0.55], [-0.55, -0.55]]) bud(x, z, 1.0, 1.05);
+      P(g, box(0.5, 0.06, 1.3), '#b09d80', 0, 0.05, 1.9);
+    },
+    kaaba(g) {
+      P(g, cyl(1.9, 1.9, 0.06, 32), '#f4f2ec', 0, 0.03, 0);
+      P(g, box(0.55, 0.62, 0.55), '#1d1d1f', 0, 0.37, 0); P(g, box(0.57, 0.07, 0.57), '#c9a43a', 0, 0.52, 0);
+      P(g, new THREE.CylinderGeometry(1.9, 1.9, 0.45, 28, 1, true), W, 0, 0.25, 0); P(g, new THREE.CylinderGeometry(1.6, 1.6, 0.35, 28, 1, true), '#e8e2d4', 0, 0.2, 0);
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; P(g, cyl(0.06, 0.08, 1.5, 8), W, Math.cos(a) * 1.95, 0.75, Math.sin(a) * 1.95); P(g, cone(0.07, 0.2, 8), '#c9a43a', Math.cos(a) * 1.95, 1.6, Math.sin(a) * 1.95); }
+      P(g, box(0.45, 2.6, 0.45), '#d9cbb0', 0, 1.3, -2.6); P(g, box(0.5, 0.5, 0.5), '#2f8f5b', 0, 2.4, -2.6); P(g, cyl(0.12, 0.2, 0.6, 8), GOLD, 0, 2.95, -2.6); P(g, box(0.9, 0.9, 0.9), '#d9cbb0', 0, 0.45, -2.6);
+    },
+    burj(g) {
+      const c = '#a9bccd';
+      P(g, box(1.4, 0.15, 1.4), '#d9d4c8', 0, 0.08, 0);
+      [[0.42, 1.2, 0.15], [0.33, 1.1, 1.35], [0.25, 1.0, 2.45], [0.17, 0.9, 3.45], [0.1, 0.7, 4.35]].forEach(([r, h, y], i) => P(g, cyl(r * 0.8, r, h, 6), i % 2 ? '#bccbd8' : c, 0, y + h / 2, 0));
+      P(g, cyl(0.02, 0.06, 1.2, 6), '#d9e2ea', 0, 5.6, 0);
+      for (let k = 0; k < 3; k++) { const a = k * 2.094; P(g, box(0.25, 1.4, 0.25), c, Math.cos(a) * 0.4, 0.85, Math.sin(a) * 0.4); }
+    },
+    mbs(g) {
+      for (const x of [-0.85, 0, 0.85]) { P(g, box(0.18, 1.9, 0.45), '#cfd6dc', x - 0.1, 1.0, 0, { r: [0, 0, 0.05] }); P(g, box(0.18, 1.9, 0.45), '#b9c3cc', x + 0.1, 1.0, 0, { r: [0, 0, -0.05] }); }
+      P(g, box(2.8, 0.12, 0.55), W, 0.15, 2.0, 0); P(g, box(1.8, 0.03, 0.2), '#5fb0e0', 0, 2.08, 0); P(g, box(2.6, 0.25, 0.9), '#cfd6dc', 0, 0.13, 0.4);
+      for (let k = 0; k < 7; k++) { const a = -0.9 + k * 0.3; P(g, cone(0.1, 0.35, 4), W, 1.6 + Math.cos(a) * 0.25, 0.25, 1.0 + Math.sin(a) * 0.25, { r: [0, 0, Math.PI / 2 + a * 0.4] }); }
+    },
+    hagiasophia(g) {
+      const c = '#d9a58a';
+      P(g, box(1.7, 0.6, 1.5), c, 0, 0.3, 0); P(g, cyl(0.5, 0.55, 0.25, 16), c, 0, 0.72, 0); P(g, dome(0.55), '#8c8f99', 0, 0.84, 0, { s: [1, 0.75, 1] });
+      for (const z of [-0.55, 0.55]) P(g, dome(0.42, 12), '#8c8f99', 0, 0.6, z, { s: [1, 0.7, 1] });
+      for (const [x, z] of [[1.05, 0.95], [-1.05, 0.95], [1.05, -0.95], [-1.05, -0.95]]) { P(g, cyl(0.06, 0.08, 1.7, 8), W, x, 0.85, z); P(g, cone(0.08, 0.3, 8), '#7d8490', x, 1.85, z); }
+    },
+    eiffel(g) {
+      const c = '#7a5c43';
+      for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) P(g, box(0.16, 1.25, 0.16), c, sx * 0.55, 0.58, sz * 0.55, { r: [sz * 0.36, 0, -sx * 0.36] });
+      for (let r = 0; r < 4; r++) P(g, new THREE.TorusGeometry(0.42, 0.04, 5, 14, Math.PI), c, Math.sin(r * Math.PI / 2) * 0.72, 0.18, Math.cos(r * Math.PI / 2) * 0.72, { r: [0, r * Math.PI / 2, 0] });
+      P(g, box(1.0, 0.08, 1.0), c, 0, 1.12, 0); P(g, T(cyl(0.1, 0.33, 1.25, 4), 0, 0, 0, 1, 1, 1, Math.PI / 4), c, 0, 1.78, 0);
+      P(g, box(0.36, 0.06, 0.36), c, 0, 2.42, 0); P(g, T(cyl(0.03, 0.11, 1.1, 4), 0, 0, 0, 1, 1, 1, Math.PI / 4), c, 0, 3.0, 0); P(g, cyl(0.012, 0.012, 0.35, 4), c, 0, 3.7, 0);
+    },
+    bigben(g) {
+      const c = '#c9b07a';
+      P(g, box(0.38, 2.1, 0.38), c, 0, 1.05, 0); P(g, box(0.46, 0.42, 0.46), c, 0, 2.3, 0);
+      for (let r = 0; r < 4; r++) { const a = r * Math.PI / 2; P(g, cyl(0.15, 0.15, 0.02, 16), W, Math.sin(a) * 0.24, 2.3, Math.cos(a) * 0.24, { r: [Math.PI / 2, 0, -a] }); }
+      P(g, cone(0.3, 0.85, 4), '#4a5a5a', 0, 2.94, 0, { r: [0, Math.PI / 4, 0] }); P(g, cyl(0.01, 0.01, 0.25, 4), GOLD, 0, 3.45, 0);
+      P(g, box(2.6, 0.65, 0.65), '#d4c08e', 1.55, 0.33, 0); for (let x = 0.4; x <= 2.8; x += 0.3) P(g, cone(0.05, 0.22, 4), '#9a8a62', x, 0.76, 0.3);
+      P(g, box(0.45, 1.3, 0.45), c, 2.85, 0.65, 0); P(g, cone(0.3, 0.35, 4), '#4a5a5a', 2.85, 1.47, 0, { r: [0, Math.PI / 4, 0] });
+      P(g, box(3.4, 0.03, 0.6), '#7cb3d8', 1.2, 0.02, 0.75);
+    },
+    colosseum(g) {
+      const c = '#cdb38c', n = 28;
+      P(g, cyl(1.0, 1.0, 0.05, 24), '#d9c39a', 0, 0.03, 0, { s: [1.25, 1, 1] });
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2, x = Math.cos(a) * 1.35, z = Math.sin(a) * 1.05, low = k > 15 && k < 22;
+        const h = low ? 0.55 : 0.95, ang = -Math.atan2(Math.cos(a) * 1.05, -Math.sin(a) * 1.35);
+        P(g, box(0.34, h, 0.18), c, x, h / 2, z, { r: [0, ang, 0] });
+        for (let row = 0; row < (low ? 2 : 3); row++) P(g, box(0.15, 0.17, 0.02), '#7a6650', x * 1.07, 0.18 + row * 0.27, z * 1.07, { r: [0, ang, 0] });
+      }
+      for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; P(g, box(0.3, 0.5, 0.16), '#bfa47c', Math.cos(a) * 1.05, 0.25, Math.sin(a) * 0.8, { r: [0, -Math.atan2(Math.cos(a) * 0.8, -Math.sin(a) * 1.05), 0] }); }
+    },
+    parthenon(g) {
+      P(g, cyl(1.5, 1.9, 0.55, 9), '#b9ad95', 0, 0.27, 0); P(g, box(1.7, 0.1, 0.85), '#eee8dc', 0, 0.6, 0);
+      for (let i = 0; i < 8; i++) for (const z of [-0.36, 0.36]) P(g, cyl(0.045, 0.05, 0.5, 8), '#efe9dc', -0.75 + i * 0.214, 0.9, z);
+      for (let i = 1; i < 4; i++) for (const x of [-0.75, 0.75]) P(g, cyl(0.045, 0.05, 0.5, 8), '#efe9dc', x, 0.9, -0.36 + i * 0.18);
+      P(g, box(1.72, 0.1, 0.86), '#e6dfd0', 0, 1.2, 0); P(g, T(new THREE.CylinderGeometry(0.3, 0.3, 1.72, 3), 0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2), '#ddd5c4', 0, 1.33, 0, { s: [1, 0.55, 1.45] });
+      P(g, box(0.6, 0.35, 0.4), '#e6dfd0', 1.15, 0.72, 0.5);
+    },
+    brandenburg(g) {
+      const c = '#d8c9a4';
+      P(g, box(2.2, 0.12, 0.55), c, 0, 0.06, 0);
+      for (let i = 0; i < 6; i++) P(g, cyl(0.055, 0.06, 0.9, 8), c, -0.75 + i * 0.3, 0.57, 0);
+      P(g, box(2.2, 0.28, 0.6), c, 0, 1.16, 0); P(g, box(0.8, 0.22, 0.45), c, 0, 1.41, 0);
+      for (const x of [-0.18, -0.06, 0.06, 0.18]) { P(g, box(0.07, 0.12, 0.22), '#4f8a6a', x, 1.6, 0.02); P(g, box(0.04, 0.08, 0.04), '#4f8a6a', x, 1.67, 0.12); }
+      P(g, box(0.16, 0.08, 0.14), '#4f8a6a', 0, 1.58, -0.12); P(g, cyl(0.03, 0.03, 0.3, 6), '#4f8a6a', 0, 1.78, -0.1);
+      for (const x of [-1.35, 1.35]) P(g, box(0.5, 0.6, 0.45), c, x, 0.3, 0);
+    },
+    sagrada(g) {
+      const c = '#b8a27a';
+      P(g, box(1.9, 0.65, 1.2), c, 0, 0.33, 0); P(g, box(1.2, 0.3, 0.8), '#c6b28a', 0, 0.8, 0);
+      const spire = (x, z, h, r) => { P(g, cyl(r * 0.3, r, h, 10), c, x, 0.6 + h / 2, z); P(g, sph(r * 0.45, 8, 6), ['#d64545', '#ffcf5a', '#7cc35a'][Math.abs(Math.round(x * 10)) % 3], x, 0.65 + h, z); };
+      for (const x of [-0.55, -0.18, 0.18, 0.55]) spire(x, 0.55, 1.7 + (Math.abs(x) < 0.3 ? 0.3 : 0), 0.13);
+      for (const x of [-0.55, -0.18, 0.18, 0.55]) spire(x, -0.5, 1.5 + (Math.abs(x) < 0.3 ? 0.25 : 0), 0.12);
+      spire(0, 0, 2.8, 0.2); P(g, box(0.04, 0.22, 0.04), W, 0, 3.75, 0); P(g, box(0.16, 0.04, 0.04), W, 0, 3.78, 0);
+      for (const x of [-0.6, 0.6]) spire(x, 0, 2.0, 0.14);
+    },
+    kremlin(g) {
+      const red = '#a8322a';
+      for (const [x, z, w, d] of [[0, -1.5, 3.2, 0.12], [-1.6, -0.6, 0.12, 1.8], [1.6, -0.6, 0.12, 1.8]]) P(g, box(w, 0.32, d), red, x, 0.16, z);
+      P(g, box(0.32, 1.0, 0.32), red, 0.9, 0.5, -1.5); P(g, cone(0.22, 0.7, 8), '#2f6e4a', 0.9, 1.35, -1.5); P(g, sph(0.06, 8, 6), '#e63946', 0.9, 1.75, -1.5);
+      P(g, box(1.0, 0.45, 1.0), '#b7432f', -0.3, 0.23, 0.3); P(g, cyl(0.16, 0.18, 0.5, 8), '#e9dcc0', -0.3, 0.7, 0.3); P(g, cone(0.17, 0.85, 8), '#d9b13b', -0.3, 1.37, 0.3);
+      [[0.33, 0.33, '#2f8f5b'], [-0.33, 0.33, '#d64545'], [0.33, -0.33, '#2f6fd0'], [-0.33, -0.33, '#e9a23b'], [0, 0.45, '#7cc35a'], [0.45, 0, '#c84b9e'], [-0.45, 0, '#2f8f8f'], [0, -0.45, '#d9b13b']].forEach(([x, z, cc], i) => {
+        const h = i < 4 ? 0.45 : 0.3; P(g, cyl(0.09, 0.1, h, 8), '#e9dcc0', -0.3 + x, 0.45 + h / 2, 0.3 + z); P(g, sph(0.13, 10, 8), cc, -0.3 + x, 0.5 + h + 0.08, 0.3 + z, { s: [1, 1.25, 1] }); P(g, cone(0.04, 0.16, 6), GOLD, -0.3 + x, 0.5 + h + 0.3, 0.3 + z);
+      });
+    },
+    giza(g) {
+      P(g, cone(1.5, 1.55, 4), '#e3c27a', 0, 0.78, 0, { r: [0, Math.PI / 4, 0] });
+      P(g, cone(1.25, 1.35, 4), '#d9b56a', 1.9, 0.68, -1.4, { r: [0, Math.PI / 4, 0] }); P(g, cone(0.6, 0.65, 4), '#e3c27a', 3.0, 0.33, -2.4, { r: [0, Math.PI / 4, 0] });
+      P(g, box(0.25, 0.25, 0.8), '#c9a466', -1.5, 0.13, 1.4); P(g, box(0.22, 0.25, 0.22), '#c9a466', -1.5, 0.35, 1.75);
+    },
+    djenne(g) {
+      P(g, box(2.2, 1.0, 1.5), '#c08a5a', 0, 0.5, 0);
+      for (const x of [-0.8, 0, 0.8]) { P(g, box(0.38, 1.75, 0.38), '#b87d4e', x, 0.88, 0.62); P(g, cone(0.22, 0.32, 4), '#b87d4e', x, 1.9, 0.62, { r: [0, Math.PI / 4, 0] }); P(g, sph(0.06, 6, 4), W, x, 2.1, 0.62); for (let y = 0.4; y < 1.7; y += 0.3) P(g, cyl(0.02, 0.02, 0.6, 4), '#6b4f3a', x, y, 0.62, { r: [Math.PI / 2, 0, 0] }); }
+      for (let x = -1.0; x <= 1.0; x += 0.25) P(g, cone(0.07, 0.25, 4), '#b87d4e', x, 1.12, -0.7);
+    },
+    lalibela(g) {
+      const rock = '#8a5a44';
+      for (const [x, z, w, d] of [[0, 1.0, 2.2, 0.4], [0, -1.0, 2.2, 0.4], [1.0, 0, 0.4, 1.6], [-1.0, 0, 0.4, 1.6]]) P(g, box(w, 0.6, d), rock, x, 0.3, z);
+      P(g, box(0.9, 0.12, 0.9), '#5a3a2a', 0, 0.02, 0);
+      P(g, box(1.1, 0.55, 0.38), '#a5603f', 0, 0.3, 0); P(g, box(0.38, 0.55, 1.1), '#a5603f', 0, 0.3, 0);
+      P(g, box(0.9, 0.04, 0.12), '#c98a5f', 0, 0.6, 0); P(g, box(0.12, 0.04, 0.9), '#c98a5f', 0, 0.6, 0);
+    },
+    zimbabwe(g) {
+      const n = 26;
+      for (let k = 0; k < n; k++) { if (k === 4 || k === 5) continue; const a = (k / n) * Math.PI * 2; P(g, box(0.36, 0.55, 0.2), k % 2 ? '#8a8378' : '#958e82', Math.cos(a) * 1.4, 0.28, Math.sin(a) * 1.1, { r: [0, -a + Math.PI / 2, 0] }); }
+      P(g, cyl(0.14, 0.26, 0.9, 10), '#8a8378', 0.35, 0.45, -0.2); P(g, cyl(0.08, 0.14, 0.4, 10), '#958e82', -0.4, 0.2, 0.2);
+    },
+    fes(g) {
+      for (let i = 0; i < 22; i++) { const x = -1.5 + (i % 6) * 0.55 + Math.sin(i) * 0.08, z = -1.0 + Math.floor(i / 6) * 0.55, h = 0.25 + (i * 37 % 5) * 0.07; P(g, box(0.48, h, 0.45), i % 3 ? '#e8dcc4' : '#d9c7a5', x, h / 2, z); }
+      P(g, box(0.28, 1.2, 0.28), '#e3d2b0', 0.3, 0.6, -0.2); P(g, box(0.32, 0.18, 0.32), '#2f8f5b', 0.3, 1.25, -0.2); P(g, cone(0.08, 0.2, 4), GOLD, 0.3, 1.43, -0.2);
+      ['#d64545', '#ffcf5a', '#3b82c4', W, '#8a5a2b', '#d64545', '#ffcf5a', W].forEach((c, i) => P(g, cyl(0.15, 0.15, 0.08, 10), c, -1.2 + (i % 4) * 0.36, 0.05, 1.3 + Math.floor(i / 4) * 0.36));
+    },
+    robben(g) {
+      for (const [x, z] of [[-0.4, 0], [0.3, 0.2], [0, -0.45]]) { P(g, box(0.7, 0.28, 0.3), '#a9aab0', x, 0.14, z); P(g, box(0.74, 0.04, 0.34), '#7d8086', x, 0.3, z); }
+      P(g, cyl(0.1, 0.13, 0.9, 10), W, 0.9, 0.45, -0.5); P(g, cyl(0.12, 0.12, 0.15, 10), '#d64545', 0.9, 0.97, -0.5); P(g, cone(0.12, 0.15, 10), '#3c3f4a', 0.9, 1.12, -0.5);
+    },
+    liberty(g) {
+      P(g, box(0.85, 0.22, 0.85), '#b9b09c', 0, 0.11, 0); P(g, box(0.85, 0.22, 0.85), '#b9b09c', 0, 0.11, 0, { r: [0, Math.PI / 4, 0] });
+      P(g, box(0.42, 0.75, 0.42), '#c9bfa8', 0, 0.6, 0); P(g, box(0.48, 0.08, 0.48), '#b9b09c', 0, 1.0, 0);
+      const gr = '#6fb7a0';
+      P(g, cone(0.2, 1.0, 10), gr, 0, 1.52, 0); P(g, sph(0.09, 10, 8), gr, 0, 2.08, 0);
+      for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI - Math.PI / 2; P(g, cone(0.02, 0.12, 4), gr, Math.sin(a) * 0.09, 2.18, Math.cos(a) * 0.09, { r: [Math.cos(a) * 0.6, 0, -Math.sin(a) * 0.6] }); }
+      P(g, cyl(0.03, 0.03, 0.5, 6), gr, 0.12, 2.25, 0, { r: [0, 0, -0.15] }); P(g, cone(0.05, 0.14, 6), '#ffcf5a', 0.16, 2.55, 0); P(g, box(0.1, 0.16, 0.04), gr, -0.14, 1.75, 0.08);
+    },
+    goldengate(g) {
+      const red = '#c0362c';
+      P(g, box(0.32, 0.08, 4.8), red, 0, 0.65, 0);
+      for (const z of [-1.3, 1.3]) { for (const x of [-0.13, 0.13]) P(g, box(0.09, 1.7, 0.1), red, x, 0.85, z); for (const y of [1.0, 1.35, 1.65]) P(g, box(0.3, 0.06, 0.08), red, 0, y, z); }
+      for (const x of [-0.13, 0.13]) {
+        const pts = []; for (let i = 0; i <= 24; i++) { const z = -2.4 + i * 0.2, t = Math.abs(z) <= 1.3 ? 1.68 - 0.95 * (1 - (z / 1.3) ** 2) : 1.68 - (Math.abs(z) - 1.3) * 0.85; pts.push(new THREE.Vector3(x, Math.max(0.68, t), z)); }
+        P(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.018, 4), red);
+      }
+    },
+    whitehouse(g) {
+      P(g, box(2.4, 0.04, 1.8), '#7cc35a', 0, 0.02, 0.2);
+      P(g, box(1.6, 0.48, 0.7), W, 0, 0.26, 0); P(g, box(1.65, 0.06, 0.75), '#d9d6cc', 0, 0.52, 0);
+      for (let k = 0; k <= 5; k++) { const a = Math.PI * (k / 5); P(g, cyl(0.03, 0.03, 0.45, 6), W, Math.cos(a) * 0.3, 0.25, 0.35 + Math.sin(a) * 0.25); }
+      P(g, cyl(0.32, 0.32, 0.05, 16, 1), W, 0, 0.5, 0.35, { s: [1, 1, 0.8] });
+      P(g, cyl(0.01, 0.01, 0.4, 4), '#888888', 0, 0.75, 0); P(g, box(0.16, 0.1, 0.01), '#d64545', 0.08, 0.9, 0);
+    },
+    cntower(g) {
+      const c = '#cfcac2';
+      for (let k = 0; k < 3; k++) { const a = k * 2.094; P(g, box(0.18, 1.0, 0.5), c, Math.cos(a) * 0.15, 0.5, Math.sin(a) * 0.15, { r: [0, -a, 0] }); }
+      P(g, cyl(0.08, 0.16, 2.6, 10), c, 0, 1.3, 0); P(g, cyl(0.34, 0.3, 0.22, 16), '#8a8f98', 0, 2.7, 0); P(g, new THREE.TorusGeometry(0.34, 0.04, 6, 20), c, 0, 2.62, 0, { r: [Math.PI / 2, 0, 0] });
+      P(g, cyl(0.06, 0.06, 0.5, 8), c, 0, 3.05, 0); P(g, cyl(0.12, 0.12, 0.1, 10), '#8a8f98', 0, 3.3, 0); P(g, cyl(0.02, 0.04, 1.0, 6), '#d64545', 0, 3.85, 0);
+    },
+    chichen(g) {
+      const c = '#c2b38f';
+      for (let i = 0; i < 9; i++) { const w = 2.0 - i * 0.14; P(g, box(w, 0.14, w), i % 2 ? c : '#b8a984', 0, 0.07 + i * 0.14, 0); }
+      for (let r = 0; r < 4; r++) { const a = r * Math.PI / 2; P(g, box(0.34, 0.05, 0.95), '#a99a78', Math.sin(a) * 0.62, 0.62, Math.cos(a) * 0.62, { r: [Math.cos(r % 2 ? 0 : 1) * 0, a, 0] }).rotateX(-0.84); }
+      P(g, box(0.55, 0.35, 0.55), '#b8a984', 0, 1.43, 0); P(g, box(0.16, 0.22, 0.02), '#3a2f28', 0, 1.38, 0.28);
+    },
+    teotihuacan(g) {
+      for (let i = 0; i < 5; i++) { const w = 2.6 - i * 0.42; P(g, box(w, 0.26, w), i % 2 ? '#a88f6e' : '#b49a78', 0, 0.13 + i * 0.26, 0); }
+      P(g, box(0.5, 0.05, 4.0), '#bfa98a', 1.8, 0.03, -0.6); for (let i = 0; i < 3; i++) { const w = 1.3 - i * 0.3; P(g, box(w, 0.2, w), '#b49a78', 1.8, 0.1 + i * 0.2, -2.9); }
+    },
+    panama(g) {
+      P(g, box(1.0, 0.5, 4.4), '#7aa860', 1.2, 0.0, 0); P(g, box(1.0, 0.5, 4.4), '#7aa860', -1.2, 0.0, 0);
+      [[-1.6, 0.12], [-0.5, 0.32], [0.6, 0.52], [1.7, 0.32]].forEach(([z, y]) => P(g, box(1.4, 0.05, 1.05), '#4ea3e4', 0, y, z));
+      for (const z of [-1.05, 0.05, 1.15]) P(g, box(1.4, 0.55, 0.06), '#5a5f68', 0, 0.3, z);
+      P(g, box(0.35, 0.18, 0.8), '#2f4f7a', 0, 0.62, 0.6); ['#d64545', '#ffcf5a', '#3b82c4', '#7cc35a'].forEach((c, i) => P(g, box(0.28, 0.12, 0.15), c, 0, 0.77, 0.3 + i * 0.17));
+      P(g, box(0.25, 0.25, 0.2), W, 0, 0.83, 0.92);
+    },
+    havana(g) {
+      P(g, box(1.6, 0.45, 0.6), W, 0, 0.23, -0.4); P(g, cyl(0.25, 0.28, 0.3, 14), W, 0, 0.6, -0.4); P(g, dome(0.27), '#d9d3c4', 0, 0.75, -0.4, { s: [1, 1.5, 1] }); P(g, cyl(0.03, 0.03, 0.25, 6), GOLD, 0, 1.2, -0.4);
+      ['#f2a65a', '#7cc3e8', '#f2d06b', '#e57fa0', '#9fd88a', '#c59be0'].forEach((c, i) => P(g, box(0.4, 0.4 + (i % 2) * 0.12, 0.35), c, -1.0 + i * 0.4, 0.22, 0.45));
+      P(g, box(0.3, 0.1, 0.16), '#e63946', 0.9, 0.06, 0.95); P(g, box(0.16, 0.08, 0.14), '#e63946', 0.9, 0.14, 0.95);
+    },
+    machupicchu(g) {
+      P(g, cone(1.0, 2.6, 8), '#5f9c5a', 0.4, 1.3, -1.9); P(g, cone(0.5, 1.1, 7), '#6aa862', -0.9, 0.55, -1.6);
+      for (let i = 0; i < 5; i++) P(g, box(3.0 - i * 0.35, 0.18, 0.5), i % 2 ? '#7cc35a' : '#8fd06a', 0, 0.09 + i * 0.18, 1.2 - i * 0.42);
+      for (let i = 0; i < 7; i++) { const x = -1.0 + (i % 4) * 0.55, z = -0.5 + Math.floor(i / 4) * 0.5, y = 0.95; P(g, box(0.4, 0.3, 0.32), '#9a9389', x, y, z); P(g, box(0.32, 0.31, 0.24), '#5f5a52', x, y + 0.02, z); }
+    },
+    cristo(g) {
+      P(g, cone(1.1, 2.0, 7), '#6b8f5a', 0, 1.0, 0); P(g, box(0.25, 0.25, 0.25), '#cfc9bd', 0, 2.05, 0);
+      P(g, box(0.16, 0.6, 0.12), '#f2f0ea', 0, 2.47, 0); P(g, cone(0.15, 0.4, 8), '#f2f0ea', 0, 2.3, 0); P(g, box(0.85, 0.08, 0.08), '#f2f0ea', 0, 2.66, 0); P(g, sph(0.07, 8, 6), '#f2f0ea', 0, 2.84, 0);
+    },
+    brasilia(g) {
+      P(g, cyl(1.5, 1.5, 0.04, 24), '#5fa8d8', 0, 0.02, 0);
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, pts = []; for (let i = 0; i <= 10; i++) { const u = i / 10, r = 0.85 - 0.55 * Math.sin(u * 2.2) + u * u * 0.35; pts.push(new THREE.Vector3(Math.cos(a) * r, 0.05 + u * 1.5, Math.sin(a) * r)); } P(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.045, 5), W); }
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.78, 1.2, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#8ec5e8', transparent: true, opacity: 0.55, side: THREE.DoubleSide, roughness: 0.3 })); glass.position.y = 0.6; g.add(glass);
+      P(g, box(0.1, 1.6, 0.1), W, 1.3, 0.8, 0.6); P(g, box(0.02, 0.3, 0.02), W, 1.3, 1.75, 0.6);
+    },
+    obelisco(g) {
+      P(g, box(4.4, 0.03, 0.9), '#6e7076', 0, 0.02, 0); P(g, box(0.9, 0.031, 3.4), '#6e7076', 0, 0.02, 0);
+      P(g, box(0.4, 0.12, 0.4), W, 0, 0.08, 0); P(g, T(cyl(0.11, 0.17, 2.3, 4), 0, 0, 0, 1, 1, 1, Math.PI / 4), W, 0, 1.28, 0); P(g, cone(0.12, 0.25, 4), W, 0, 2.55, 0, { r: [0, Math.PI / 4, 0] });
+      for (const [x, z] of [[-1.5, -1.0], [1.5, -1.0], [-1.5, 1.0], [1.5, 1.0]]) P(g, box(0.7, 0.6, 0.6), '#d9cbb0', x, 0.3, z);
+    },
+    moai(g) {
+      P(g, box(1.9, 0.15, 0.4), '#7d7a76', 0, 0.08, 0);
+      for (let i = 0; i < 7; i++) { const x = -0.8 + i * 0.27, s = 0.9 + (i % 3) * 0.1; P(g, box(0.17 * s, 0.42 * s, 0.13 * s), '#5e5a56', x, 0.15 + 0.21 * s, 0); P(g, box(0.19 * s, 0.3 * s, 0.17 * s), '#5e5a56', x, 0.15 + 0.57 * s, 0.01); P(g, box(0.05 * s, 0.14 * s, 0.05), '#4d4945', x, 0.15 + 0.52 * s, 0.11 * s); if (i % 3 === 1) P(g, cyl(0.08, 0.09, 0.1, 8), '#9a4a35', x, 0.15 + 0.77 * s, 0); }
+    },
+    opera(g) {
+      P(g, box(2.2, 0.22, 1.0), '#d9cbb0', 0, 0.11, 0);
+      const sail = (x, s, flip, z) => P(g, new THREE.SphereGeometry(0.62 * s, 12, 8, 0, Math.PI, 0, Math.PI / 2), '#f8f8f4', x, 0.22, z, { r: [0, flip ? Math.PI / 2 : -Math.PI / 2, 0], s: [0.55, 1.35, 1] });
+      [[-0.6, 1.0], [-0.1, 0.85], [0.35, 0.65]].forEach(([x, s]) => { sail(x, s, false, 0.22); sail(x + 0.15, s * 0.9, true, 0.22); });
+      [[-0.5, 0.75], [0.0, 0.6], [0.4, 0.45]].forEach(([x, s]) => { sail(x, s, false, -0.28); sail(x + 0.12, s * 0.9, true, -0.28); });
+    },
+    canberra(g) {
+      P(g, box(2.2, 0.35, 1.2), '#efebe2', 0, 0.17, 0); P(g, dome(0.95), '#7cc35a', 0, 0.3, 0, { s: [1.15, 0.28, 0.6] });
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; P(g, cyl(0.025, 0.04, 1.9, 6), '#c9ced6', Math.cos(a) * 0.22, 1.25, Math.sin(a) * 0.22, { r: [Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12] }); }
+      P(g, box(0.32, 0.18, 0.01), '#2f4f9a', 0.17, 2.1, 0);
+    },
+    marae(g) {
+      P(g, box(1.0, 0.45, 1.3), '#8a3a26', 0, 0.23, 0);
+      for (const s of [-1, 1]) P(g, box(0.72, 0.06, 1.45), '#5a3a2a', s * 0.3, 0.6, 0, { r: [0, 0, s * 0.55] });
+      for (const s of [-1, 1]) P(g, box(0.75, 0.1, 0.06), '#b8322a', s * 0.3, 0.6, 0.72, { r: [0, 0, s * 0.55] });
+      P(g, box(0.1, 0.25, 0.08), '#b8322a', 0, 0.9, 0.73); P(g, sph(0.07, 8, 6), '#b8322a', 0, 1.06, 0.73);
+      P(g, box(0.25, 0.35, 0.02), '#3a2418', 0, 0.18, 0.66); for (const x of [-0.4, 0.4]) P(g, box(0.08, 0.45, 0.06), '#b8322a', x, 0.23, 0.68);
+    },
+    sejongstn(g) {
+      [[-0.6, 0, 0.9, 0.35], [0.4, -0.3, 0.7, 0.3], [0.5, 0.45, 0.6, 0.3]].forEach(([x, z, w, h]) => { P(g, box(w, h, 0.45), '#f0882e', x, 0.2 + h / 2, z); P(g, box(w * 0.8, 0.08, 0.02), '#2f6fd0', x, 0.25 + h / 2, z + 0.23); });
+      for (const [x, z] of [[-0.9, -0.15], [-0.3, -0.15], [-0.9, 0.15], [-0.3, 0.15]]) P(g, cyl(0.03, 0.03, 0.2, 6), '#7d7a78', x, 0.1, z);
+      P(g, cyl(0.02, 0.02, 1.0, 4), '#7d7a78', 0.9, 0.5, -0.5); P(g, box(0.25, 0.16, 0.01), '#ffffff', 1.03, 0.92, -0.5);
+      for (let i = 0; i < 3; i++) { P(g, sph(0.08, 8, 6), '#2b2b3a', -1.0 + i * 0.2, 0.1, 0.8, { s: [1, 1.5, 1] }); P(g, sph(0.05, 8, 6), '#ffffff', -1.0 + i * 0.2, 0.1, 0.86, { s: [1, 1.5, 1] }); }
+    },
+    jangbogostn(g) {
+      P(g, cyl(0.35, 0.35, 0.4, 6), '#f4f4f0', 0, 0.55, 0);
+      for (let k = 0; k < 3; k++) { const a = k * 2.094 + 0.3; P(g, box(1.1, 0.32, 0.38), k ? '#ffb347' : '#f4f4f0', Math.cos(a) * 0.65, 0.52, Math.sin(a) * 0.65, { r: [0, -a, 0] }); P(g, box(0.9, 0.06, 0.02), '#2f6fd0', Math.cos(a) * 0.65, 0.55, Math.sin(a) * 0.65, { r: [0, -a, 0] }); for (const d of [0.3, 0.9]) P(g, cyl(0.03, 0.03, 0.36, 6), '#7d7a78', Math.cos(a) * d, 0.18, Math.sin(a) * d); }
+      P(g, cyl(0.02, 0.02, 0.8, 4), '#7d7a78', 0, 1.15, 0);
+    }
+  };
+})();
+const lmGroups = [];
+for (const lm of HUMAN_LANDMARKS) {
+  const g = new THREE.Group(); (LMB[lm.id] || (() => {}))(g);
+  const bb = new THREE.Box3().setFromObject(g), size = bb.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.z) / 2 + 0.1;
+  const d = llDir(lm.lat, lm.lon, new THREE.Vector3());
+  const hc = meshH(lm.lat, lm.lon);
+  const east = new THREE.Vector3(0, 1, 0).cross(d); if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
+  const north = new THREE.Vector3().crossVectors(d, east);
+  let base;
+  const ci0 = cell(lm.lat, lm.lon), isSea = !KC[ci0] && !lm.water;
+  const lc = lcColor(ci0), groundCol = '#' + new THREE.Color(lc[0] / 255, lc[1] / 255, lc[2] / 255).getHexString();
+  if (isSea) {
+    // 물 위: 작은 섬을 받쳐 놓아요
+    base = 0.08;
+    part(g, new THREE.CylinderGeometry(r * 1.05, r * 1.25, 0.8, 18), '#d9c99a', 0, -0.32, 0);
+    part(g, new THREE.CylinderGeometry(r * 0.95, r * 1.05, 0.06, 18), '#8fbf6a', 0, 0.06, 0);
+  } else if (lm.water) base = Math.max(0, hc);
+  else if (hc < 0.12) {
+    // 해안 도시: 바닷가 땅이 낮게 그려져도 주변 땅 색 받침 위에 세워요
+    base = 0.12;
+    part(g, new THREE.CylinderGeometry(r * 0.95, r * 1.1, 0.9, 18), groundCol, 0, -0.43, 0);
+  } else {
+    // 비탈이면 받침(땅)으로 밑을 메워 떠 보이지 않게 해요
+    let hmin = hc;
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, q = d.clone().addScaledVector(east, Math.cos(a) * r / R).addScaledVector(north, Math.sin(a) * r / R).normalize(); hmin = Math.min(hmin, meshH(dirLat(q), dirLon(q))); }
+    base = hc;
+    if (hc - hmin > 0.08) part(g, new THREE.CylinderGeometry(r * 0.95, r * 1.05, hc - hmin + 0.25, 18), groundCol, 0, -(hc - hmin + 0.25) / 2 + 0.02, 0);
+  }
+  g.position.copy(d).multiplyScalar(R + base);
+  const m = new THREE.Matrix4().makeBasis(east, d, new THREE.Vector3().crossVectors(east, d));
+  g.quaternion.setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(UP, (lm.yaw || 0) * DEG));
+  scene.add(g);
+  const tag = makeTag(`${lm.emoji} ${lm.name}`, '#eef6ff', '#2f4f7a'); tag.position.y = size.y + 0.9; g.add(tag); geoTags.push(tag);
+  lmGroups.push(g);
+}
 
 // 목적지 핀, 지구본 보기용 플레이어 표시
 const pin = new THREE.Group(); pin.visible = false; scene.add(pin);
@@ -1558,6 +1883,7 @@ function updateWorld(dt) {
   for (const f of anims) f(tick);
   const camDistC = camera.position.length();
   const farView = globeView || camDistC > R + 45;
+  for (const lg of lmGroups) lg.visible = !globeView && lg.position.distanceTo(player.position) < 110;
   for (const tg of geoTags) { const dd = tg.parent.position.distanceTo(player.position); tg.visible = !farView && dd < 45 && dd > 5; }
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
