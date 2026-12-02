@@ -1630,11 +1630,25 @@ const LMB = (() => {
       for (const [x, z] of [[1.05, 0.95], [-1.05, 0.95], [1.05, -0.95], [-1.05, -0.95]]) { P(g, cyl(0.06, 0.08, 1.7, 8), W, x, 0.85, z); P(g, cone(0.08, 0.3, 8), '#7d8490', x, 1.85, z); }
     },
     eiffel(g) {
-      const c = '#7a5c43';
-      for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) P(g, box(0.16, 1.25, 0.16), c, sx * 0.55, 0.58, sz * 0.55, { r: [sz * 0.36, 0, -sx * 0.36] });
-      for (let r = 0; r < 4; r++) P(g, new THREE.TorusGeometry(0.42, 0.04, 5, 14, Math.PI), c, Math.sin(r * Math.PI / 2) * 0.72, 0.18, Math.cos(r * Math.PI / 2) * 0.72, { r: [0, r * Math.PI / 2, 0] });
-      P(g, box(1.0, 0.08, 1.0), c, 0, 1.12, 0); P(g, T(cyl(0.1, 0.33, 1.25, 4), 0, 0, 0, 1, 1, 1, Math.PI / 4), c, 0, 1.78, 0);
-      P(g, box(0.36, 0.06, 0.36), c, 0, 2.42, 0); P(g, T(cyl(0.03, 0.11, 1.1, 4), 0, 0, 0, 1, 1, 1, Math.PI / 4), c, 0, 3.0, 0); P(g, cyl(0.012, 0.012, 0.35, 4), c, 0, 3.7, 0);
+      // 아래는 네 다리가 안쪽으로 휘어 올라가 2층 전망대에서 만나고, 위는 가늘게 좁아지는 철탑이에요
+      const c = '#7a5c43', c2 = '#8a6a4f', H1 = 1.25;
+      const legR = (y) => 0.2 + 0.6 * Math.pow(1 - y / H1, 1.7);
+      for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const pts = []; for (let i = 0; i <= 12; i++) { const y = (i / 12) * H1, r = legR(y); pts.push(new THREE.Vector3(sx * r, y, sz * r)); }
+        P(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.075, 4), c);
+        const pts2 = pts.map((v) => new THREE.Vector3(v.x - sx * 0.09, v.y, v.z - sz * 0.09));
+        P(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2), 16, 0.035, 4), c2);
+      }
+      // 다리 사이의 아치
+      for (let r = 0; r < 4; r++) P(g, new THREE.TorusGeometry(0.4, 0.035, 5, 16, Math.PI), c, Math.sin(r * Math.PI / 2) * 0.62, 0.02, Math.cos(r * Math.PI / 2) * 0.62, { r: [0, r * Math.PI / 2, 0], s: [1, 0.85, 1] });
+      // 1층·2층 전망대
+      const y1 = 0.48, r1 = legR(y1);
+      P(g, box(r1 * 2 + 0.2, 0.09, r1 * 2 + 0.2), c, 0, y1, 0); P(g, box(r1 * 2 + 0.24, 0.04, r1 * 2 + 0.24), c2, 0, y1 + 0.07, 0);
+      P(g, box(0.56, 0.07, 0.56), c, 0, H1, 0); P(g, box(0.6, 0.03, 0.6), c2, 0, H1 + 0.06, 0);
+      // 위쪽 탑: 오목하게 좁아지는 사각기둥
+      const prof = []; for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push(new THREE.Vector2(0.03 + 0.2 * Math.pow(1 - t, 1.8), H1 + t * 1.75)); }
+      P(g, new THREE.LatheGeometry(prof, 4).rotateY(Math.PI / 4), c);
+      P(g, box(0.13, 0.12, 0.13), c2, 0, H1 + 1.78, 0); P(g, cyl(0.015, 0.02, 0.45, 5), c, 0, H1 + 2.05, 0);
     },
     bigben(g) {
       const c = '#c9b07a';
