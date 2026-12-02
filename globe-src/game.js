@@ -113,8 +113,18 @@ const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
   }
   return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
 });
+// 지형 점 간격보다 작은 섬(바레인): 해상도와 상관없이 보이도록 둥근 섬을 따로 그리고, 땅 높이에도 더해요
+const SMALL_ISLES = [{ name: '바레인', lat: 26.03, lon: 50.55, rlat: 0.3, rlon: 0.17, h: 0.32 }];
+function isleH(lat, lon) {
+  let best = -9;
+  for (const q of SMALL_ISLES) {
+    const a = (lat - q.lat) / q.rlat, b = (lon - q.lon) / q.rlon, d = a * a + b * b;
+    if (d < 1.3) best = Math.max(best, q.h * Math.pow(Math.max(0, 1 - d), 0.45) - 0.12 * Math.max(0, d - 0.9) * 4);
+  }
+  return best;
+}
 function terrainH(lat, lon) {
-  let h = terrainBase(lat, lon);
+  let h = Math.max(terrainBase(lat, lon), isleH(lat, lon));
   for (const b of PEAK_BUMPS) {
     const dy = lat - b.lat; if (dy > 1.3 || dy < -1.3) continue;
     let dx = lon - b.lon; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
@@ -457,7 +467,8 @@ function meshH(lat, lon) {
   const fj = ((90 - lat) / 180) * TER_NLAT, fi = ((lon + 180) / 360) * TER_NLON;
   const j = Math.min(TER_NLAT - 1, Math.floor(fj)), i = Math.floor(fi), v = fj - j, u = fi - i;
   const ha = meshVertH(i, j), ha1 = meshVertH(i + 1, j), hb = meshVertH(i, j + 1), hb1 = meshVertH(i + 1, j + 1);
-  return u + v <= 1 ? ha + u * (ha1 - ha) + v * (hb - ha) : hb1 + (1 - u) * (hb - hb1) + (1 - v) * (ha1 - hb1);
+  const m = u + v <= 1 ? ha + u * (ha1 - ha) + v * (hb - ha) : hb1 + (1 - u) * (hb - hb1) + (1 - v) * (ha1 - hb1);
+  return Math.max(m, isleH(lat, lon));
 }
 // ---------------------------------------------------------------- 대륙별 주요 하천 (Natural Earth)
 // 1° 칸마다 물길 조각을 모아 두면 가까운 강을 빨리 찾을 수 있어요
@@ -518,6 +529,18 @@ const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map:
 terrain.receiveShadow = true;
 scene.add(terrain);
 // 물: 반투명한 각진 물결이 천천히 출렁여요
+// 작은 섬 모형: 같은 높이 함수로 촘촘한 원판을 만들어 그려요(모래빛 사막 섬)
+for (const q of SMALL_ISLES) {
+  const NR = 10, NS = 28, pos = [], col = [], c1 = new THREE.Color('#e6c992'), c2 = new THREE.Color('#d9b57a'), v = new THREE.Vector3();
+  const pt = (rr, an) => { const la = q.lat + Math.sin(an) * rr * q.rlat * 1.12, lo = q.lon + Math.cos(an) * rr * q.rlon * 1.12; llDir(la, lo, v); return v.clone().multiplyScalar(R + isleH(la, lo)); };
+  for (let i = 0; i < NR; i++) for (let k = 0; k < NS; k++) {
+    const r0 = i / NR, r1 = (i + 1) / NR, a0 = (k / NS) * Math.PI * 2, a1 = ((k + 1) / NS) * Math.PI * 2;
+    const A = pt(r0, a0), B = pt(r1, a0), C = pt(r1, a1), D = pt(r0, a1), cc = i < NR - 2 ? c1 : c2;
+    for (const p of (i === 0 ? [A, B, C] : [A, B, C, A, C, D])) { pos.push(p.x, p.y, p.z); col.push(cc.r, cc.g, cc.b); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
+}
 const waterU = { value: 0 };
 const waterMat = new THREE.MeshStandardMaterial({ map: canvasTex(oceanCv), flatShading: true, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.86 });
 waterMat.onBeforeCompile = (sh) => {
