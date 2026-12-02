@@ -114,7 +114,11 @@ const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
   return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
 });
 // 지형 점 간격보다 작은 섬(바레인): 해상도와 상관없이 보이도록 둥근 섬을 따로 그리고, 땅 높이에도 더해요
-const SMALL_ISLES = [{ name: '바레인', lat: 26.03, lon: 50.55, rlat: 0.3, rlon: 0.17, h: 0.32 }];
+const SMALL_ISLES = [
+  { name: '바레인', lat: 26.03, lon: 50.55, rlat: 0.3, rlon: 0.17, h: 0.32 },
+  { name: '몰타', lat: 35.92, lon: 14.4, rlat: 0.2, rlon: 0.32, h: 0.4, c: ['#c9c08a', '#e6d29a'] },
+  { name: '싱가포르', lat: 1.33, lon: 103.82, rlat: 0.15, rlon: 0.26, h: 0.3, c: ['#6fb05a', '#e6d29a'] }
+];
 function isleH(lat, lon) {
   let best = -9;
   for (const q of SMALL_ISLES) {
@@ -174,6 +178,7 @@ const noTreeZone = (lat, lon) => NO_TREE.some((q) => Math.abs(lat - q.lat) < q.r
 // 좁은 해협: 데이터 칸(약 28km)보다 훨씬 좁아서 실제 물길을 따라 물줄기를 따로 그려요. 폭은 보이도록 조금 넓혔어요
 const STRAITS = [
   { name: '보스포루스 해협', w: 0.1, pts: [[40.93, 28.99], [40.99, 29.0], [41.03, 29.01], [41.07, 29.04], [41.1, 29.06], [41.15, 29.08], [41.2, 29.12], [41.26, 29.14], [41.33, 29.16]] },
+  { name: '조호르 해협', w: 0.09, pts: [[1.27, 103.52], [1.36, 103.62], [1.43, 103.7], [1.47, 103.8], [1.46, 103.9], [1.42, 104.0], [1.39, 104.08]] },
   { name: '다르다넬스 해협', w: 0.12, pts: [[39.93, 26.08], [40.02, 26.2], [40.1, 26.3], [40.15, 26.4], [40.2, 26.45], [40.3, 26.55], [40.4, 26.66], [40.45, 26.75], [40.5, 26.9], [40.56, 27.06]] }
 ];
 function straitAt(lat, lon, extra = 0) {
@@ -531,7 +536,7 @@ scene.add(terrain);
 // 물: 반투명한 각진 물결이 천천히 출렁여요
 // 작은 섬 모형: 같은 높이 함수로 촘촘한 원판을 만들어 그려요(모래빛 사막 섬)
 for (const q of SMALL_ISLES) {
-  const NR = 10, NS = 28, pos = [], col = [], c1 = new THREE.Color('#e6c992'), c2 = new THREE.Color('#d9b57a'), v = new THREE.Vector3();
+  const NR = 10, NS = 28, pos = [], col = [], c1 = new THREE.Color(q.c ? q.c[0] : '#e6c992'), c2 = new THREE.Color(q.c ? q.c[1] : '#d9b57a'), v = new THREE.Vector3();
   const pt = (rr, an) => { const la = q.lat + Math.sin(an) * rr * q.rlat * 1.12, lo = q.lon + Math.cos(an) * rr * q.rlon * 1.12; llDir(la, lo, v); return v.clone().multiplyScalar(R + isleH(la, lo)); };
   for (let i = 0; i < NR; i++) for (let k = 0; k < NS; k++) {
     const r0 = i / NR, r1 = (i + 1) / NR, a0 = (k / NS) * Math.PI * 2, a1 = ((k + 1) / NS) * Math.PI * 2;
