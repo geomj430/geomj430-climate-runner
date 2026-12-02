@@ -1078,6 +1078,11 @@ const LMB = (() => {
   const dome = (r, s = 16) => new THREE.SphereGeometry(r, s, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   const roof4 = (g, w, d, h, c, y) => P(g, T(cone(0.71, 1, 4), 0, 0, 0, w, h, d, Math.PI / 4), c, 0, y + h / 2, 0);
   const W = '#f6f3ea', GOLD = '#d9b13b';
+  // 양파 모양 돔: 아래가 불룩하고 위가 뾰족해요
+  const onion = (r, h, segs = 14) => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; const rr = r * (t < 0.45 ? 0.82 + 0.18 * Math.sin((t / 0.45) * Math.PI / 2) * 1.1 : Math.cos(((t - 0.45) / 0.55) * Math.PI / 2) * 1.0); pts.push(new THREE.Vector2(Math.max(0.001, rr), t * h)); } return new THREE.LatheGeometry(pts, segs); };
+  // 휘어진 조개껍데기(돛) 모양 면: 앞(+z)으로 기울어지며 뾰족해져요
+  const shell = (Wd, Hh, Ld) => { const n = 10, pos = [], idx = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const sx = i / n * 2 - 1, t = j / n; pos.push(sx * Wd * Math.pow(1 - t, 0.85), Hh * Math.sin(t * Math.PI / 2), Ld * t * t - 0.25 * Wd * (1 - sx * sx) * Math.sin(Math.PI * t) * 0.6); } for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a2 = j * (n + 1) + i, b2 = a2 + n + 1; idx.push(a2, b2, a2 + 1, b2, b2 + 1, a2 + 1); } const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setIndex(idx); gg.computeVertexNormals(); return gg; };
+  const P2 = (g, geo, c, x, y, z, o) => { const m = P(g, geo, c, x, y, z, o); m.material = m.material.clone(); m.material.side = THREE.DoubleSide; m.material.emissive = new THREE.Color('#ffffff'); m.material.emissiveIntensity = 0.35; m.material.flatShading = false; return m; };
   return {
     gyeongbok(g) {
       P(g, box(2.8, 0.18, 2.0), '#cfc6b4', 0, 0.09, 0); P(g, box(2.0, 0.16, 1.3), '#ddd5c4', 0, 0.26, 0);
@@ -1100,21 +1105,30 @@ const LMB = (() => {
       pts.forEach(([x, z], i) => { const y = 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.35; P(g, box(0.42, 0.55, 0.42), '#c2b294', x, y + 0.12, z); P(g, box(0.48, 0.06, 0.48), '#8a7a62', x, y + 0.42, z); });
     },
     fushimi(g) {
-      for (const side of [-0.32, 0.32]) for (let i = 0; i < 11; i++) {
-        const z = -1.7 + i * 0.32, x = side + Math.sin(i * 0.35) * 0.25;
-        for (const s of [-1, 1]) P(g, cyl(0.03, 0.035, 0.55, 6), '#e0412a', x + s * 0.12, 0.28, z);
-        P(g, box(0.36, 0.045, 0.06), '#222222', x, 0.58, z); P(g, box(0.3, 0.035, 0.04), '#e0412a', x, 0.47, z);
+      // 산길을 따라 늘어선 주홍 도리이 터널(센본 도리이)과, 흰 벽에 주홍 기둥인 2층 누문
+      for (const side of [-0.3, 0.3]) for (let i = 0; i < 12; i++) {
+        const z = -1.9 + i * 0.28, x = side + Math.sin(i * 0.4) * 0.3;
+        for (const sx of [-1, 1]) P(g, cyl(0.028, 0.034, 0.55, 6), '#e2462c', x + sx * 0.12, 0.28 + i * 0.015, z);
+        P(g, box(0.4, 0.04, 0.06), '#1f1f1f', x, 0.58 + i * 0.015, z, { r: [0, 0, 0] }); P(g, box(0.3, 0.03, 0.04), '#e2462c', x, 0.48 + i * 0.015, z);
       }
-      P(g, box(1.0, 0.45, 0.7), '#e0412a', 0, 0.3, 1.9); P(g, box(0.9, 0.25, 0.6), W, 0, 0.32, 1.92); roof4(g, 1.5, 1.05, 0.3, '#5a4a3a', 0.52);
-      P(g, cyl(0.03, 0.035, 0.9, 6), '#e0412a', -0.3, 0.45, 1.3); P(g, cyl(0.03, 0.035, 0.9, 6), '#e0412a', 0.3, 0.45, 1.3); P(g, box(0.8, 0.07, 0.08), '#222222', 0, 0.92, 1.3);
+      const gx = 0, gz = 1.6;
+      P(g, box(1.2, 0.08, 0.7), '#b9b3a6', gx, 0.04, gz);
+      for (const x of [-0.45, -0.15, 0.15, 0.45]) for (const z of [-0.2, 0.2]) P(g, cyl(0.04, 0.04, 0.55, 6), '#e2462c', gx + x, 0.35, gz + z);
+      for (const x of [-0.45, 0.45]) P(g, box(0.28, 0.45, 0.38), W, gx + x, 0.3, gz);
+      roof4(g, 1.6, 1.0, 0.18, '#3d3a36', 0.62); P(g, box(0.9, 0.22, 0.5), '#e2462c', gx, 0.88, gz); roof4(g, 1.45, 0.9, 0.3, '#3d3a36', 0.98);
+      for (const sx of [-1, 1]) P(g, cone(0.04, 0.16, 4), '#3d3a36', sx * 0.7, 1.0, gz + 0.42, { r: [0.6, 0, -sx * 0.6] });
+      for (const sx of [-1, 1]) { P(g, box(0.12, 0.2, 0.16), '#cfc9bd', sx * 0.75, 0.1, gz + 0.5); P(g, box(0.1, 0.12, 0.2), '#cfc9bd', sx * 0.75, 0.26, gz + 0.5); }
+      P(g, cyl(0.035, 0.04, 0.9, 6), '#e2462c', -0.38, 0.45, 2.45); P(g, cyl(0.035, 0.04, 0.9, 6), '#e2462c', 0.38, 0.45, 2.45); P(g, box(1.0, 0.07, 0.09), '#1f1f1f', 0, 0.92, 2.45); P(g, box(0.82, 0.05, 0.06), '#e2462c', 0, 0.78, 2.45);
     },
     tajmahal(g) {
-      P(g, box(3.2, 0.12, 3.2), '#e9e3d6', 0, 0.06, 0); P(g, box(1.8, 0.2, 1.8), W, 0, 0.22, 0);
-      P(g, box(1.3, 0.7, 1.3), W, 0, 0.67, 0); for (const r of [0, 1, 2, 3]) { const a = r * Math.PI / 2; P(g, box(0.4, 0.5, 0.05), '#b9b2a2', Math.sin(a) * 0.66, 0.62, Math.cos(a) * 0.66, { r: [0, a, 0] }); }
-      P(g, cyl(0.42, 0.42, 0.25, 16), W, 0, 1.14, 0); P(g, dome(0.5), W, 0, 1.26, 0, { s: [1, 1.35, 1] }); P(g, cone(0.04, 0.3, 6), GOLD, 0, 2.05, 0);
-      for (const [x, z] of [[0.45, 0.45], [-0.45, 0.45], [0.45, -0.45], [-0.45, -0.45]]) { P(g, cyl(0.1, 0.1, 0.2, 8), W, x, 1.1, z); P(g, dome(0.13, 10), W, x, 1.2, z); }
-      for (const [x, z] of [[0.85, 0.85], [-0.85, 0.85], [0.85, -0.85], [-0.85, -0.85]]) { P(g, cyl(0.06, 0.08, 1.4, 8), W, x, 1.0, z); P(g, dome(0.09, 8), W, x, 1.7, z); }
-      P(g, box(0.25, 0.03, 1.3), '#7cc3e8', 0, 0.13, 2.1); P(g, box(3.2, 0.06, 1.6), '#8cc56a', 0, 0.04, 2.3);
+      // 붉은 사암 기단 위 흰 대리석 영묘, 불룩한 양파 돔과 네 귀퉁이 작은 돔(차트리), 네 첨탑, 앞쪽의 긴 수로 정원
+      P(g, box(3.4, 0.1, 3.4), '#b8664a', 0, 0.05, 0); P(g, box(2.0, 0.22, 2.0), W, 0, 0.21, 0);
+      P(g, box(1.3, 0.75, 1.3), W, 0, 0.69, 0);
+      for (const r of [0, 1, 2, 3]) { const a = r * Math.PI / 2; P(g, box(0.42, 0.56, 0.06), '#d9d2c2', Math.sin(a) * 0.64, 0.66, Math.cos(a) * 0.64, { r: [0, a, 0] }); P(g, cyl(0.21, 0.21, 0.06, 12, 1), '#d9d2c2', Math.sin(a) * 0.64, 0.94, Math.cos(a) * 0.64, { r: [Math.PI / 2, 0, -a] }); }
+      P(g, cyl(0.36, 0.38, 0.3, 16), W, 0, 1.21, 0); P(g, onion(0.52, 0.95, 18), W, 0, 1.36, 0); P(g, cyl(0.02, 0.03, 0.28, 6), GOLD, 0, 2.42, 0); P(g, sph(0.03, 6, 4), GOLD, 0, 2.47, 0);
+      for (const [x, z] of [[0.48, 0.48], [-0.48, 0.48], [0.48, -0.48], [-0.48, -0.48]]) { for (const [dx, dz] of [[0.09, 0.09], [-0.09, 0.09], [0.09, -0.09], [-0.09, -0.09]]) P(g, cyl(0.015, 0.015, 0.18, 4), W, x + dx, 1.15, z + dz); P(g, onion(0.14, 0.24, 10), W, x, 1.24, z); }
+      for (const [x, z] of [[0.92, 0.92], [-0.92, 0.92], [0.92, -0.92], [-0.92, -0.92]]) { P(g, cyl(0.06, 0.08, 1.45, 8), W, x, 1.0, z); for (const y of [0.7, 1.1, 1.5]) P(g, cyl(0.095, 0.095, 0.03, 8), W, x, y, z); P(g, onion(0.08, 0.14, 8), W, x, 1.72, z); }
+      P(g, box(0.22, 0.03, 1.55), '#6fb9e3', 0, 0.12, 2.25); P(g, box(3.4, 0.05, 1.7), '#7fbf5f', 0, 0.06, 2.35); for (let i = 0; i < 6; i++) for (const x of [-0.3, 0.3]) P(g, cone(0.07, 0.3, 6), '#2f6e4a', x, 0.24, 1.6 + i * 0.26);
     },
     angkor(g) {
       for (const [x, z, w, d] of [[0, 1.9, 4.0, 0.4], [0, -1.9, 4.0, 0.4], [1.9, 0, 0.4, 3.4], [-1.9, 0, 0.4, 3.4]]) P(g, box(w, 0.05, d), '#5fa8d8', x, 0.03, z);
@@ -1131,11 +1145,18 @@ const LMB = (() => {
       P(g, box(0.45, 2.6, 0.45), '#d9cbb0', 0, 1.3, -2.6); P(g, box(0.5, 0.5, 0.5), '#2f8f5b', 0, 2.4, -2.6); P(g, cyl(0.12, 0.2, 0.6, 8), GOLD, 0, 2.95, -2.6); P(g, box(0.9, 0.9, 0.9), '#d9cbb0', 0, 0.45, -2.6);
     },
     burj(g) {
-      const c = '#a9bccd';
-      P(g, box(1.4, 0.15, 1.4), '#d9d4c8', 0, 0.08, 0);
-      [[0.42, 1.2, 0.15], [0.33, 1.1, 1.35], [0.25, 1.0, 2.45], [0.17, 0.9, 3.45], [0.1, 0.7, 4.35]].forEach(([r, h, y], i) => P(g, cyl(r * 0.8, r, h, 6), i % 2 ? '#bccbd8' : c, 0, y + h / 2, 0));
-      P(g, cyl(0.02, 0.06, 1.2, 6), '#d9e2ea', 0, 5.6, 0);
-      for (let k = 0; k < 3; k++) { const a = k * 2.094; P(g, box(0.25, 1.4, 0.25), c, Math.cos(a) * 0.4, 0.85, Math.sin(a) * 0.4); }
+      // Y자 평면: 가운데 육각 심지에 세 날개가 붙고, 날개가 나선처럼 층마다 하나씩 물러나며 가늘어져요
+      const cs = ['#aebfce', '#c4d1dc'];
+      P(g, box(1.6, 0.12, 1.6), '#d9d4c8', 0, 0.06, 0);
+      P(g, cyl(0.2, 0.26, 4.8, 6), cs[1], 0, 2.5, 0);
+      for (let k = 0; k < 3; k++) {
+        const a = k * 2.094, ca = Math.cos(a), sa = Math.sin(a);
+        for (let lv = 0; lv < 7; lv++) {
+          const top = 0.75 + lv * 0.6 + k * 0.2, L = 0.62 - lv * 0.08; if (L <= 0.08) break;
+          P(g, box(L, 0.6, 0.22 - lv * 0.015), cs[lv % 2], ca * (0.18 + L / 2), top - 0.3, sa * (0.18 + L / 2), { r: [0, -a, 0] });
+        }
+      }
+      P(g, cyl(0.1, 0.17, 0.7, 6), cs[0], 0, 5.25, 0); P(g, cyl(0.015, 0.09, 1.4, 6), '#dfe6ec', 0, 6.3, 0);
     },
     mbs(g) {
       for (const x of [-0.85, 0, 0.85]) { P(g, box(0.18, 1.9, 0.45), '#cfd6dc', x - 0.1, 1.0, 0, { r: [0, 0, 0.05] }); P(g, box(0.18, 1.9, 0.45), '#b9c3cc', x + 0.1, 1.0, 0, { r: [0, 0, -0.05] }); }
@@ -1143,10 +1164,14 @@ const LMB = (() => {
       for (let k = 0; k < 7; k++) { const a = -0.9 + k * 0.3; P(g, cone(0.1, 0.35, 4), W, 1.6 + Math.cos(a) * 0.25, 0.25, 1.0 + Math.sin(a) * 0.25, { r: [0, 0, Math.PI / 2 + a * 0.4] }); }
     },
     hagiasophia(g) {
-      const c = '#d9a58a';
-      P(g, box(1.7, 0.6, 1.5), c, 0, 0.3, 0); P(g, cyl(0.5, 0.55, 0.25, 16), c, 0, 0.72, 0); P(g, dome(0.55), '#8c8f99', 0, 0.84, 0, { s: [1, 0.75, 1] });
-      for (const z of [-0.55, 0.55]) P(g, dome(0.42, 12), '#8c8f99', 0, 0.6, z, { s: [1, 0.7, 1] });
-      for (const [x, z] of [[1.05, 0.95], [-1.05, 0.95], [1.05, -0.95], [-1.05, -0.95]]) { P(g, cyl(0.06, 0.08, 1.7, 8), W, x, 0.85, z); P(g, cone(0.08, 0.3, 8), '#7d8490', x, 1.85, z); }
+      // 분홍빛 벽돌 몸체, 창이 둘린 넓은 중앙 돔과 양쪽 반돔, 버팀벽, 연필처럼 뾰족한 네 첨탑
+      const c = '#d99f86', lead = '#8f939c';
+      P(g, box(1.9, 0.62, 1.55), c, 0, 0.31, 0);
+      for (const x of [-0.6, 0.6]) for (const z of [-0.82, 0.82]) P(g, box(0.28, 0.85, 0.2), '#cf9278', x, 0.43, z);
+      P(g, cyl(0.58, 0.6, 0.26, 20), c, 0, 0.75, 0); for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; P(g, box(0.05, 0.12, 0.02), '#4a4038', Math.cos(a) * 0.6, 0.76, Math.sin(a) * 0.6, { r: [0, -a + Math.PI / 2, 0] }); }
+      P(g, dome(0.62, 20), lead, 0, 0.87, 0, { s: [1, 0.55, 1] });
+      for (const x of [-0.62, 0.62]) P(g, new THREE.SphereGeometry(0.5, 14, 8, x > 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI, 0, Math.PI / 2), lead, x, 0.62, 0, { s: [1, 0.6, 1] });
+      for (const [x, z] of [[1.15, 1.0], [-1.15, 1.0], [1.15, -1.0], [-1.15, -1.0]]) { P(g, cyl(0.07, 0.085, 1.8, 10), W, x, 0.9, z); P(g, cyl(0.1, 0.1, 0.04, 10), W, x, 1.35, z); P(g, cone(0.075, 0.4, 10), lead, x, 2.0, z); }
     },
     eiffel(g) {
       // 아래는 네 다리가 안쪽으로 휘어 올라가 2층 전망대에서 만나고, 위는 가늘게 좁아지는 철탑이에요
@@ -1217,16 +1242,22 @@ const LMB = (() => {
     kremlin(g) {
       const red = '#a8322a';
       for (const [x, z, w, d] of [[0, -1.5, 3.2, 0.12], [-1.6, -0.6, 0.12, 1.8], [1.6, -0.6, 0.12, 1.8]]) P(g, box(w, 0.32, d), red, x, 0.16, z);
-      P(g, box(0.32, 1.0, 0.32), red, 0.9, 0.5, -1.5); P(g, cone(0.22, 0.7, 8), '#2f6e4a', 0.9, 1.35, -1.5); P(g, sph(0.06, 8, 6), '#e63946', 0.9, 1.75, -1.5);
+      P(g, box(0.34, 0.9, 0.34), red, 0.9, 0.45, -1.5); P(g, box(0.28, 0.25, 0.28), W, 0.9, 1.02, -1.5); for (let r = 0; r < 4; r++) P(g, cyl(0.07, 0.07, 0.01, 12), W, 0.9 + Math.sin(r * Math.PI / 2) * 0.175, 0.8, -1.5 + Math.cos(r * Math.PI / 2) * 0.175, { r: [Math.PI / 2, 0, -r * Math.PI / 2] }); P(g, cone(0.17, 0.6, 8), '#2f6e4a', 0.9, 1.45, -1.5); P(g, cone(0.07, 0.12, 5), '#e63946', 0.9, 1.82, -1.5);
       P(g, box(1.0, 0.45, 1.0), '#b7432f', -0.3, 0.23, 0.3); P(g, cyl(0.16, 0.18, 0.5, 8), '#e9dcc0', -0.3, 0.7, 0.3); P(g, cone(0.17, 0.85, 8), '#d9b13b', -0.3, 1.37, 0.3);
       [[0.33, 0.33, '#2f8f5b'], [-0.33, 0.33, '#d64545'], [0.33, -0.33, '#2f6fd0'], [-0.33, -0.33, '#e9a23b'], [0, 0.45, '#7cc35a'], [0.45, 0, '#c84b9e'], [-0.45, 0, '#2f8f8f'], [0, -0.45, '#d9b13b']].forEach(([x, z, cc], i) => {
-        const h = i < 4 ? 0.45 : 0.3; P(g, cyl(0.09, 0.1, h, 8), '#e9dcc0', -0.3 + x, 0.45 + h / 2, 0.3 + z); P(g, sph(0.13, 10, 8), cc, -0.3 + x, 0.5 + h + 0.08, 0.3 + z, { s: [1, 1.25, 1] }); P(g, cone(0.04, 0.16, 6), GOLD, -0.3 + x, 0.5 + h + 0.3, 0.3 + z);
+        const h = i < 4 ? 0.45 : 0.3; P(g, cyl(0.09, 0.1, h, 8), '#e9dcc0', -0.3 + x, 0.45 + h / 2, 0.3 + z); P(g, onion(0.15, 0.32, 12), cc, -0.3 + x, 0.45 + h, 0.3 + z); P(g, cyl(0.008, 0.008, 0.14, 4), GOLD, -0.3 + x, 0.45 + h + 0.38, 0.3 + z);
       });
     },
     giza(g) {
+      // 쿠푸·카프레·멘카우레 세 피라미드가 대각선으로 늘어서고, 앞에 스핑크스가 동쪽을 바라봐요
       P(g, cone(1.5, 1.55, 4), '#e3c27a', 0, 0.78, 0, { r: [0, Math.PI / 4, 0] });
-      P(g, cone(1.25, 1.35, 4), '#d9b56a', 1.9, 0.68, -1.4, { r: [0, Math.PI / 4, 0] }); P(g, cone(0.6, 0.65, 4), '#e3c27a', 3.0, 0.33, -2.4, { r: [0, Math.PI / 4, 0] });
-      P(g, box(0.25, 0.25, 0.8), '#c9a466', -1.5, 0.13, 1.4); P(g, box(0.22, 0.25, 0.22), '#c9a466', -1.5, 0.35, 1.75);
+      P(g, cone(1.35, 1.45, 4), '#d9b56a', 1.8, 0.73, -1.5, { r: [0, Math.PI / 4, 0] }); P(g, cone(0.25, 0.25, 4), '#efe3c8', 1.8, 1.33, -1.5, { r: [0, Math.PI / 4, 0] });
+      P(g, cone(0.62, 0.66, 4), '#e3c27a', 3.0, 0.33, -2.7, { r: [0, Math.PI / 4, 0] });
+      for (const x of [3.6, 3.9, 4.2]) P(g, cone(0.15, 0.18, 4), '#dcbc72', x, 0.09, -2.0, { r: [0, Math.PI / 4, 0] });
+      const sx = -1.2, sz = 1.6, c = '#cba86a';
+      P(g, box(0.28, 0.2, 0.8), c, sx, 0.1, sz); P(g, box(0.1, 0.06, 0.3), c, sx - 0.08, 0.03, sz + 0.5); P(g, box(0.1, 0.06, 0.3), c, sx + 0.08, 0.03, sz + 0.5);
+      P(g, box(0.2, 0.22, 0.18), c, sx, 0.32, sz + 0.32); P(g, T(cone(0.17, 0.2, 4), 0, 0, 0, 1, 1, 0.7, Math.PI / 4), '#d9b97a', sx, 0.32, sz + 0.27);
+      P(g, box(0.14, 0.16, 0.06), '#b8945a', sx, 0.3, sz + 0.42);
     },
     djenne(g) {
       P(g, box(2.2, 1.0, 1.5), '#c08a5a', 0, 0.5, 0);
@@ -1234,11 +1265,15 @@ const LMB = (() => {
       for (let x = -1.0; x <= 1.0; x += 0.25) P(g, cone(0.07, 0.25, 4), '#b87d4e', x, 1.12, -0.7);
     },
     lalibela(g) {
-      const rock = '#8a5a44';
-      for (const [x, z, w, d] of [[0, 1.0, 2.2, 0.4], [0, -1.0, 2.2, 0.4], [1.0, 0, 0.4, 1.6], [-1.0, 0, 0.4, 1.6]]) P(g, box(w, 0.6, d), rock, x, 0.3, z);
-      P(g, box(0.9, 0.12, 0.9), '#5a3a2a', 0, 0.02, 0);
-      P(g, box(1.1, 0.55, 0.38), '#a5603f', 0, 0.3, 0); P(g, box(0.38, 0.55, 1.1), '#a5603f', 0, 0.3, 0);
-      P(g, box(0.9, 0.04, 0.12), '#c98a5f', 0, 0.6, 0); P(g, box(0.12, 0.04, 0.9), '#c98a5f', 0, 0.6, 0);
+      // 붉은 응회암 바위를 아래로 파 내려가 만든 십자가 모양 교회: 지붕이 땅과 같은 높이이고 사방이 깊은 구덩이예요
+      const rock = '#b07a5a', ch = '#c4825e', top = 0.9;
+      for (const [x, z, w, d] of [[0, 1.05, 2.6, 0.5], [0, -1.05, 2.6, 0.5], [1.05, 0, 0.5, 1.6], [-1.05, 0, 0.5, 1.6]]) P(g, box(w, top, d), rock, x, top / 2, z);
+      P(g, box(1.6, 0.04, 1.6), '#6a4532', 0, 0.02, 0);
+      P(g, box(1.2, top, 0.42), ch, 0, top / 2, 0); P(g, box(0.42, top, 1.2), ch, 0, top / 2, 0);
+      for (const [w, d] of [[1.0, 0.24], [0.24, 1.0]]) P(g, box(w, 0.04, d), '#d89a73', 0, top + 0.02, 0);
+      for (const [w, d] of [[0.62, 0.1], [0.1, 0.62]]) P(g, box(w, 0.05, d), '#b06a48', 0, top + 0.05, 0);
+      for (const [x, z] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) for (const y of [0.3, 0.62]) P(g, box(0.06, 0.13, 0.02), '#4a2e20', x * (z ? 1 : 1.02), y, z * 1.02 + (x ? 0.21 * 0 : 0));
+      P(g, box(0.18, 0.08, 0.5), '#a06a4a', 0, top - 0.1, -1.45);
     },
     zimbabwe(g) {
       const n = 26;
@@ -1246,9 +1281,17 @@ const LMB = (() => {
       P(g, cyl(0.14, 0.26, 0.9, 10), '#8a8378', 0.35, 0.45, -0.2); P(g, cyl(0.08, 0.14, 0.4, 10), '#958e82', -0.4, 0.2, 0.2);
     },
     fes(g) {
-      for (let i = 0; i < 22; i++) { const x = -1.5 + (i % 6) * 0.55 + Math.sin(i) * 0.08, z = -1.0 + Math.floor(i / 6) * 0.55, h = 0.25 + (i * 37 % 5) * 0.07; P(g, box(0.48, h, 0.45), i % 3 ? '#e8dcc4' : '#d9c7a5', x, h / 2, z); }
-      P(g, box(0.28, 1.2, 0.28), '#e3d2b0', 0.3, 0.6, -0.2); P(g, box(0.32, 0.18, 0.32), '#2f8f5b', 0.3, 1.25, -0.2); P(g, cone(0.08, 0.2, 4), GOLD, 0.3, 1.43, -0.2);
-      ['#d64545', '#ffcf5a', '#3b82c4', W, '#8a5a2b', '#d64545', '#ffcf5a', W].forEach((c, i) => P(g, cyl(0.15, 0.15, 0.08, 10), c, -1.2 + (i % 4) * 0.36, 0.05, 1.3 + Math.floor(i / 4) * 0.36));
+      // 페스 엘발리: 세 개의 말굽 아치에 파란 타일을 두른 부즐루드 문(블루 게이트)과 그 뒤의 흙빛 미로 골목, 초록 지붕 미너렛
+      const gz = 1.3, wall = '#d9c49c', blue = '#2f6fb8';
+      P(g, box(2.2, 1.0, 0.36), wall, 0, 0.5, gz); P(g, box(1.95, 0.8, 0.02), blue, 0, 0.48, gz + 0.19); P(g, box(1.95, 0.8, 0.02), '#2f8f5b', 0, 0.48, gz - 0.19);
+      for (const [x, w, h] of [[-0.6, 0.3, 0.45], [0, 0.42, 0.6], [0.6, 0.3, 0.45]]) {
+        P(g, box(w, h - w / 2, 0.4), '#2a2420', x, (h - w / 2) / 2, gz); P(g, cyl(w / 2, w / 2, 0.4, 14), '#2a2420', x, h - w / 2, gz, { r: [Math.PI / 2, 0, 0] });
+        for (const sd of [1, -1]) P(g, new THREE.TorusGeometry(w / 2 + 0.04, 0.025, 4, 18, Math.PI * 1.3), '#e8d48a', x, h - w / 2, gz + 0.21 * sd, { r: [0, 0, -Math.PI * 0.15] });
+      }
+      for (let x = -1.0; x <= 1.01; x += 0.2) P(g, box(0.1, 0.1, 0.36), wall, x, 1.05, gz);
+      for (let i = 0; i < 20; i++) { const x = -1.5 + (i % 6) * 0.55 + Math.sin(i) * 0.08, z = -1.2 + Math.floor(i / 6) * 0.5, h = 0.25 + (i * 37 % 5) * 0.08; P(g, box(0.48, h, 0.42), i % 3 ? '#e6d6b8' : '#d4bf98', x, h / 2, z); }
+      P(g, box(0.28, 1.35, 0.28), '#e3d2b0', 0.35, 0.68, -0.5); P(g, box(0.29, 0.2, 0.29), '#2f8f5b', 0.35, 1.2, -0.5); P(g, box(0.18, 0.2, 0.18), '#e3d2b0', 0.35, 1.45, -0.5); P(g, sph(0.05, 6, 4), GOLD, 0.35, 1.6, -0.5);
+      P(g, box(0.9, 0.12, 0.7), '#2f8f5b', -0.6, 0.62, -0.4, { r: [0, 0, 0] });
     },
     robben(g) {
       for (const [x, z] of [[-0.4, 0], [0.3, 0.2], [0, -0.45]]) { P(g, box(0.7, 0.28, 0.3), '#a9aab0', x, 0.14, z); P(g, box(0.74, 0.04, 0.34), '#7d8086', x, 0.3, z); }
@@ -1272,11 +1315,16 @@ const LMB = (() => {
       }
     },
     whitehouse(g) {
-      P(g, box(2.4, 0.04, 1.8), '#7cc35a', 0, 0.02, 0.2);
-      P(g, box(1.6, 0.48, 0.7), W, 0, 0.26, 0); P(g, box(1.65, 0.06, 0.75), '#d9d6cc', 0, 0.52, 0);
-      for (let k = 0; k <= 5; k++) { const a = Math.PI * (k / 5); P(g, cyl(0.03, 0.03, 0.45, 6), W, Math.cos(a) * 0.3, 0.25, 0.35 + Math.sin(a) * 0.25); }
-      P(g, cyl(0.32, 0.32, 0.05, 16, 1), W, 0, 0.5, 0.35, { s: [1, 1, 0.8] });
-      P(g, cyl(0.01, 0.01, 0.4, 4), '#888888', 0, 0.75, 0); P(g, box(0.16, 0.1, 0.01), '#d64545', 0.08, 0.9, 0);
+      // 잔디 마당 위 흰 신고전주의 저택: 가운데 본관, 남쪽의 둥근 포르티코와 북쪽의 삼각 지붕 현관, 양쪽 낮은 날개
+      P(g, box(3.0, 0.04, 2.2), '#7cc35a', 0, 0.02, 0.2);
+      P(g, box(1.5, 0.5, 0.7), W, 0, 0.27, 0); P(g, box(1.56, 0.06, 0.76), '#d9d6cc', 0, 0.54, 0); P(g, box(1.4, 0.05, 0.6), '#d9d6cc', 0, 0.6, 0);
+      for (const x of [-1.15, 1.15]) P(g, box(0.85, 0.24, 0.42), W, x, 0.14, -0.05);
+      for (let k = 0; k <= 5; k++) { const a = Math.PI * (k / 5); P(g, cyl(0.03, 0.03, 0.46, 6), W, Math.cos(a) * 0.3, 0.27, 0.36 + Math.sin(a) * 0.24); }
+      P(g, cyl(0.33, 0.33, 0.05, 16, 1), W, 0, 0.52, 0.36, { s: [1, 1, 0.78] });
+      for (const x of [-0.24, -0.08, 0.08, 0.24]) P(g, cyl(0.028, 0.028, 0.46, 6), W, x, 0.27, -0.48);
+      P(g, T(new THREE.CylinderGeometry(0.2, 0.2, 0.62, 3), 0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2), W, 0, 0.6, -0.47, { s: [1, 0.55, 0.5] });
+      for (let i = 0; i < 6; i++) P(g, box(0.1, 0.13, 0.02), '#5a6a7a', -0.6 + i * 0.24, 0.28, 0.36);
+      P(g, cyl(0.01, 0.01, 0.45, 4), '#888888', 0, 0.82, 0); P(g, box(0.18, 0.11, 0.01), '#d64545', 0.09, 0.98, 0);
     },
     cntower(g) {
       const c = '#cfcac2';
@@ -1331,10 +1379,13 @@ const LMB = (() => {
       for (let i = 0; i < 7; i++) { const x = -0.8 + i * 0.27, s = 0.9 + (i % 3) * 0.1; P(g, box(0.17 * s, 0.42 * s, 0.13 * s), '#5e5a56', x, 0.15 + 0.21 * s, 0); P(g, box(0.19 * s, 0.3 * s, 0.17 * s), '#5e5a56', x, 0.15 + 0.57 * s, 0.01); P(g, box(0.05 * s, 0.14 * s, 0.05), '#4d4945', x, 0.15 + 0.52 * s, 0.11 * s); if (i % 3 === 1) P(g, cyl(0.08, 0.09, 0.1, 8), '#9a4a35', x, 0.15 + 0.77 * s, 0); }
     },
     opera(g) {
-      P(g, box(2.2, 0.22, 1.0), '#d9cbb0', 0, 0.11, 0);
-      const sail = (x, s, flip, z) => P(g, new THREE.SphereGeometry(0.62 * s, 12, 8, 0, Math.PI, 0, Math.PI / 2), '#f8f8f4', x, 0.22, z, { r: [0, flip ? Math.PI / 2 : -Math.PI / 2, 0], s: [0.55, 1.35, 1] });
-      [[-0.6, 1.0], [-0.1, 0.85], [0.35, 0.65]].forEach(([x, s]) => { sail(x, s, false, 0.22); sail(x + 0.15, s * 0.9, true, 0.22); });
-      [[-0.5, 0.75], [0.0, 0.6], [0.4, 0.45]].forEach(([x, s]) => { sail(x, s, false, -0.28); sail(x + 0.12, s * 0.9, true, -0.28); });
+      // 항구로 튀어나온 붉은 화강암 기단 위, 같은 구에서 잘라 낸 하얀 돛(조개껍데기) 지붕 세 무리
+      P(g, box(1.4, 0.2, 2.6), '#c99a7a', 0, 0.1, 0); P(g, box(1.6, 0.06, 0.6), '#c99a7a', 0, 0.03, -1.4);
+      const tile = '#f7f6f0';
+      for (const [x, s] of [[-0.32, 1.0], [0.32, 0.85]]) {
+        [[0.75, 1.0], [0.2, 0.85], [-0.35, 0.65]].forEach(([z, k]) => { const kk = s * k; P2(g, shell(0.3 * kk, 0.95 * kk, 0.55 * kk), tile, x, 0.2, z - 0.45 * kk); P2(g, shell(0.26 * kk, 0.6 * kk, -0.3 * kk), '#eeece4', x, 0.2, z - 0.45 * kk); });
+      }
+      P2(g, shell(0.18, 0.4, 0.2), tile, 0.55, 0.2, -1.05); P2(g, shell(0.16, 0.25, -0.12), '#eeece4', 0.55, 0.2, -1.05);
     },
     canberra(g) {
       P(g, box(2.2, 0.35, 1.2), '#efebe2', 0, 0.17, 0); P(g, dome(0.95), '#7cc35a', 0, 0.3, 0, { s: [1.15, 0.28, 0.6] });
@@ -2008,7 +2059,7 @@ function startFromMyLocation(first) {
   }, () => fallback(first ? '위치를 쓰지 않아 포항에서 출발해요' : '위치 사용을 허용하지 않았어요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: first ? 600000 : 0 });
 }
 $('#bMyLoc').onclick = () => startFromMyLocation(false);
-window.__game = { wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
