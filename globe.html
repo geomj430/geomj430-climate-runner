@@ -442,7 +442,7 @@ const HUMAN_LANDMARKS = [
   {id:"angkor", name:"앙코르와트", country:"캄보디아", emoji:"🛕", lat:13.4125, lon:103.867, yaw:0},
   {id:"kaaba", name:"메카 카바 신전", country:"사우디아라비아", emoji:"🕋", lat:21.4225, lon:39.8262, yaw:0},
   {id:"burj", name:"부르즈 할리파", country:"아랍에미리트", emoji:"🏙️", lat:25.1972, lon:55.2744, yaw:0},
-  {id:"mbs", name:"마리나 베이 샌즈", country:"싱가포르", emoji:"🏨", lat:1.33, lon:103.86, yaw:0},
+  {id:"mbs", name:"마리나 베이 샌즈와 머라이언", country:"싱가포르", emoji:"🏨", lat:1.33, lon:103.86, yaw:0},
   {id:"hagiasophia", name:"아야 소피아", country:"튀르키예", emoji:"🕌", lat:41.0086, lon:28.9802, yaw:0},
   {id:"eiffel", name:"에펠탑", country:"프랑스", emoji:"🗼", lat:48.8584, lon:2.2945, yaw:0},
   {id:"bigben", name:"빅벤과 국회 의사당", country:"영국", emoji:"🕰️", lat:51.5007, lon:-0.1246, yaw:0},
@@ -1566,48 +1566,63 @@ const LMB = (() => {
   const P2 = (g, geo, c, x, y, z, o) => { const m = P(g, geo, c, x, y, z, o); m.material = m.material.clone(); m.material.side = THREE.DoubleSide; m.material.emissive = new THREE.Color('#ffffff'); m.material.emissiveIntensity = 0.35; m.material.flatShading = false; return m; };
   return {
     gyeongbok(g) {
-      // 근정전 느낌의 2층 전각: 돌 기단과 계단, 붉은 기둥과 초록 창살, 초록 기와 팔작지붕(끝이 들린 처마), 금빛 단청 점
-      const RED = '#a8302a', WALLR = '#c4493b', TILE = '#3f8a66', TILED = '#2f7254', BEIGE = '#efe2c4', STONE = '#d9ccb0';
-      P(g, box(3.2, 0.06, 3.0), '#8fbf5f', 0, 0.03, 0);
-      P(g, box(2.7, 0.3, 2.4), STONE, 0, 0.2, 0); for (let x = -1.2; x <= 1.21; x += 0.4) P(g, box(0.02, 0.28, 0.02), '#c4b696', x, 0.2, 1.21);
-      for (let i = 0; i < 4; i++) P(g, box(0.62, 0.075, 0.12), STONE, 0, 0.06 + i * 0.075, 1.6 - i * 0.1);
-      for (const sx of [-1, 1]) P(g, box(0.08, 0.3, 0.5), '#e6dcc4', sx * 0.35, 0.18, 1.45);
-      // 아래층
-      const y0 = 0.35, h1 = 0.62;
-      P(g, box(1.9, h1, 1.5), WALLR, 0, y0 + h1 / 2, 0); P(g, box(1.94, 0.05, 1.54), BEIGE, 0, y0 + h1 - 0.09, 0);
-      for (const x of [-0.92, -0.46, 0, 0.46, 0.92]) for (const z of [-0.74, 0.74]) { P(g, cyl(0.05, 0.05, h1, 8), RED, x, y0 + h1 / 2, z); P(g, cyl(0.065, 0.065, 0.05, 8), '#cfc6b4', x, y0 + 0.02, z); }
-      for (const z of [-0.46, 0, 0.46]) for (const x of [-0.92, 0.92]) P(g, cyl(0.05, 0.05, h1, 8), RED, x, y0 + h1 / 2, z);
-      for (const x of [-0.69, 0.69, -0.23, 0.23]) { if (Math.abs(x) < 0.3) continue; P(g, box(0.32, 0.34, 0.02), '#5f8f6f', x, y0 + 0.3, 0.755); P(g, box(0.26, 0.28, 0.025), '#e9edd9', x, y0 + 0.3, 0.756); for (const dx of [-0.065, 0, 0.065]) P(g, box(0.012, 0.28, 0.03), '#5f8f6f', x + dx, y0 + 0.3, 0.76); }
-      P(g, box(0.36, 0.34, 0.03), RED, 0, y0 + 0.17, 0.76); P(g, cyl(0.18, 0.18, 0.03, 14, 1), RED, 0, y0 + 0.34, 0.76, { r: [Math.PI / 2, 0, 0] }); P(g, box(0.26, 0.3, 0.035), '#3a2a22', 0, y0 + 0.15, 0.765); P(g, cyl(0.13, 0.13, 0.035, 14, 1), '#3a2a22', 0, y0 + 0.3, 0.765, { r: [Math.PI / 2, 0, 0] });
-      P(g, box(1.98, 0.08, 1.58), '#2f6e58', 0, y0 + h1 - 0.02, 0);
-      for (let i = 0; i < 11; i++) for (const z of [-0.8, 0.8]) P(g, sph(0.022, 6, 4), '#f2c14e', -0.9 + i * 0.18, y0 + h1 - 0.06, z);
-      // 지붕 도우미: 팔작지붕(아래는 네 면 경사, 위는 박공) + 들린 처마 끝 + 기와 골
-      const roof = (w, d, yb, h, eave) => {
-        const rg = new THREE.CylinderGeometry(0.5, 0.7071, 1, 4, 1); rg.rotateY(Math.PI / 4);
-        P(g, rg, TILE, 0, yb + h * 0.32, 0, { s: [w, h * 0.64, d] });
-        P(g, box(w * 0.98, 0.045, d * 0.98), TILED, 0, yb + 0.01, 0);
-        const gw = w * 0.62, gd = d * 0.5, gh = h * 0.55, gy = yb + h * 0.62;
-        const tri = new THREE.CylinderGeometry(1, 1, 1, 3, 1); tri.rotateZ(Math.PI / 2); tri.rotateX(Math.PI / 6);
-        P(g, tri, TILE, 0, gy, 0, { s: [gw, gh * 0.67, gd * 0.58] });
-        for (const sx of [-1, 1]) P(g, T(new THREE.CylinderGeometry(1, 1, 0.02, 3, 1), 0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2).rotateX(Math.PI / 6), BEIGE, sx * gw / 2, gy, 0, { s: [0.02 / 0.02, gh * 0.6, gd * 0.52] });
-        P(g, box(gw + 0.12, 0.07, 0.09), BEIGE, 0, gy + gh * 0.36, 0);
-        for (const sx of [-1, 1]) P(g, box(0.09, 0.1, 0.09), TILED, sx * (gw / 2 + 0.05), gy + gh * 0.42, 0);
-        for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-          P(g, box(0.06, 0.05, 0.34), BEIGE, sx * w * 0.44, yb + 0.06, sz * d * 0.44, { r: [0, sx * sz * Math.PI / 4, 0] });
-          const tip = new THREE.Group(); tip.position.set(sx * (w / 2 - 0.02), yb + 0.03, sz * (d / 2 - 0.02)); tip.rotation.y = Math.atan2(sx, sz); g.add(tip);
-          P(tip, box(0.09, 0.06, 0.26), TILE, 0, 0.04, 0.08, { r: [-0.55, 0, 0] }); P(tip, box(0.07, 0.05, 0.1), TILED, 0, 0.14, 0.2, { r: [-1.0, 0, 0] });
+      // 근정전: 넓은 돌 기단(월대)과 붉은 난간·앞 계단, 붉은 기둥과 창살문, 초록 단청, 현판,
+      // 처마 쪽은 완만하고 위로 갈수록 가팔라지는 진회색 기와 팔작지붕, 흰 용마루·내림마루, 살짝만 들린 추녀
+      const RED = '#a8382e', DOOR = '#5f7d63', LAT = '#c9b894', TEAL = '#3e8f86', ROOFC = '#4b4e53', ROOFD = '#3c3f44', RIDGE = '#ece8df', STONE = '#d8c7a2', STONED = '#c7b58e';
+      // 기단
+      P(g, box(3.4, 0.42, 2.9), STONE, 0, 0.21, 0);
+      for (let y = 0.07; y < 0.42; y += 0.09) P(g, box(3.42, 0.012, 2.92), STONED, 0, y, 0);
+      const rail = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), a2 = -Math.atan2(z1 - z0, x1 - x0); P(g, box(L, 0.025, 0.03), RED, (x0 + x1) / 2, 0.58, (z0 + z1) / 2, { r: [0, a2, 0] }); P(g, box(L, 0.015, 0.02), RED, (x0 + x1) / 2, 0.5, (z0 + z1) / 2, { r: [0, a2, 0] }); const n = Math.round(L / 0.22); for (let i = 0; i <= n; i++) P(g, box(0.03, 0.17, 0.03), RED, x0 + (x1 - x0) * i / n, 0.5, z0 + (z1 - z0) * i / n); };
+      const ex = 1.66, ez = 1.41;
+      rail(-ex, -ez, ex, -ez); rail(-ex, -ez, -ex, ez); rail(ex, -ez, ex, ez); rail(-ex, ez, -0.48, ez); rail(0.48, ez, ex, ez);
+      for (let i = 0; i < 6; i++) P(g, box(0.86, 0.07, 0.13), i % 2 ? STONE : STONED, 0, 0.035 + i * 0.07, 1.96 - i * 0.11);
+      for (const sx of [-1, 1]) { P(g, box(0.08, 0.42, 0.7), STONED, sx * 0.47, 0.21, 1.72); P(g, box(0.03, 0.03, 0.78), RED, sx * 0.47, 0.52, 1.72, { r: [0.5, 0, 0] }); }
+      // 지붕: 처마는 완만하고 위가 가파른 오목 곡면 + 추녀 끝이 살짝 들려요. 기와 골은 줄무늬 색으로
+      const roof = (W, D, H, yb, lift) => {
+        const n = 56, geo = new THREE.PlaneGeometry(2 * W, 2 * D, n, n); geo.rotateX(-Math.PI / 2);
+        const pp = geo.attributes.position, col = new Float32Array(pp.count * 3), ca = new THREE.Color(ROOFC), cb = new THREE.Color(ROOFD), cw = new THREE.Color('#5a5d63');
+        for (let i = 0; i < pp.count; i++) {
+          const x = pp.getX(i), z = pp.getZ(i), dx = Math.max(0, W - Math.abs(x)), dz = Math.max(0, D - Math.abs(z)), d = Math.min(dx, dz), t = Math.min(1, d / D);
+          const corner = Math.pow((Math.abs(x) / W) * (Math.abs(z) / D), 6), edge = Math.pow(1 - t, 5);
+          pp.setY(i, H * Math.pow(t, 1.55) + lift * corner + lift * 0.18 * edge * (Math.pow(Math.abs(x) / W, 8) + Math.pow(Math.abs(z) / D, 8)));
+          const front = dz <= dx, k = front ? x : z, stripe = Math.floor((k + 10) / 0.085) % 2;
+          const c = t < 0.04 ? cw : stripe ? ca : cb; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
         }
-        const sl = Math.atan2(h * 0.64, d * 0.2); for (let i = 1; i < 14; i++) { const x = -w * 0.43 + (i / 14) * w * 0.86; for (const sz of [-1, 1]) P(g, box(0.035, 0.035, Math.hypot(h * 0.64, d * 0.2) * 0.98), TILED, x, yb + h * 0.33, sz * (d * 0.25 + 0.012), { r: [sz * -(Math.PI / 2 - sl) * 0 + sz * sl * 1, 0, 0] }); }
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.deleteAttribute('uv'); geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); m.position.y = yb; m.castShadow = true; g.add(m);
+        const hy = (x, z) => { const d = Math.max(0, Math.min(W - Math.abs(x), D - Math.abs(z))), t = d / D; return yb + H * Math.pow(t, 1.55) + lift * Math.pow((Math.abs(x) / W) * (Math.abs(z) / D), 6); };
+        // 용마루(흰색)와 양 끝의 작은 박공(팔작지붕)
+        const rl = W - D;
+        P(g, box(2 * rl + 0.12, 0.09, 0.1), RIDGE, 0, yb + H + 0.03, 0);
+        for (const sx of [-1, 1]) { P(g, box(0.12, 0.13, 0.12), RIDGE, sx * (rl + 0.05), yb + H + 0.07, 0); P(g, T(new THREE.CylinderGeometry(0.01, D * 0.42, H * 0.55, 3), 0, 0, 0, 1, 1, 1, Math.PI / 2, 0, 0).rotateZ(0), '#d8cfc0', sx * (rl - 0.02), yb + H * 0.8, 0, { s: [0.12, 1, 1] }); }
+        // 내림마루(추녀마루): 흰 줄이 곡면을 따라 귀퉁이로 내려가요
+        for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12, x = sx * (rl + (W - rl) * u * 0.995), z = sz * D * u * 0.995; pts.push(new THREE.Vector3(x, hy(x, z) + 0.035, z)); }
+          P(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.03, 5), RIDGE);
+          for (let k2 = 0; k2 < 3; k2++) { const v = pts[8 + k2]; P(g, box(0.035, 0.06, 0.035), '#8a8d93', v.x, v.y + 0.05, v.z); }
+        }
       };
-      roof(2.5, 2.1, y0 + h1 + 0.02, 0.5, 0.06);
+      // 아래층
+      const y0 = 0.42, h1 = 0.62, w1 = 1.1, d1 = 0.78;
+      const cols = [-1.1, -0.66, -0.22, 0.22, 0.66, 1.1];
+      for (const x of cols) for (const z of [-d1, d1]) P(g, cyl(0.045, 0.05, h1, 8), RED, x, y0 + h1 / 2, z);
+      for (const z of [-0.39, 0, 0.39]) for (const x of [-w1, w1]) P(g, cyl(0.045, 0.05, h1, 8), RED, x, y0 + h1 / 2, z);
+      for (let i = 0; i < 5; i++) { const xc = (cols[i] + cols[i + 1]) / 2, open = i === 2;
+        for (const z of [-d1, d1]) { if (open && z > 0) { P(g, box(0.36, 0.5, 0.02), '#efe6d2', xc, y0 + 0.27, z - 0.05); continue; }
+          P(g, box(0.4, 0.5, 0.03), RED, xc, y0 + 0.27, z); for (const dx of [-0.1, 0.1]) { P(g, box(0.17, 0.44, 0.035), DOOR, xc + dx, y0 + 0.27, z); P(g, box(0.13, 0.32, 0.04), LAT, xc + dx, y0 + 0.31, z); } } }
+      for (const sx of [-1, 1]) for (const z of [-0.2, 0.2, -0.58, 0.58]) { P(g, box(0.03, 0.5, 0.32), RED, sx * w1, y0 + 0.27, z); P(g, box(0.035, 0.32, 0.26), LAT, sx * w1, y0 + 0.31, z); }
+      P(g, box(2 * w1 + 0.14, 0.09, 2 * d1 + 0.14), TEAL, 0, y0 + h1 - 0.04, 0);
+      for (let i = 0; i < 16; i++) for (const z of [-d1 - 0.08, d1 + 0.08]) P(g, box(0.05, 0.06, 0.05), '#2f6e58', -1.12 + i * 0.15, y0 + h1 + 0.03, z);
+      P(g, box(0.34, 0.1, 0.02), '#1f1f22', 0, y0 + h1 - 0.12, d1 + 0.04); P(g, box(0.24, 0.03, 0.025), '#d9b13b', 0, y0 + h1 - 0.12, d1 + 0.045);
+      roof(1.62, 1.22, 0.36, y0 + h1 + 0.02, 0.08);
       // 위층
-      const y1 = y0 + h1 + 0.28, h2 = 0.42;
-      P(g, box(1.3, h2, 1.0), WALLR, 0, y1 + h2 / 2, 0); P(g, box(1.42, 0.05, 1.12), BEIGE, 0, y1 + 0.02, 0);
-      for (const x of [-0.63, -0.21, 0.21, 0.63]) for (const z of [-0.5, 0.5]) P(g, cyl(0.04, 0.04, h2, 8), RED, x, y1 + h2 / 2, z);
-      for (const x of [-0.42, 0, 0.42]) { P(g, box(0.26, 0.2, 0.02), '#5f8f6f', x, y1 + 0.22, 0.505); P(g, box(0.2, 0.15, 0.025), '#e9edd9', x, y1 + 0.22, 0.506); }
-      P(g, box(1.36, 0.06, 1.06), '#2f6e58', 0, y1 + h2 - 0.02, 0);
-      for (let i = 0; i < 8; i++) for (const z of [-0.54, 0.54]) P(g, sph(0.02, 6, 4), '#f2c14e', -0.6 + i * 0.17, y1 + h2 - 0.05, z);
-      roof(1.85, 1.5, y1 + h2 + 0.02, 0.6, 0.05);
+      const y1 = y0 + h1 + 0.3, h2 = 0.36, w2 = 0.78, d2 = 0.48;
+      for (const x of [-0.78, -0.39, 0, 0.39, 0.78]) for (const z of [-d2, d2]) P(g, cyl(0.035, 0.04, h2, 8), RED, x, y1 + h2 / 2, z);
+      P(g, box(2 * w2, h2 * 0.8, 2 * d2), RED, 0, y1 + h2 * 0.42, 0);
+      for (let i = 0; i < 8; i++) for (const z of [-d2 - 0.005, d2 + 0.005]) P(g, box(0.15, 0.16, 0.02), LAT, -0.68 + i * 0.195, y1 + 0.18, z);
+      P(g, box(2 * w2 + 0.12, 0.08, 2 * d2 + 0.12), TEAL, 0, y1 + h2 - 0.02, 0);
+      P(g, box(0.42, 0.14, 0.02), '#1f1f22', 0, y1 + h2 - 0.04, d2 + 0.08); P(g, box(0.3, 0.04, 0.025), '#d9b13b', 0, y1 + h2 - 0.04, d2 + 0.085);
+      roof(1.22, 0.86, 0.48, y1 + h2 + 0.02, 0.065);
     },
     greatwall(g) {
       const pts = [[-2.6, 0.3], [-1.6, -0.5], [-0.6, 0.35], [0.5, -0.45], [1.5, 0.4], [2.6, -0.3]];
@@ -1678,6 +1693,19 @@ const LMB = (() => {
       for (const x of [-0.85, 0, 0.85]) { P(g, box(0.18, 1.9, 0.45), '#cfd6dc', x - 0.1, 1.0, 0, { r: [0, 0, 0.05] }); P(g, box(0.18, 1.9, 0.45), '#b9c3cc', x + 0.1, 1.0, 0, { r: [0, 0, -0.05] }); }
       P(g, box(2.8, 0.12, 0.55), W, 0.15, 2.0, 0); P(g, box(1.8, 0.03, 0.2), '#5fb0e0', 0, 2.08, 0); P(g, box(2.6, 0.25, 0.9), '#cfd6dc', 0, 0.13, 0.4);
       for (let k = 0; k < 7; k++) { const a = -0.9 + k * 0.3; P(g, cone(0.1, 0.35, 4), W, 1.6 + Math.cos(a) * 0.25, 0.25, 1.0 + Math.sin(a) * 0.25, { r: [0, 0, Math.PI / 2 + a * 0.4] }); }
+      // 머라이언: 사자 머리에 물고기 몸, 입에서 물을 뿜어요(마리나 베이 건너편 공원)
+      const ml = new THREE.Group(); ml.position.set(-1.75, 0, 1.15); ml.rotation.y = -0.6; g.add(ml);
+      const MW = '#f1efe8';
+      P(ml, cyl(0.32, 0.36, 0.22, 12), '#c9c2b4', 0, 0.11, 0); P(ml, box(0.9, 0.06, 0.5), '#bdb6a8', 0.3, 0.03, 0.35);
+      const tail = []; for (let i = 0; i <= 10; i++) { const u = i / 10; tail.push(new THREE.Vector3(Math.sin(u * 2.6) * 0.18 - 0.05, 0.25 + u * 0.55, -Math.cos(u * 2.6) * 0.12 + 0.05)); }
+      P(ml, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tail), 16, 0.11, 8), MW);
+      for (let i = 0; i < 6; i++) P(ml, sph(0.05, 6, 4), '#e3e0d6', -0.02 + Math.sin(i) * 0.08, 0.3 + i * 0.08, 0.1, { s: [1, 0.5, 0.6] });
+      P(ml, cone(0.16, 0.28, 3), MW, -0.12, 0.93, -0.12, { r: [0.4, 0, 0.6] });
+      P(ml, sph(0.18, 12, 10), MW, 0.0, 0.85, 0.12);
+      for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; P(ml, sph(0.06, 6, 4), '#e8e4d8', Math.cos(a) * 0.17, 0.85 + Math.sin(a) * 0.17, 0.05); }
+      P(ml, box(0.14, 0.09, 0.14), MW, 0, 0.8, 0.27); for (const sx of [-1, 1]) P(ml, sph(0.025, 6, 4), '#2b2b2b', sx * 0.07, 0.9, 0.27);
+      const jet = []; for (let i = 0; i <= 10; i++) { const u = i / 10; jet.push(new THREE.Vector3(0, 0.79 + u * 0.12 - u * u * 0.75, 0.33 + u * 0.85)); }
+      const jm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(jet), 14, 0.035, 6), new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.8, emissive: '#bfe6ff', emissiveIntensity: 0.3 })); ml.add(jm);
     },
     hagiasophia(g) {
       // 분홍빛 벽돌 몸체, 창이 둘린 넓은 중앙 돔과 양쪽 반돔, 버팀벽, 연필처럼 뾰족한 네 첨탑

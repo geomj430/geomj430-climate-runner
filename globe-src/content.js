@@ -178,7 +178,7 @@ const HUMAN_LANDMARKS = [
   {id:"angkor", name:"앙코르와트", country:"캄보디아", emoji:"🛕", lat:13.4125, lon:103.867, yaw:0},
   {id:"kaaba", name:"메카 카바 신전", country:"사우디아라비아", emoji:"🕋", lat:21.4225, lon:39.8262, yaw:0},
   {id:"burj", name:"부르즈 할리파", country:"아랍에미리트", emoji:"🏙️", lat:25.1972, lon:55.2744, yaw:0},
-  {id:"mbs", name:"마리나 베이 샌즈", country:"싱가포르", emoji:"🏨", lat:1.33, lon:103.86, yaw:0},
+  {id:"mbs", name:"마리나 베이 샌즈와 머라이언", country:"싱가포르", emoji:"🏨", lat:1.33, lon:103.86, yaw:0},
   {id:"hagiasophia", name:"아야 소피아", country:"튀르키예", emoji:"🕌", lat:41.0086, lon:28.9802, yaw:0},
   {id:"eiffel", name:"에펠탑", country:"프랑스", emoji:"🗼", lat:48.8584, lon:2.2945, yaw:0},
   {id:"bigben", name:"빅벤과 국회 의사당", country:"영국", emoji:"🕰️", lat:51.5007, lon:-0.1246, yaw:0},
