@@ -1294,12 +1294,18 @@ body.add(legL, legR, armL, armR);
 for (const leg of [legL, legR]) {
   cp(leg, CAP(0.052, 0.22), SKIN, 0, -0.19, 0);
   const shoe = new THREE.Group(); shoe.position.set(0, -0.37, 0.03); leg.add(shoe);
-  cp(shoe, CAP(0.07, 0.1), SHOE, 0, 0.0, 0.0, { r: [Math.PI / 2, 0, 0], s: [1.0, 1, 0.9] });
-  cp(shoe, CYL(0.065, 0.07, 0.07), SHOE, 0, 0.04, -0.035);
-  cp(shoe, RBOX(0.14, 0.04, 0.26, 0.017), SOLE, 0, -0.05, 0.0);
-  for (let i = 0; i < 2; i++) cp(shoe, CAP(0.011, 0.065), SOLE, 0, 0.055 - i * 0.013, 0.025 + i * 0.035, { r: [0, 0, Math.PI / 2] });
-  cp(shoe, new THREE.TorusGeometry(0.06, 0.016, 8, 20, Math.PI * 1.1), RED, 0, 0.075, -0.035, { r: [Math.PI / 2, 0, Math.PI * 0.95] });
-  cp(shoe, RBOX(0.09, 0.035, 0.03, 0.012), RED, 0, 0.0, -0.105);
+  // 발 모양 윤곽(둥근 앞코, 잘록한 발 가운데, 둥근 뒤꿈치)으로 밑창과 갑피를 빚어요
+  const foot = (k) => { const sh = new THREE.Shape(), P2 = (x, z) => [x * k, -z * k]; sh.moveTo(...P2(0, -0.105)); sh.bezierCurveTo(...P2(0.05, -0.105), ...P2(0.058, -0.07), ...P2(0.055, -0.03)); sh.bezierCurveTo(...P2(0.052, 0.02), ...P2(0.068, 0.06), ...P2(0.066, 0.1)); sh.bezierCurveTo(...P2(0.064, 0.15), ...P2(0.03, 0.165), ...P2(0, 0.165)); sh.bezierCurveTo(...P2(-0.03, 0.165), ...P2(-0.064, 0.15), ...P2(-0.066, 0.1)); sh.bezierCurveTo(...P2(-0.068, 0.06), ...P2(-0.052, 0.02), ...P2(-0.055, -0.03)); sh.bezierCurveTo(...P2(-0.058, -0.07), ...P2(-0.05, -0.105), ...P2(0, -0.105)); return sh; };
+  const sole = new THREE.ExtrudeGeometry(foot(1), { depth: 0.022, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 4, curveSegments: 14 }); sole.rotateX(-Math.PI / 2);
+  cp(shoe, sole, SOLE, 0, -0.068, -0.025);
+  const up = new THREE.ExtrudeGeometry(foot(0.82), { depth: 0.01, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.016, bevelSegments: 6, curveSegments: 14 }); up.rotateX(-Math.PI / 2);
+  cp(shoe, up, SHOE, 0, -0.015, -0.018);
+  cp(shoe, CYL(0.058, 0.064, 0.075, 20), SHOE, 0, 0.035, -0.045);
+  cp(shoe, SPH(0.058), SHOE, 0, -0.005, 0.085, { s: [1.0, 0.72, 1.25] });
+  cp(shoe, new THREE.TorusGeometry(0.058, 0.013, 8, 22), RED, 0, 0.073, -0.045, { r: [Math.PI / 2, 0, 0] });
+  cp(shoe, RBOX(0.05, 0.075, 0.03, 0.014), '#93b38a', 0, 0.045, 0.025, { r: [-0.9, 0, 0] });
+  for (let i = 0; i < 3; i++) cp(shoe, CAP(0.008, 0.055), SOLE, 0, 0.07 - i * 0.017, 0.012 + i * 0.022, { r: [0, 0, Math.PI / 2] });
+  cp(shoe, RBOX(0.05, 0.05, 0.022, 0.01), RED, 0, 0.03, -0.112, { r: [0.12, 0, 0] });
 }
 // 팔: 크림색 긴소매 + 손(엄지 포함)
 const elbowL = new THREE.Group(), elbowR = new THREE.Group();
