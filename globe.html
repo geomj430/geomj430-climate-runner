@@ -474,7 +474,7 @@ const HUMAN_LANDMARKS = [
   {id:"obelisco", name:"부에노스아이레스 오벨리스크", country:"아르헨티나", emoji:"🗼", lat:-34.6037, lon:-58.3816, yaw:0},
   {id:"moai", name:"이스터섬 모아이", country:"칠레", emoji:"🗿", lat:-27.1127, lon:-109.3497, yaw:0, island:1},
   {id:"opera", name:"시드니 오페라하우스", country:"오스트레일리아", emoji:"🎭", lat:-33.8568, lon:151.2153, yaw:0},
-  {id:"canberra", name:"캔버라 국회 의사당", country:"오스트레일리아", emoji:"🏛️", lat:-35.3081, lon:149.1245, rr:0.65, yaw:0},
+  {id:"uluru", name:"울루루", country:"오스트레일리아", emoji:"🪨", lat:-25.3444, lon:131.0369, rr:0.7, yaw:20},
   {id:"marae", name:"마오리 집회소(로토루아)", country:"뉴질랜드", emoji:"🛖", lat:-38.1368, lon:176.2497, yaw:0},
   {id:"sejongstn", name:"세종 과학기지", country:"남극", emoji:"🐧", lat:-62.2232, lon:-58.7869, yaw:0, island:1},
   {id:"jangbogostn", name:"장보고 과학기지", country:"남극", emoji:"🧊", lat:-74.6237, lon:164.2283, yaw:0}
@@ -2429,43 +2429,29 @@ const LMB = (() => {
       // 앞 계단 쪽 기둥과 산책로 가로등
       for (let i = 0; i < 8; i++) P(g, cyl(0.012, 0.012, 0.18, 4), '#555555', 1.65, 0.5, -0.8 + i * 0.23);
     },
-    canberra(g) {
-      // 캔버라 국회 의사당: 잔디 지붕을 덮은 건물, 양옆으로 휘어 나간 긴 콘크리트 벽(위에 네모 창틀),
-      // 기둥이 촘촘한 흰 대리석 정면, 네 다리로 선 거대한 국기 게양대, 붉은 앞마당과 반사 연못·둥근 잔디섬
-      const CON = '#d9c9a8', WHITE = '#f4f2ec', GRASS = '#7fb05a', RED = '#b5654a';
-      P(g, box(3.6, 0.04, 2.6), RED, 0, 0.02, 0.2);
-      P(g, box(2.4, 0.03, 0.9), '#3a5f86', 0, 0.035, 1.05); P(g, cyl(0.42, 0.42, 0.06, 20), GRASS, 0, 0.06, 0.5, { s: [1.4, 1, 0.55] });
-      P(g, cyl(0.18, 0.18, 0.04, 16), '#8a7f72', 0, 0.05, 1.2);
-      // 잔디 지붕 둔덕
-      P(g, dome(1.3, 20), GRASS, 0, 0.05, -0.9, { s: [1.35, 0.32, 0.75] });
-      // 휘어 나간 콘크리트 벽(부메랑) 두 개
-      for (const sx of [-1, 1]) {
-        for (let k = 0; k < 8; k++) {
-          const u = k / 7, a = sx * (0.15 + u * 0.75), r = 1.0 + u * 0.15, x = sx * (0.55 + Math.sin(Math.abs(a)) * r * 1.2), z = -0.2 + (1 - Math.cos(a)) * r * 1.0 - 0.15;
-          const hgt = 0.48 - u * 0.12;
-          P(g, box(0.36, hgt, 0.12), k % 2 ? CON : '#e2d3b4', x, hgt / 2, z, { r: [0, -a * 0.9, 0] });
-          if (k === 2 || k === 5) { P(g, box(0.34, 0.16, 0.05), CON, x, hgt + 0.08, z, { r: [0, -a * 0.9, 0] }); P(g, box(0.24, 0.1, 0.06), '#9ec7e6', x, hgt + 0.08, z, { r: [0, -a * 0.9, 0] }); }
-          for (const yy of [0.12, 0.28]) P(g, box(0.05, 0.03, 0.01), '#4a4a4a', x, yy, z + 0.065, { r: [0, -a * 0.9, 0] });
-        }
-      }
-      // 흰 대리석 정면: 가운데 높은 현관과 양옆 낮은 날개, 촘촘한 네모 기둥
-      P(g, box(0.85, 0.5, 0.3), WHITE, 0, 0.25, 0.05); P(g, box(0.75, 0.42, 0.04), '#5a6670', 0, 0.21, 0.21);
-      for (let i = 0; i < 9; i++) P(g, box(0.045, 0.46, 0.06), WHITE, -0.36 + i * 0.09, 0.23, 0.22);
-      for (const sx of [-1, 1]) { P(g, box(0.5, 0.36, 0.24), WHITE, sx * 0.67, 0.18, 0.02); P(g, box(0.44, 0.3, 0.04), '#5a6670', sx * 0.67, 0.16, 0.15); for (let i = 0; i < 6; i++) P(g, box(0.04, 0.32, 0.05), WHITE, sx * 0.67 - 0.22 + i * 0.088, 0.17, 0.16); P(g, box(0.5, 0.05, 0.27), WHITE, sx * 0.67, 0.33, 0.02); }
-      P(g, box(0.88, 0.06, 0.33), WHITE, 0, 0.5, 0.05); P(g, box(0.14, 0.12, 0.02), '#c9a43a', 0, 0.44, 0.23);
-      // 네 다리 국기 게양대
-      const apex = new THREE.Vector3(0, 1.75, -0.5);
-      for (const [x, z] of [[-0.7, -0.15], [0.7, -0.15], [-0.45, -0.95], [0.45, -0.95]]) {
-        const b = new THREE.Vector3(x, 0.4, z), mid = b.clone().add(apex).multiplyScalar(0.5), L = b.distanceTo(apex);
-        const leg = P(g, cyl(0.025, 0.03, L, 6), '#d8dde2', mid.x, mid.y, mid.z); leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), apex.clone().sub(b).normalize());
-      }
-      P(g, cyl(0.02, 0.025, 0.8, 6), '#d8dde2', apex.x, apex.y + 0.4, apex.z);
-      const cv = document.createElement('canvas'); cv.width = 96; cv.height = 48; const c = cv.getContext('2d');
-      c.fillStyle = '#1b2d6b'; c.fillRect(0, 0, 96, 48); c.fillStyle = '#fff'; c.fillRect(0, 21, 48, 6); c.fillRect(21, 0, 6, 24); c.fillStyle = '#c8102e'; c.fillRect(0, 22.5, 48, 3); c.fillRect(22.5, 0, 3, 24);
-      for (const [x, y, r] of [[24, 38, 4], [72, 10, 2.5], [84, 22, 2.5], [72, 38, 2.5], [62, 26, 2]]) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
-      const ft = new THREE.CanvasTexture(cv); ft.colorSpace = THREE.SRGBColorSpace;
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, roughness: 0.9 }));
-      flag.position.set(apex.x + 0.21, apex.y + 0.7, apex.z); g.add(flag); anims.push((t) => { flag.rotation.y = Math.sin(t * 2.2) * 0.2; });
+    uluru(g) {
+      // 울루루: 평평한 붉은 사막 한가운데 홀로 솟은 거대한 사암 바위(길쭉한 둥근 덩어리). 옆면은 가파르고,
+      // 빗물이 깎아 만든 세로 골짜기(주름)가 위에서 아래로 줄지어 있으며, 윗면은 완만하게 물결쳐요. 둘레를 도는 길과 사막 덤불
+      const NA = 96, NR = 18, A = 2.1, B = 1.05, H = 0.95;
+      const rr = (th) => { const c = Math.abs(Math.cos(th)), s2 = Math.abs(Math.sin(th)); return 1 / Math.pow(Math.pow(c, 2.6) + Math.pow(s2, 2.6), 1 / 2.6); };
+      const groove = (th) => { const v = 0.5 + 0.5 * Math.sin(th * 21 + 2.2 * Math.sin(th * 3.3) + 0.8 * Math.sin(th * 7.1)); return Math.pow(v, 1.6) * (0.6 + 0.4 * Math.sin(th * 4.7 + 1)); };
+      const pos = [], col = [], idx = [], cA = new THREE.Color('#c8653a'), cB = new THREE.Color('#7f3a20'), cT = new THREE.Color('#cf7448');
+      for (let i = 0; i <= NR; i++) { const t = i / NR; for (let j = 0; j < NA; j++) { const th = j / NA * Math.PI * 2, gv = groove(th);
+        const edge = Math.max(0, (t - 0.5) / 0.5), rad = t * rr(th) * (1 - 0.09 * gv * edge) * (1 + 0.05 * Math.sin(th * 3 + 1) + 0.03 * Math.sin(th * 7));
+        const x = Math.cos(th) * rad * A, z = Math.sin(th) * rad * B * (1 + 0.15 * Math.cos(th));
+        let h = H * Math.pow(Math.max(0, 1 - Math.pow(t, 5)), 0.55);
+        h *= 1 + 0.12 * (x / A) + 0.06 * Math.sin(x * 2.2 + 0.5);
+        h += (0.05 * Math.sin(x * 3.1 + z * 1.7) + 0.035 * Math.sin(x * 5.3 - z * 4.1) + 0.025 * Math.sin(z * 13 + x * 2.5)) * (1 - edge * 0.7);
+        h -= 0.16 * gv * Math.sin(Math.min(1, edge) * Math.PI * 0.95);
+        if (i === NR) h = 0; pos.push(x, Math.max(0, h), z);
+        const c = cT.clone().lerp(cA, Math.min(1, t * 1.3)).lerp(cB, gv * edge * 0.85); col.push(c.r, c.g, c.b); } }
+      for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * NA + j, b = i * NA + (j + 1) % NA, c = a + NA, d = b + NA; idx.push(a, b, c, b, d, c); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 })); m.castShadow = m.receiveShadow = true; m.position.y = 0.02; g.add(m);
+      // 붉은 모래 바닥, 둘레 길, 사막 덤불
+      P(g, cyl(1, 1, 0.03, 40), '#c26a3e', 0, 0.015, 0, { s: [3.0, 1, 1.9] });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 3, 64), toon('#d9c3a0')); ring.rotation.x = Math.PI / 2; ring.scale.set(2.65, 1.6, 1); ring.position.y = 0.035; g.add(ring);
+      for (let k = 0; k < 40; k++) { const a = k * 2.399, r = 0.85 + (k % 7) * 0.05; const x = Math.cos(a) * r * 2.9, z = Math.sin(a) * r * 1.8; P(g, G.ball(0.05 + (k % 3) * 0.02, 0), k % 4 ? '#7d8a4a' : '#5f7a52', x, 0.04, z, { s: [1, 0.6, 1] }); }
     },
     marae(g) {
       P(g, box(1.0, 0.45, 1.3), '#8a3a26', 0, 0.23, 0);
