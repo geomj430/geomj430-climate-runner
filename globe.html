@@ -1291,9 +1291,13 @@ legL.position.set(0.075, 0.42, 0); legR.position.set(-0.075, 0.42, 0);
 armL.position.set(0.185, 0.74, 0); armR.position.set(-0.185, 0.74, 0);
 body.add(legL, legR, armL, armR);
 // 다리: 반바지 아래로 나온 맨다리 + 초록 운동화(흰 밑창, 크림 끈 두 줄, 빨간 뒤꿈치 띠)
-for (const leg of [legL, legR]) {
-  cp(leg, CAP(0.052, 0.22), SKIN, 0, -0.19, 0);
-  const shoe = new THREE.Group(); shoe.position.set(0, -0.37, 0.03); leg.add(shoe);
+const kneeL = new THREE.Group(), kneeR = new THREE.Group(), shoeL = new THREE.Group(), shoeR = new THREE.Group();
+for (const [leg, knee, shoe] of [[legL, kneeL, shoeL], [legR, kneeR, shoeR]]) {
+  cp(leg, CYL(0.078, 0.085, 0.13), SHORTS, 0, -0.03, 0);
+  cp(leg, CAP(0.053, 0.1), SKIN, 0, -0.1, 0);
+  knee.position.set(0, -0.19, 0); leg.add(knee); cp(knee, SPH(0.051), SKIN, 0, 0, 0);
+  cp(knee, CAP(0.05, 0.1), SKIN, 0, -0.07, 0);
+  shoe.position.set(0, -0.18, 0.03); knee.add(shoe);
   // 발 모양 윤곽(둥근 앞코, 잘록한 발 가운데, 둥근 뒤꿈치)으로 밑창과 갑피를 빚어요
   const foot = (k) => { const sh = new THREE.Shape(), P2 = (x, z) => [x * k, -z * k]; sh.moveTo(...P2(0, -0.105)); sh.bezierCurveTo(...P2(0.05, -0.105), ...P2(0.058, -0.07), ...P2(0.055, -0.03)); sh.bezierCurveTo(...P2(0.052, 0.02), ...P2(0.068, 0.06), ...P2(0.066, 0.1)); sh.bezierCurveTo(...P2(0.064, 0.15), ...P2(0.03, 0.165), ...P2(0, 0.165)); sh.bezierCurveTo(...P2(-0.03, 0.165), ...P2(-0.064, 0.15), ...P2(-0.066, 0.1)); sh.bezierCurveTo(...P2(-0.068, 0.06), ...P2(-0.052, 0.02), ...P2(-0.055, -0.03)); sh.bezierCurveTo(...P2(-0.058, -0.07), ...P2(-0.05, -0.105), ...P2(0, -0.105)); return sh; };
   const sole = new THREE.ExtrudeGeometry(foot(1), { depth: 0.022, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 4, curveSegments: 14 }); sole.rotateX(-Math.PI / 2);
@@ -1321,7 +1325,6 @@ for (const [arm, el, s] of [[armL, elbowL, 1], [armR, elbowR, -1]]) {
 }
 // 몸통: 짙은 반바지(허벅지 중간까지) + 크림 티셔츠 + 목
 cp(body, CYL(0.155, 0.17, 0.12), SHORTS, 0, 0.47, 0);
-for (const s of [1, -1]) cp(body, CYL(0.078, 0.085, 0.13), SHORTS, 0.075 * s, 0.39, 0);
 cp(body, CAP(0.148, 0.2), SHIRT, 0, 0.63, 0);
 cp(body, CYL(0.05, 0.055, 0.08), SKIN, 0, 0.82, 0);
 // 초록 조끼: 앞이 열린 몸판(엉덩이까지) + 높게 세운 깃 + 주머니 넷(덮개·단추) + 앞단 테두리
@@ -1397,17 +1400,17 @@ const hs = (a, b, r0, r1, c = HAIR) => { const A = new THREE.Vector3(...a), B = 
   for (let j = 0; j <= NT; j++) for (let i = 0; i < NP; i++) { const a = j * NP + i, b = j * NP + (i + 1) % NP; idx.push(a, a + NP, b, b, a + NP, b + NP); }
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.setIndex(idx); hg.computeVertexNormals();
   const hm = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })); hm.castShadow = true; hair.add(hm); }
-// 포니테일: 머리끈에서 위로 솟았다가 뒤로 둥글게 휘어 내려오는 굵은 다발 + 끝의 갈라진 가닥
-const ptPts = [[0, 0.2, -0.27, 0.072], [0, 0.245, -0.34, 0.082], [0, 0.21, -0.405, 0.08], [0, 0.12, -0.43, 0.07], [0, 0.02, -0.415, 0.056], [0, -0.07, -0.385, 0.042], [0, -0.13, -0.35, 0.03]];
-{ const curve = new THREE.CatmullRomCurve3(ptPts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), N = 28, M = 14, fr = curve.computeFrenetFrames(N, false), pos = [], idx = [];
-  for (let i = 0; i <= N; i++) { const t = i / N, c = curve.getPointAt(t), k = t * (ptPts.length - 1), k0 = Math.min(ptPts.length - 2, Math.floor(k)), r = ptPts[k0][3] + (ptPts[k0 + 1][3] - ptPts[k0][3]) * (k - k0);
-    for (let j = 0; j < M; j++) { const a = j / M * Math.PI * 2, rr = r * (1 + 0.04 * Math.sin(a * 5 + t * 4)); pos.push(c.x + (fr.normals[i].x * Math.cos(a) + fr.binormals[i].x * Math.sin(a)) * rr * 1.15, c.y + (fr.normals[i].y * Math.cos(a) + fr.binormals[i].y * Math.sin(a)) * rr, c.z + (fr.normals[i].z * Math.cos(a) + fr.binormals[i].z * Math.sin(a)) * rr); } }
+// 포니테일: 머리끈에서 살짝 들렸다가 등 쪽으로 부드럽게 떨어지고, 끝은 세 갈래의 도톰한 다발로 나뉘며 살짝 바깥으로 말려요
+const ttube = (pts, sq = 1) => { const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(q[0], q[1], q[2]))), N = 30, M = 16, fr = curve.computeFrenetFrames(N, false), pos = [], idx = [];
+  const rad = (t) => { const k = t * (pts.length - 1), k0 = Math.min(pts.length - 2, Math.floor(k)), u = k - k0, e = u * u * (3 - 2 * u); return pts[k0][3] + (pts[k0 + 1][3] - pts[k0][3]) * e; };
+  for (let i = 0; i <= N; i++) { const t = i / N, c = curve.getPointAt(t), r = rad(t); for (let j = 0; j < M; j++) { const a = j / M * Math.PI * 2, rr = r * (1 + 0.035 * Math.sin(a * 6 + t * 3)); pos.push(c.x + (fr.normals[i].x * Math.cos(a) * sq + fr.binormals[i].x * Math.sin(a)) * rr, c.y + (fr.normals[i].y * Math.cos(a) * sq + fr.binormals[i].y * Math.sin(a)) * rr, c.z + (fr.normals[i].z * Math.cos(a) * sq + fr.binormals[i].z * Math.sin(a)) * rr); } }
+  const e = curve.getPointAt(1), s0 = curve.getPointAt(0); pos.push(e.x, e.y, e.z, s0.x, s0.y, s0.z); const tip = (N + 1) * M, root = tip + 1;
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M; idx.push(a, b, a + M, b, b + M, a + M); }
-  const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setIndex(idx); tg.computeVertexNormals(); cp(hair, tg, HAIR);
-  cp(hair, SPH(ptPts[0][3]), HAIR, ptPts[0][0], ptPts[0][1], ptPts[0][2]); }
-for (const [dx, dz, c] of [[0.035, 0.0, HAIRD], [-0.035, 0.0, HAIR], [0.0, -0.03, HAIRD]]) hs([dx * 0.5, -0.06, -0.39 + dz], [dx * 1.5, -0.16, -0.42 + dz * 2], 0.026, 0.008, c);
-
-cp(hair, new THREE.TorusGeometry(0.074, 0.024, 8, 18), '#b08a6c', 0, 0.225, -0.3, { r: [0.75, 0, 0] });
+  for (let j = 0; j < M; j++) { idx.push(N * M + j, N * M + (j + 1) % M, tip); idx.push(root, (j + 1) % M, j); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+cp(hair, ttube([[0, 0.185, -0.25, 0.062], [0, 0.225, -0.31, 0.074], [0, 0.215, -0.37, 0.076], [0, 0.15, -0.405, 0.07], [0, 0.06, -0.41, 0.06], [0, -0.02, -0.395, 0.045]], 1.05), HAIR);
+for (const [dx, ex, ez, c, r0] of [[0.022, 0.045, -0.43, HAIRD, 0.03], [-0.024, -0.05, -0.42, HAIR, 0.03], [0.0, 0.004, -0.465, HAIR, 0.034]]) cp(hair, ttube([[dx * 0.5, 0.04, -0.405, r0], [dx, -0.04, -0.4, r0 * 0.95], [dx * 1.6, -0.11, -0.405, r0 * 0.6], [ex, -0.16, ez, 0.004]]), c);
+cp(hair, new THREE.TorusGeometry(0.064, 0.022, 10, 20), '#b08a6c', 0, 0.2, -0.27, { r: [0.95, 0, 0] });
 
 // 배
 const boat = new THREE.Group(); boat.visible = false; player.add(boat);
@@ -3004,7 +3007,13 @@ function step(dt) {
   const sw = Math.sin(walkPhase) * amp;
   // 가만히 서 있으면 한 손(왼손)으로 가슴 앞 가방끈을 살짝 잡아요
   holdK += ((!moving && mode === 'walk' && !ballooning ? 1 : 0) - holdK) * Math.min(1, dt * 6);
-  legL.rotation.x = sw; legR.rotation.x = -sw; armR.rotation.x = sw * 0.8;
+  // 다리: 엉덩이에서 앞뒤로 흔들고, 앞으로 내딛는 동안 무릎을 굽혀 발을 들었다가 디딜 때 펴요. 발끝은 차고 나갈 때 살짝 들려요
+  const cph = Math.cos(walkPhase), kA = amp * 1.35;
+  legL.rotation.x = sw * 0.9; legR.rotation.x = -sw * 0.9;
+  kneeL.rotation.x = Math.max(0, -cph) * kA + 0.05 * amp; kneeR.rotation.x = Math.max(0, cph) * kA + 0.05 * amp;
+  shoeL.rotation.x = -(legL.rotation.x + kneeL.rotation.x) * 0.8; shoeR.rotation.x = -(legR.rotation.x + kneeR.rotation.x) * 0.8;
+  body.rotation.y = sw * 0.12; body.rotation.z = Math.sin(walkPhase) * amp * 0.05; head.rotation.y = -sw * 0.08;
+  armR.rotation.x = sw * 0.8;
   armL.rotation.x = -sw * 0.8 * (1 - holdK) - 0.12 * holdK; armL.rotation.z = -0.05 * holdK;
   elbowL.rotation.x = -0.15 * (1 - holdK) - 1.75 * holdK; elbowL.rotation.z = -0.75 * holdK; elbowR.rotation.x = -0.15;
   body.position.y = moving && grounded ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
@@ -3012,7 +3021,7 @@ function step(dt) {
   boat.visible = mode === 'boat'; balloon.visible = ballooning;
   if (mode === 'boat') {
     const bob = Math.sin(tick * 2.6) * 0.03;
-    boat.position.y = bob; body.position.y = 0.06 + bob; legL.rotation.x = legR.rotation.x = 0;
+    boat.position.y = bob; body.position.y = 0.06 + bob; legL.rotation.x = legR.rotation.x = 0; kneeL.rotation.x = kneeR.rotation.x = 0;
     boat.rotation.z = Math.sin(tick * 2) * 0.04;
   }
   basisX.crossVectors(P, F);
