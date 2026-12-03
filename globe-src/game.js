@@ -1078,6 +1078,9 @@ const LMB = (() => {
   const dome = (r, s = 16) => new THREE.SphereGeometry(r, s, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   const roof4 = (g, w, d, h, c, y) => P(g, T(cone(0.71, 1, 4), 0, 0, 0, w, h, d, Math.PI / 4), c, 0, y + h / 2, 0);
   const W = '#f6f3ea', GOLD = '#d9b13b';
+  // 두 점 사이를 잇는 원기둥(팔·다리 관절용)
+  const seg = (g, mat, a, b, r0, r1 = r0, sides = 8) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, d.length(), sides), typeof mat === 'string' ? toon(mat) : mat); m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; g.add(m); return m; };
+  const ball = (g, mat, p, r) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), typeof mat === 'string' ? toon(mat) : mat); m.position.set(...p); m.castShadow = true; g.add(m); return m; };
   // 둥근 줄무늬 무늬를 입힌 재질(성 바실리 대성당 돔 등)
   const stripeMat = (c1, c2, n, twist) => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = c1; c.fillRect(0, 0, 128, 128); c.fillStyle = c2; for (let i = 0; i < n; i++) { c.beginPath(); const x0 = (i / n) * 128; c.moveTo(x0, 0); c.lineTo(x0 + 128 / n / 2, 0); c.lineTo(x0 + 128 / n / 2 + twist, 128); c.lineTo(x0 + twist, 128); c.fill(); c.beginPath(); c.moveTo(x0 - 128, 0); c.lineTo(x0 - 128 + 128 / n / 2, 0); c.lineTo(x0 - 128 + 128 / n / 2 + twist, 128); c.lineTo(x0 - 128 + twist, 128); c.fill(); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55 }); };
   const PM = (g, geo, mat, x = 0, y = 0, z = 0, o = {}) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (o.r) m.rotation.set(o.r[0], o.r[1], o.r[2]); if (o.s) m.scale.set(o.s[0], o.s[1], o.s[2]); m.castShadow = true; g.add(m); return m; };
@@ -1544,40 +1547,48 @@ const LMB = (() => {
       // 칭기스칸 기마상(천진볼독): 초원 언덕 위 2층 원형의 흰 기념관(기둥과 아치 창, 정면 현관), 노란 길,
       // 그 위에 스테인리스강으로 번쩍이는 말과 칭기스칸(금빛 채찍을 쥐고 고향인 동쪽을 바라봄)
       const ST = new THREE.MeshStandardMaterial({ color: '#e4e8ec', metalness: 0.25, roughness: 0.3, emissive: '#5a6066', emissiveIntensity: 0.35 }), STD = new THREE.MeshStandardMaterial({ color: '#b9c0c7', metalness: 0.25, roughness: 0.4, emissive: '#3a4046', emissiveIntensity: 0.3 });
-      const M = (geo, mat, x, y, z, o) => PM(sg, geo, mat, x, y, z, o);
+      const GLD = new THREE.MeshStandardMaterial({ color: '#e0b13c', metalness: 0.5, roughness: 0.3, emissive: '#7a5a10', emissiveIntensity: 0.3 });
       const MB = '#f1ece0', MBD = '#ddd5c2';
-      // 초원 언덕과 길
       P(g, cyl(1.6, 2.6, 0.35, 16), '#7fae4a', 0, 0.17, 0); P(g, box(0.28, 0.02, 1.4), '#e3c36a', 0, 0.2, 1.75, { r: [0.22, 0, 0] });
       for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3; P(g, cone(0.06, 0.22, 6), '#3f7f4a', Math.cos(a) * 1.75, 0.45, Math.sin(a) * 1.75); }
-      // 기념관 1층: 기둥 + 아치 창
       const y1 = 0.35; P(g, cyl(1.15, 1.18, 0.05, 40), MBD, 0, y1 + 0.025, 0); P(g, cyl(1.08, 1.08, 0.5, 40), MB, 0, y1 + 0.3, 0);
       for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; P(g, cyl(0.03, 0.035, 0.5, 8), '#f7f3ea', Math.cos(a) * 1.11, y1 + 0.3, Math.sin(a) * 1.11);
         const b = a + Math.PI / 28, x = Math.cos(b) * 1.085, z = Math.sin(b) * 1.085; P(g, box(0.12, 0.2, 0.01), '#7fa4b8', x, y1 + 0.27, z, { r: [0, -b + Math.PI / 2, 0] }); P(g, cyl(0.06, 0.06, 0.012, 10, 1, false, 0, Math.PI), '#7fa4b8', x, y1 + 0.37, z, { r: [Math.PI / 2, 0, -b + Math.PI / 2] }); }
       P(g, cyl(1.18, 1.14, 0.08, 40), MBD, 0, y1 + 0.59, 0);
-      // 2층(좁고 낮은 원통) + 처마 띠
       P(g, cyl(0.88, 0.9, 0.3, 40), MB, 0, y1 + 0.78, 0); for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; P(g, box(0.1, 0.07, 0.01), '#9fb0b8', Math.cos(a) * 0.9, y1 + 0.8, Math.sin(a) * 0.9, { r: [0, -a + Math.PI / 2, 0] }); }
       P(g, cyl(0.95, 0.9, 0.06, 40), MBD, 0, y1 + 0.96, 0);
-      // 정면 현관(동쪽 = +z 방향 앞)
       P(g, box(0.42, 0.06, 0.3), MBD, 0, y1 + 0.58, 1.2); for (const sx of [-1, 1]) for (const dz of [0, 0.22]) P(g, cyl(0.025, 0.025, 0.5, 8), '#f7f3ea', sx * 0.17, y1 + 0.3, 1.1 + dz); P(g, box(0.2, 0.3, 0.01), '#4a3a2e', 0, y1 + 0.2, 1.1);
       P(g, box(0.42, 0.03, 0.04), '#c9c2b0', 0, y1 + 0.1, 1.32);
-      // 말과 칭기스칸
-      const sg = new THREE.Group(); sg.position.set(0, y1 + 0.99, 0); sg.scale.setScalar(1.6); g.add(sg);
-      M(new THREE.SphereGeometry(0.22, 12, 8), ST, 0, 0.62, 0, { s: [0.85, 0.85, 1.7] });
-      for (const [x, z, r] of [[-0.11, 0.25, 0.08], [0.11, 0.25, -0.08], [-0.11, -0.25, 0], [0.11, -0.25, 0]]) { M(new THREE.CylinderGeometry(0.045, 0.055, 0.28, 8), ST, x, 0.42, z, { r: [r, 0, 0] }); M(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 8), STD, x, 0.14, z + r * 0.4); M(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 8), STD, x, 0.02, z + r * 0.4); }
-      M(new THREE.CylinderGeometry(0.09, 0.13, 0.42, 10), ST, 0, 0.88, 0.34, { r: [0.55, 0, 0] });
-      M(new THREE.BoxGeometry(0.11, 0.12, 0.3), ST, 0, 1.06, 0.55, { r: [0.9, 0, 0] }); M(new THREE.BoxGeometry(0.1, 0.1, 0.1), STD, 0, 0.97, 0.66, { r: [0.9, 0, 0] });
-      for (const sx of [-1, 1]) M(new THREE.ConeGeometry(0.025, 0.08, 5), ST, sx * 0.04, 1.21, 0.48);
-      for (let i = 0; i < 6; i++) M(new THREE.BoxGeometry(0.03, 0.06, 0.06), STD, 0, 0.98 + i * 0.04, 0.3 + i * 0.03, { r: [0.55, 0, 0] });
-      M(new THREE.TorusGeometry(0.07, 0.01, 4, 12), STD, 0, 1.03, 0.6, { r: [0.9, 0, 0] });
-      M(new THREE.CylinderGeometry(0.03, 0.06, 0.4, 8), STD, 0, 0.55, -0.42, { r: [-0.35, 0, 0] });
-      M(new THREE.BoxGeometry(0.42, 0.05, 0.42), STD, 0, 0.83, -0.03); for (const sx of [-1, 1]) M(new THREE.BoxGeometry(0.01, 0.2, 0.12), STD, sx * 0.19, 0.72, 0.02);
-      // 기수
-      M(new THREE.CylinderGeometry(0.12, 0.16, 0.38, 10), ST, 0, 1.05, -0.04, { r: [-0.08, 0, 0] }); M(new THREE.CylinderGeometry(0.17, 0.19, 0.08, 10), STD, 0, 0.9, -0.04);
-      for (const sx of [-1, 1]) { M(new THREE.CylinderGeometry(0.06, 0.05, 0.3, 8), ST, sx * 0.19, 0.78, 0.06, { r: [0.5, 0, sx * 0.2] }); M(new THREE.BoxGeometry(0.07, 0.08, 0.14), STD, sx * 0.21, 0.62, 0.14); }
-      M(new THREE.CylinderGeometry(0.04, 0.045, 0.26, 8), ST, -0.15, 1.1, 0.07, { r: [1.0, 0, 0.3] }); M(new THREE.CylinderGeometry(0.04, 0.045, 0.26, 8), ST, 0.15, 1.12, 0.07, { r: [1.0, 0, -0.4] });
-      M(new THREE.SphereGeometry(0.035, 8, 6), STD, 0.06, 1.2, 0.2); M(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), new THREE.MeshStandardMaterial({ color: '#e0b13c', metalness: 0.6, roughness: 0.3 }), 0.07, 1.0, 0.22, { r: [0.15, 0, -0.1] });
-      M(new THREE.SphereGeometry(0.075, 10, 8), ST, 0, 1.34, -0.02); M(new THREE.BoxGeometry(0.08, 0.08, 0.04), STD, 0, 1.29, 0.04);
-      M(new THREE.CylinderGeometry(0.06, 0.1, 0.08, 10), STD, 0, 1.42, -0.02); M(new THREE.CylinderGeometry(0.105, 0.105, 0.02, 10), ST, 0, 1.38, -0.02); M(new THREE.SphereGeometry(0.015, 6, 4), STD, 0, 1.47, -0.02);
+      // ── 말: 몸통(가슴·배·엉덩이), 관절로 이어진 네 다리, 앞으로 숙인 목과 머리, 갈기, 꼬리, 안장
+      const sg = new THREE.Group(); sg.position.set(0, y1 + 0.99, 0); sg.scale.setScalar(1.7); g.add(sg);
+      ball(sg, ST, [0, 0.62, 0.02], 0.19).scale.set(0.9, 0.95, 1.75);
+      ball(sg, ST, [0, 0.66, 0.26], 0.165).scale.set(0.95, 1.05, 1); ball(sg, ST, [0, 0.66, -0.24], 0.17).scale.set(1.0, 1.0, 1);
+      for (const [x, z, hind] of [[0.085, 0.27, 0], [-0.085, 0.27, 0], [0.09, -0.26, 1], [-0.09, -0.26, 1]]) {
+        const top = [x, 0.6, z], knee = [x, 0.3, z + (hind ? -0.03 : 0.01)], ank = [x, 0.07, z + (hind ? -0.01 : 0)];
+        seg(sg, ST, top, knee, hind ? 0.065 : 0.055, 0.035); ball(sg, ST, knee, 0.036); seg(sg, ST, knee, ank, 0.025, 0.022); ball(sg, STD, ank, 0.028); seg(sg, STD, ank, [x, 0, ank[2] + 0.015], 0.034, 0.04);
+      }
+      const nb = [0, 0.72, 0.33], nt = [0, 0.98, 0.47];
+      seg(sg, ST, nb, nt, 0.1, 0.065); ball(sg, ST, nt, 0.068);
+      const head = new THREE.Group(); head.position.set(0, 0.98, 0.5); head.rotation.x = 1.05; sg.add(head);
+      PM(head, new THREE.BoxGeometry(0.1, 0.1, 0.26), ST, 0, 0, 0.1); PM(head, new THREE.BoxGeometry(0.085, 0.085, 0.08), ST, 0, -0.005, 0.24);
+      for (const sx of [-1, 1]) { PM(head, new THREE.ConeGeometry(0.022, 0.08, 5), ST, sx * 0.035, 0.07, -0.01, { r: [-0.4, 0, sx * 0.15] }); PM(head, new THREE.BoxGeometry(0.01, 0.02, 0.02), STD, sx * 0.05, 0.02, 0.05); }
+      PM(head, new THREE.TorusGeometry(0.06, 0.008, 4, 12), STD, 0, 0, 0.17, { s: [1, 1.1, 1] }); seg(sg, STD, [0.05, 0.86, 0.6], [0.12, 0.8, 0.12], 0.006);
+      seg(sg, STD, [-0.05, 0.86, 0.6], [-0.12, 0.8, 0.12], 0.006);
+      for (let i = 0; i < 7; i++) { const t = i / 6; PM(sg, new THREE.BoxGeometry(0.035, 0.07, 0.06), STD, 0, 0.77 + t * 0.26 + 0.06, 0.33 + t * 0.16, { r: [0.5, 0, 0] }); }
+      seg(sg, ST, [0, 0.72, -0.38], [0, 0.6, -0.46], 0.045, 0.05); seg(sg, ST, [0, 0.6, -0.46], [0, 0.2, -0.5], 0.05, 0.03);
+      PM(sg, new THREE.BoxGeometry(0.4, 0.03, 0.36), STD, 0, 0.79, 0.0); for (const sx of [-1, 1]) { PM(sg, new THREE.BoxGeometry(0.01, 0.16, 0.3), STD, sx * 0.17, 0.7, 0.0); seg(sg, STD, [sx * 0.15, 0.6, 0.02], [sx * 0.17, 0.45, 0.06], 0.004); PM(sg, new THREE.BoxGeometry(0.05, 0.015, 0.05), STD, sx * 0.17, 0.44, 0.07); }
+      PM(sg, new THREE.BoxGeometry(0.16, 0.06, 0.07), STD, 0, 0.83, 0.13); PM(sg, new THREE.BoxGeometry(0.16, 0.08, 0.07), STD, 0, 0.84, -0.12);
+      // ── 칭기스칸: 안장에 앉아 다리를 양옆으로 내리고, 오른손에 금빛 채찍, 왼손에 고삐, 털 테두리 모자와 수염
+      PM(sg, new THREE.CylinderGeometry(0.17, 0.2, 0.12, 12), STD, 0, 0.87, -0.02);
+      for (const sx of [-1, 1]) { const hip = [sx * 0.09, 0.86, -0.01], kn = [sx * 0.175, 0.72, 0.12], ft = [sx * 0.18, 0.48, 0.08]; seg(sg, ST, hip, kn, 0.055, 0.045); ball(sg, ST, kn, 0.046); seg(sg, ST, kn, ft, 0.042, 0.04); PM(sg, new THREE.BoxGeometry(0.06, 0.05, 0.12), STD, ft[0], ft[1] - 0.01, ft[2] + 0.03); }
+      seg(sg, ST, [0, 0.88, -0.02], [0, 1.17, 0.0], 0.13, 0.11, 10); PM(sg, new THREE.BoxGeometry(0.24, 0.03, 0.2), STD, 0, 0.92, -0.01); PM(sg, new THREE.CylinderGeometry(0.115, 0.13, 0.03, 10), STD, 0, 0.99, -0.01);
+      for (const sx of [-1, 1]) ball(sg, ST, [sx * 0.13, 1.14, 0.0], 0.05);
+      const rs = [0.13, 1.14, 0.0], re = [0.16, 1.0, 0.12], rh = [0.06, 1.05, 0.22]; seg(sg, ST, rs, re, 0.042, 0.036); ball(sg, ST, re, 0.036); seg(sg, ST, re, rh, 0.034, 0.03); ball(sg, STD, rh, 0.035);
+      seg(sg, GLD, [0.06, 1.12, 0.21], [0.08, 0.75, 0.3], 0.011, 0.007, 6);
+      const ls = [-0.13, 1.14, 0.0], le = [-0.17, 1.0, 0.1], lh = [-0.08, 0.98, 0.22]; seg(sg, ST, ls, le, 0.042, 0.036); ball(sg, ST, le, 0.036); seg(sg, ST, le, lh, 0.034, 0.03); ball(sg, STD, lh, 0.032);
+      seg(sg, ST, [0, 1.17, 0], [0, 1.22, 0.01], 0.05, 0.045); ball(sg, ST, [0, 1.29, 0.01], 0.07).scale.set(0.95, 1.08, 1);
+      PM(sg, new THREE.ConeGeometry(0.06, 0.09, 8), STD, 0, 1.22, 0.07, { r: [-0.25, 0, Math.PI] }); for (const sx of [-1, 1]) PM(sg, new THREE.BoxGeometry(0.05, 0.012, 0.012), STD, sx * 0.025, 1.27, 0.075, { r: [0, 0, sx * 0.35] });
+      PM(sg, new THREE.CylinderGeometry(0.09, 0.095, 0.045, 12), STD, 0, 1.35, 0.01); PM(sg, new THREE.CylinderGeometry(0.035, 0.08, 0.09, 10), ST, 0, 1.41, 0.01); ball(sg, STD, [0, 1.47, 0.01], 0.016);
     },
     giza(g) {
       // 기자: 쿠푸(가장 큼)·카프레(꼭대기에 매끈한 흰 마감돌이 남음)·멘카우레 세 피라미드가 대각선으로 늘어서고,
@@ -1694,29 +1705,37 @@ const LMB = (() => {
       P(g, cyl(0.1, 0.13, 0.9, 10), W, 0.9, 0.45, -0.5); P(g, cyl(0.12, 0.12, 0.15, 10), '#d64545', 0.9, 0.97, -0.5); P(g, cone(0.12, 0.15, 10), '#3c3f4a', 0.9, 1.12, -0.5);
     },
     liberty(g) {
-      // 자유의 여신상: 별 모양 요새 터 위 화강암 받침(기둥·발코니), 주름진 옷의 청록 구리 여신, 오른손 높이 든 횃불(금빛 불꽃),
-      // 왼손 독립 선언서 판, 일곱 빛살 왕관
-      const CU = '#7fc0a8', CUD = '#63a58c', GRN = '#c9bba0', GRND = '#b3a58a';
+      // 자유의 여신상: 별 모양 요새 터 위 화강암 받침(기둥·발코니), 주름진 긴 옷을 어깨에 비스듬히 두른 청록 구리 여신,
+      // 오른팔을 높이 들어 금빛 불꽃의 횃불을 쥐고, 왼팔에는 독립 선언서 판을 안았어요. 머리에는 일곱 빛살 왕관
+      const CU = '#7fc0a8', CUD = '#63a58c', CUL = '#93cdb6', GRN = '#c9bba0', GRND = '#b3a58a';
       const star = new THREE.Shape(); for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2, r = i % 2 ? 0.75 : 1.05; i ? star.lineTo(Math.cos(a) * r, Math.sin(a) * r) : star.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
       P(g, new THREE.ExtrudeGeometry(star, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2), '#b9b09c', 0, 0, 0);
       P(g, box(0.62, 0.18, 0.62), GRND, 0, 0.29, 0); P(g, box(0.5, 0.62, 0.5), GRN, 0, 0.69, 0);
       for (const r of [0, 1, 2, 3]) { const a = r * Math.PI / 2; for (const off of [-0.12, 0, 0.12]) P(g, box(0.05, 0.3, 0.02), GRND, Math.sin(a) * 0.26 + Math.cos(a) * off, 0.66, Math.cos(a) * 0.26 - Math.sin(a) * off, { r: [0, a, 0] }); P(g, box(0.22, 0.04, 0.05), GRND, Math.sin(a) * 0.27, 0.86, Math.cos(a) * 0.27, { r: [0, a, 0] }); }
-      P(g, box(0.56, 0.06, 0.56), GRND, 0, 1.02, 0); P(g, box(0.44, 0.1, 0.44), GRN, 0, 1.1, 0); P(g, box(0.38, 0.06, 0.38), CUD, 0, 1.18, 0);
-      // 옷(주름 있는 긴 로브)
-      const prof = [[0.17, 0], [0.16, 0.25], [0.14, 0.55], [0.13, 0.75], [0.12, 0.85], [0.07, 0.92], [0.001, 0.93]].map(([r, y]) => new THREE.Vector2(r, y));
-      P(g, new THREE.LatheGeometry(prof, 16), CU, 0, 1.21, 0);
-      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; P(g, box(0.025, 0.7, 0.03), CUD, Math.cos(a) * 0.15, 1.56, Math.sin(a) * 0.15, { r: [Math.sin(a) * 0.06, -a, Math.cos(a) * 0.06] }); }
-      P(g, box(0.3, 0.04, 0.2), CU, 0.02, 1.9, 0.02, { r: [0, 0, -0.35] });
-      // 머리와 왕관
-      P(g, cyl(0.045, 0.055, 0.08, 8), CU, 0, 2.17, 0); P(g, sph(0.075, 12, 10), CU, 0, 2.27, 0.01, { s: [1, 1.15, 1] });
-      P(g, cyl(0.08, 0.08, 0.04, 12), CUD, 0, 2.32, 0);
-      for (let k = 0; k < 7; k++) { const a = -Math.PI * 0.45 + k * (Math.PI * 0.9 / 6); P(g, cone(0.018, 0.14, 4), CU, Math.sin(a) * 0.1, 2.36, Math.cos(a) * 0.1, { r: [Math.cos(a) * 0.9, 0, -Math.sin(a) * 0.9] }); }
-      // 오른팔과 횃불
-      P(g, cyl(0.035, 0.045, 0.5, 8), CU, 0.13, 2.38, -0.01, { r: [0, 0, -0.18] }); P(g, sph(0.04, 8, 6), CU, 0.18, 2.62, -0.01);
-      P(g, cyl(0.03, 0.02, 0.14, 8), CUD, 0.19, 2.72, -0.01); P(g, cyl(0.06, 0.04, 0.03, 12), CUD, 0.19, 2.8, -0.01);
-      const flame = P(g, cone(0.05, 0.12, 8), '#f2c14e', 0.19, 2.88, -0.01); flame.material = flame.material.clone(); flame.material.emissive = new THREE.Color('#e6a21a'); flame.material.emissiveIntensity = 0.8;
-      // 왼팔과 선언서 판
-      P(g, cyl(0.035, 0.04, 0.26, 8), CU, -0.14, 1.88, 0.02, { r: [0.5, 0, 0.35] }); P(g, box(0.06, 0.2, 0.13), '#9ccfb8', -0.18, 1.83, 0.1, { r: [0.25, 0, 0.1] });
+      P(g, box(0.56, 0.06, 0.56), GRND, 0, 1.02, 0); P(g, box(0.44, 0.1, 0.44), GRN, 0, 1.1, 0); P(g, box(0.34, 0.06, 0.34), CUD, 0, 1.18, 0);
+      const y0 = 1.21;
+      // 긴 옷: 아래가 약간 넓고 어깨로 좁아지는 몸 + 세로 주름 + 어깨에서 비스듬히 내려오는 겉옷
+      const prof = [[0.135, 0], [0.13, 0.15], [0.115, 0.45], [0.1, 0.65], [0.095, 0.75], [0.085, 0.8], [0.04, 0.84], [0.001, 0.845]].map(([r, y]) => new THREE.Vector2(r, y));
+      P(g, new THREE.LatheGeometry(prof, 18), CU, 0, y0, 0);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; seg(g, CUD, [Math.cos(a) * 0.132, y0 + 0.01, Math.sin(a) * 0.132], [Math.cos(a) * 0.1, y0 + 0.6, Math.sin(a) * 0.1], 0.012, 0.007, 5); }
+      for (let i = 0; i < 5; i++) seg(g, CUL, [-0.07 + i * 0.01, y0 + 0.78 - i * 0.012, 0.065], [0.085 - i * 0.004, y0 + 0.38 + i * 0.04, 0.085], 0.03 - i * 0.003, 0.026 - i * 0.003, 6);
+      ball(g, CU, [0.06, y0 + 0.02, 0.12], 0.035);
+      // 목·머리·왕관
+      seg(g, CU, [0, y0 + 0.82, 0], [0, y0 + 0.9, 0.005], 0.032, 0.028);
+      ball(g, CU, [0, y0 + 0.95, 0.01], 0.055).scale.set(0.92, 1.12, 1); P(g, box(0.05, 0.04, 0.05), CUD, 0, y0 + 0.9, 0.03);
+      P(g, cyl(0.06, 0.06, 0.025, 12), CUD, 0, y0 + 1.0, 0.005);
+      for (let k = 0; k < 7; k++) { const a = -1.15 + k * (2.3 / 6), dx = Math.sin(a), dz = Math.cos(a); seg(g, CUL, [dx * 0.055, y0 + 1.0, dz * 0.055 + 0.005], [dx * 0.15, y0 + 1.07, dz * 0.15], 0.012, 0.001, 4); }
+      // 오른팔(어깨→팔꿈치→손) + 늘어진 소매 + 횃불
+      const sh = [0.085, y0 + 0.79, 0], el = [0.15, y0 + 1.04, -0.01], ha = [0.165, y0 + 1.3, -0.02];
+      ball(g, CU, sh, 0.035); seg(g, CU, sh, el, 0.03, 0.026); ball(g, CU, el, 0.026); seg(g, CU, el, ha, 0.026, 0.022); ball(g, CU, ha, 0.03);
+      seg(g, CUD, [0.1, y0 + 0.86, 0.02], [0.13, y0 + 0.98, 0.03], 0.045, 0.03, 6);
+      seg(g, CUD, [ha[0], ha[1] - 0.03, ha[2]], [ha[0] + 0.005, ha[1] + 0.12, ha[2]], 0.02, 0.026);
+      P(g, cyl(0.05, 0.035, 0.035, 12), GOLD, ha[0] + 0.005, ha[1] + 0.14, ha[2]); P(g, new THREE.TorusGeometry(0.05, 0.008, 4, 14), CUD, ha[0] + 0.005, ha[1] + 0.155, ha[2], { r: [Math.PI / 2, 0, 0] });
+      const flame = P(g, cone(0.04, 0.11, 8), '#f2c14e', ha[0] + 0.005, ha[1] + 0.21, ha[2]); flame.material = flame.material.clone(); flame.material.emissive = new THREE.Color('#e6a21a'); flame.material.emissiveIntensity = 0.9;
+      // 왼팔과 선언서 판(옆구리에 비스듬히 안음)
+      const lsh = [-0.085, y0 + 0.78, 0], lel = [-0.13, y0 + 0.6, 0.03], lha = [-0.1, y0 + 0.66, 0.1];
+      ball(g, CU, lsh, 0.033); seg(g, CU, lsh, lel, 0.028, 0.025); ball(g, CU, lel, 0.025); seg(g, CU, lel, lha, 0.024, 0.02); ball(g, CU, lha, 0.024);
+      P(g, box(0.035, 0.24, 0.13), CUL, -0.14, y0 + 0.62, 0.06, { r: [0.12, 0, 0.12] }); P(g, box(0.001, 0.03, 0.08), CUD, -0.123, y0 + 0.66, 0.07, { r: [0.12, 0, 0.12] });
     },
     goldengate(g) {
       const red = '#c0362c';
