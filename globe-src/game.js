@@ -1540,6 +1540,45 @@ const LMB = (() => {
       for (const sx of [-1, 1]) P(g, cyl(0.03, 0.05, 0.16, 8), GOLDR, sx * 0.5, 2.56, -0.08);
       for (let i = n0; i < g.children.length; i++) { const c = g.children[i]; c.position.y -= 0.42; c.position.x *= 1.05; c.scale.x *= 1.05; }
     },
+    chinggis(g) {
+      // 칭기스칸 기마상(천진볼독): 초원 언덕 위 2층 원형의 흰 기념관(기둥과 아치 창, 정면 현관), 노란 길,
+      // 그 위에 스테인리스강으로 번쩍이는 말과 칭기스칸(금빛 채찍을 쥐고 고향인 동쪽을 바라봄)
+      const ST = new THREE.MeshStandardMaterial({ color: '#e4e8ec', metalness: 0.25, roughness: 0.3, emissive: '#5a6066', emissiveIntensity: 0.35 }), STD = new THREE.MeshStandardMaterial({ color: '#b9c0c7', metalness: 0.25, roughness: 0.4, emissive: '#3a4046', emissiveIntensity: 0.3 });
+      const M = (geo, mat, x, y, z, o) => PM(sg, geo, mat, x, y, z, o);
+      const MB = '#f1ece0', MBD = '#ddd5c2';
+      // 초원 언덕과 길
+      P(g, cyl(1.6, 2.6, 0.35, 16), '#7fae4a', 0, 0.17, 0); P(g, box(0.28, 0.02, 1.4), '#e3c36a', 0, 0.2, 1.75, { r: [0.22, 0, 0] });
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + 0.3; P(g, cone(0.06, 0.22, 6), '#3f7f4a', Math.cos(a) * 1.75, 0.45, Math.sin(a) * 1.75); }
+      // 기념관 1층: 기둥 + 아치 창
+      const y1 = 0.35; P(g, cyl(1.15, 1.18, 0.05, 40), MBD, 0, y1 + 0.025, 0); P(g, cyl(1.08, 1.08, 0.5, 40), MB, 0, y1 + 0.3, 0);
+      for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; P(g, cyl(0.03, 0.035, 0.5, 8), '#f7f3ea', Math.cos(a) * 1.11, y1 + 0.3, Math.sin(a) * 1.11);
+        const b = a + Math.PI / 28, x = Math.cos(b) * 1.085, z = Math.sin(b) * 1.085; P(g, box(0.12, 0.2, 0.01), '#7fa4b8', x, y1 + 0.27, z, { r: [0, -b + Math.PI / 2, 0] }); P(g, cyl(0.06, 0.06, 0.012, 10, 1, false, 0, Math.PI), '#7fa4b8', x, y1 + 0.37, z, { r: [Math.PI / 2, 0, -b + Math.PI / 2] }); }
+      P(g, cyl(1.18, 1.14, 0.08, 40), MBD, 0, y1 + 0.59, 0);
+      // 2층(좁고 낮은 원통) + 처마 띠
+      P(g, cyl(0.88, 0.9, 0.3, 40), MB, 0, y1 + 0.78, 0); for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; P(g, box(0.1, 0.07, 0.01), '#9fb0b8', Math.cos(a) * 0.9, y1 + 0.8, Math.sin(a) * 0.9, { r: [0, -a + Math.PI / 2, 0] }); }
+      P(g, cyl(0.95, 0.9, 0.06, 40), MBD, 0, y1 + 0.96, 0);
+      // 정면 현관(동쪽 = +z 방향 앞)
+      P(g, box(0.42, 0.06, 0.3), MBD, 0, y1 + 0.58, 1.2); for (const sx of [-1, 1]) for (const dz of [0, 0.22]) P(g, cyl(0.025, 0.025, 0.5, 8), '#f7f3ea', sx * 0.17, y1 + 0.3, 1.1 + dz); P(g, box(0.2, 0.3, 0.01), '#4a3a2e', 0, y1 + 0.2, 1.1);
+      P(g, box(0.42, 0.03, 0.04), '#c9c2b0', 0, y1 + 0.1, 1.32);
+      // 말과 칭기스칸
+      const sg = new THREE.Group(); sg.position.set(0, y1 + 0.99, 0); sg.scale.setScalar(1.6); g.add(sg);
+      M(new THREE.SphereGeometry(0.22, 12, 8), ST, 0, 0.62, 0, { s: [0.85, 0.85, 1.7] });
+      for (const [x, z, r] of [[-0.11, 0.25, 0.08], [0.11, 0.25, -0.08], [-0.11, -0.25, 0], [0.11, -0.25, 0]]) { M(new THREE.CylinderGeometry(0.045, 0.055, 0.28, 8), ST, x, 0.42, z, { r: [r, 0, 0] }); M(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 8), STD, x, 0.14, z + r * 0.4); M(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 8), STD, x, 0.02, z + r * 0.4); }
+      M(new THREE.CylinderGeometry(0.09, 0.13, 0.42, 10), ST, 0, 0.88, 0.34, { r: [0.55, 0, 0] });
+      M(new THREE.BoxGeometry(0.11, 0.12, 0.3), ST, 0, 1.06, 0.55, { r: [0.9, 0, 0] }); M(new THREE.BoxGeometry(0.1, 0.1, 0.1), STD, 0, 0.97, 0.66, { r: [0.9, 0, 0] });
+      for (const sx of [-1, 1]) M(new THREE.ConeGeometry(0.025, 0.08, 5), ST, sx * 0.04, 1.21, 0.48);
+      for (let i = 0; i < 6; i++) M(new THREE.BoxGeometry(0.03, 0.06, 0.06), STD, 0, 0.98 + i * 0.04, 0.3 + i * 0.03, { r: [0.55, 0, 0] });
+      M(new THREE.TorusGeometry(0.07, 0.01, 4, 12), STD, 0, 1.03, 0.6, { r: [0.9, 0, 0] });
+      M(new THREE.CylinderGeometry(0.03, 0.06, 0.4, 8), STD, 0, 0.55, -0.42, { r: [-0.35, 0, 0] });
+      M(new THREE.BoxGeometry(0.42, 0.05, 0.42), STD, 0, 0.83, -0.03); for (const sx of [-1, 1]) M(new THREE.BoxGeometry(0.01, 0.2, 0.12), STD, sx * 0.19, 0.72, 0.02);
+      // 기수
+      M(new THREE.CylinderGeometry(0.12, 0.16, 0.38, 10), ST, 0, 1.05, -0.04, { r: [-0.08, 0, 0] }); M(new THREE.CylinderGeometry(0.17, 0.19, 0.08, 10), STD, 0, 0.9, -0.04);
+      for (const sx of [-1, 1]) { M(new THREE.CylinderGeometry(0.06, 0.05, 0.3, 8), ST, sx * 0.19, 0.78, 0.06, { r: [0.5, 0, sx * 0.2] }); M(new THREE.BoxGeometry(0.07, 0.08, 0.14), STD, sx * 0.21, 0.62, 0.14); }
+      M(new THREE.CylinderGeometry(0.04, 0.045, 0.26, 8), ST, -0.15, 1.1, 0.07, { r: [1.0, 0, 0.3] }); M(new THREE.CylinderGeometry(0.04, 0.045, 0.26, 8), ST, 0.15, 1.12, 0.07, { r: [1.0, 0, -0.4] });
+      M(new THREE.SphereGeometry(0.035, 8, 6), STD, 0.06, 1.2, 0.2); M(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), new THREE.MeshStandardMaterial({ color: '#e0b13c', metalness: 0.6, roughness: 0.3 }), 0.07, 1.0, 0.22, { r: [0.15, 0, -0.1] });
+      M(new THREE.SphereGeometry(0.075, 10, 8), ST, 0, 1.34, -0.02); M(new THREE.BoxGeometry(0.08, 0.08, 0.04), STD, 0, 1.29, 0.04);
+      M(new THREE.CylinderGeometry(0.06, 0.1, 0.08, 10), STD, 0, 1.42, -0.02); M(new THREE.CylinderGeometry(0.105, 0.105, 0.02, 10), ST, 0, 1.38, -0.02); M(new THREE.SphereGeometry(0.015, 6, 4), STD, 0, 1.47, -0.02);
+    },
     giza(g) {
       // 기자: 쿠푸(가장 큼)·카프레(꼭대기에 매끈한 흰 마감돌이 남음)·멘카우레 세 피라미드가 대각선으로 늘어서고,
       // 돌을 층층이 쌓은 결, 왕비의 작은 피라미드들, 귀족 무덤(마스타바), 둑길, 그리고 동쪽을 바라보는 스핑크스
