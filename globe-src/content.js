@@ -192,6 +192,7 @@ const HUMAN_LANDMARKS = [
   {id:"djenne", name:"젠네 대모스크", country:"말리", emoji:"🕌", lat:13.9052, lon:-4.5551, rr:0.55, yaw:0},
   {id:"lalibela", name:"랄리벨라 암굴 교회", country:"에티오피아", emoji:"✝️", lat:12.0317, lon:39.0475, yaw:0},
   {id:"zimbabwe", name:"그레이트 짐바브웨 유적", country:"짐바브웨", emoji:"🪨", lat:-20.2674, lon:30.9338, rr:0.55, yaw:0},
+  {id:"potala", name:"포탈라궁", country:"중국(티베트)", emoji:"🏯", lat:29.6578, lon:91.1169, rr:0.6, yaw:0},
   {id:"itchan", name:"히바 이찬칼라", country:"우즈베키스탄", emoji:"🕌", lat:41.3786, lon:60.3586, rr:0.6, yaw:0},
   {id:"hassan2", name:"하산 2세 모스크", country:"모로코", emoji:"🕌", lat:33.6086, lon:-7.6327, rr:0.5, yaw:-30},
   {id:"robben", name:"로벤섬", country:"남아프리카 공화국", emoji:"🏝️", lat:-33.8076, lon:18.3712, yaw:0, island:1},
