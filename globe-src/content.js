@@ -208,7 +208,7 @@ const HUMAN_LANDMARKS = [
   {id:"obelisco", name:"부에노스아이레스 오벨리스크", country:"아르헨티나", emoji:"🗼", lat:-34.6037, lon:-58.3816, yaw:0},
   {id:"moai", name:"이스터섬 모아이", country:"칠레", emoji:"🗿", lat:-27.1127, lon:-109.3497, yaw:0, island:1},
   {id:"opera", name:"시드니 오페라하우스", country:"오스트레일리아", emoji:"🎭", lat:-33.8568, lon:151.2153, yaw:0},
-  {id:"canberra", name:"캔버라 국회 의사당", country:"오스트레일리아", emoji:"🏛️", lat:-35.3081, lon:149.1245, yaw:0},
+  {id:"canberra", name:"캔버라 국회 의사당", country:"오스트레일리아", emoji:"🏛️", lat:-35.3081, lon:149.1245, rr:0.65, yaw:0},
   {id:"marae", name:"마오리 집회소(로토루아)", country:"뉴질랜드", emoji:"🛖", lat:-38.1368, lon:176.2497, yaw:0},
   {id:"sejongstn", name:"세종 과학기지", country:"남극", emoji:"🐧", lat:-62.2232, lon:-58.7869, yaw:0, island:1},
   {id:"jangbogostn", name:"장보고 과학기지", country:"남극", emoji:"🧊", lat:-74.6237, lon:164.2283, yaw:0}

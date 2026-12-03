@@ -1480,18 +1480,83 @@ const LMB = (() => {
       for (let i = 0; i < 7; i++) { const x = -0.8 + i * 0.27, s = 0.9 + (i % 3) * 0.1; P(g, box(0.17 * s, 0.42 * s, 0.13 * s), '#5e5a56', x, 0.15 + 0.21 * s, 0); P(g, box(0.19 * s, 0.3 * s, 0.17 * s), '#5e5a56', x, 0.15 + 0.57 * s, 0.01); P(g, box(0.05 * s, 0.14 * s, 0.05), '#4d4945', x, 0.15 + 0.52 * s, 0.11 * s); if (i % 3 === 1) P(g, cyl(0.08, 0.09, 0.1, 8), '#9a4a35', x, 0.15 + 0.77 * s, 0); }
     },
     opera(g) {
-      // 항구로 튀어나온 붉은 화강암 기단 위, 같은 구에서 잘라 낸 하얀 돛(조개껍데기) 지붕 세 무리
-      P(g, box(1.4, 0.2, 2.6), '#c99a7a', 0, 0.1, 0); P(g, box(1.6, 0.06, 0.6), '#c99a7a', 0, 0.03, -1.4);
-      const tile = '#f7f6f0';
-      for (const [x, s] of [[-0.32, 1.0], [0.32, 0.85]]) {
-        [[0.75, 1.0], [0.2, 0.85], [-0.35, 0.65]].forEach(([z, k]) => { const kk = s * k; P2(g, shell(0.3 * kk, 0.95 * kk, 0.55 * kk), tile, x, 0.2, z - 0.45 * kk); P2(g, shell(0.26 * kk, 0.6 * kk, -0.3 * kk), '#eeece4', x, 0.2, z - 0.45 * kk); });
-      }
-      P2(g, shell(0.18, 0.4, 0.2), tile, 0.55, 0.2, -1.05); P2(g, shell(0.16, 0.25, -0.12), '#eeece4', 0.55, 0.2, -1.05);
+      // 항구로 튀어나온 베넷롱 곶의 넓은 기단 위, 콘서트홀과 오페라 극장 두 줄의 하얀 조개 지붕이 앞(+x, 항구)으로 기울며 점점 높아지고
+      // 맨 뒤 하나는 반대로 기울어요. 지붕 입구는 호박색 유리벽, 끝에 작은 식당 지붕 한 쌍
+      const TILE = '#f4f1e8', RIB = '#dcd6c8', GLASS = '#9a5a2a', POD = '#c99878', PODL = '#d9ad8e';
+      P(g, box(3.6, 0.22, 2.2), '#bfa087', 0, 0.11, 0); P(g, box(3.4, 0.2, 1.95), POD, 0, 0.32, 0);
+      for (let y = 0.2; y < 0.42; y += 0.07) P(g, box(3.42, 0.012, 1.97), '#b48466', 0, y, 0);
+      P(g, box(2.6, 0.16, 1.7), PODL, -0.15, 0.5, 0);
+      for (let i = 0; i < 5; i++) P(g, box(0.12, 0.05 + i * 0.07, 1.4), PODL, -1.78 + i * 0.08, 0.05 + i * 0.035 + 0.22, 0);
+      const mkShell = (Wd, Hh, Lx, dir) => {
+        const n = 14, pos = [], idx = [], gl = [];
+        for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+          const s2 = i / n * 2 - 1, t = j / n, b = 1 - s2 * s2;
+          const bx = -0.35 * Wd * b, bz = s2 * Wd;
+          const x = (1 - t) * bx + t * Lx, z = bz * Math.pow(1 - t, 0.55), y = t * Hh + 0.35 * Hh * b * Math.sin(Math.PI * t) * 0.8;
+          pos.push(dir * (x - 0.6 * Wd * b * Math.sin(Math.PI * t) * 0.35), y, z);
+        }
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a2 = j * (n + 1) + i, b2 = a2 + n + 1; idx.push(a2, b2, a2 + 1, b2, b2 + 1, a2 + 1); }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+        return geo;
+      };
+      const shellMat = new THREE.MeshStandardMaterial({ color: TILE, roughness: 0.45, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.22 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: GLASS, roughness: 0.25, metalness: 0.4, side: THREE.DoubleSide, emissive: '#5a2a10', emissiveIntensity: 0.25 });
+      const shell = (x, z, Wd, Hh, Lx, dir, y0) => {
+        const m = new THREE.Mesh(mkShell(Wd, Hh, Lx, dir), shellMat); m.position.set(x, y0, z); m.castShadow = true; g.add(m);
+        const rib = []; for (let i = 0; i <= 10; i++) { const t = i / 10; rib.push(new THREE.Vector3(x + dir * (t * Lx - 0.6 * Wd * Math.sin(Math.PI * t) * 0.35 - 0.35 * Wd * (1 - t)), y0 + t * Hh + 0.28 * Hh * Math.sin(Math.PI * t) + 0.01, z)); }
+        P(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rib), 12, 0.018, 4), RIB);
+        const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute([x + dir * 0.02, y0, z - Wd * 0.85, x + dir * 0.02, y0, z + Wd * 0.85, x + dir * Lx * 0.62, y0 + Hh * 0.72, z], 3)); gg.computeVertexNormals();
+        const gm = new THREE.Mesh(gg, glassMat); g.add(gm);
+      };
+      const y0 = 0.58;
+      // 콘서트홀(바깥쪽 줄): 앞쪽 작은 지붕부터 뒤로 갈수록 높아지고, 맨 뒤는 반대로
+      [[1.0, 0.36, 0.45, 0.5], [0.55, 0.42, 0.68, 0.58], [0.05, 0.46, 0.9, 0.66], [-0.45, 0.48, 1.1, 0.72]].forEach(([x, w, h, l]) => shell(x, -0.45, w, h, l, 1, y0));
+      shell(-0.8, -0.45, 0.44, 0.72, 0.42, -1, y0);
+      // 오페라 극장(안쪽 줄): 조금 작게
+      [[0.92, 0.3, 0.38, 0.42], [0.5, 0.35, 0.56, 0.5], [0.05, 0.38, 0.74, 0.56], [-0.38, 0.4, 0.9, 0.6]].forEach(([x, w, h, l]) => shell(x, 0.45, w, h, l, 1, y0));
+      shell(-0.68, 0.45, 0.36, 0.6, 0.36, -1, y0);
+      // 식당(베넷롱) 작은 지붕 한 쌍
+      shell(-1.38, 0.0, 0.24, 0.32, 0.3, 1, 0.42); shell(-1.52, 0.0, 0.22, 0.27, 0.25, -1, 0.42);
+      // 앞 계단 쪽 기둥과 산책로 가로등
+      for (let i = 0; i < 8; i++) P(g, cyl(0.012, 0.012, 0.18, 4), '#555555', 1.65, 0.5, -0.8 + i * 0.23);
     },
     canberra(g) {
-      P(g, box(2.2, 0.35, 1.2), '#efebe2', 0, 0.17, 0); P(g, dome(0.95), '#7cc35a', 0, 0.3, 0, { s: [1.15, 0.28, 0.6] });
-      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; P(g, cyl(0.025, 0.04, 1.9, 6), '#c9ced6', Math.cos(a) * 0.22, 1.25, Math.sin(a) * 0.22, { r: [Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12] }); }
-      P(g, box(0.32, 0.18, 0.01), '#2f4f9a', 0.17, 2.1, 0);
+      // 캔버라 국회 의사당: 잔디 지붕을 덮은 건물, 양옆으로 휘어 나간 긴 콘크리트 벽(위에 네모 창틀),
+      // 기둥이 촘촘한 흰 대리석 정면, 네 다리로 선 거대한 국기 게양대, 붉은 앞마당과 반사 연못·둥근 잔디섬
+      const CON = '#d9c9a8', WHITE = '#f4f2ec', GRASS = '#7fb05a', RED = '#b5654a';
+      P(g, box(3.6, 0.04, 2.6), RED, 0, 0.02, 0.2);
+      P(g, box(2.4, 0.03, 0.9), '#3a5f86', 0, 0.035, 1.05); P(g, cyl(0.42, 0.42, 0.06, 20), GRASS, 0, 0.06, 0.5, { s: [1.4, 1, 0.55] });
+      P(g, cyl(0.18, 0.18, 0.04, 16), '#8a7f72', 0, 0.05, 1.2);
+      // 잔디 지붕 둔덕
+      P(g, dome(1.3, 20), GRASS, 0, 0.05, -0.9, { s: [1.35, 0.32, 0.75] });
+      // 휘어 나간 콘크리트 벽(부메랑) 두 개
+      for (const sx of [-1, 1]) {
+        for (let k = 0; k < 8; k++) {
+          const u = k / 7, a = sx * (0.15 + u * 0.75), r = 1.0 + u * 0.15, x = sx * (0.55 + Math.sin(Math.abs(a)) * r * 1.2), z = -0.2 + (1 - Math.cos(a)) * r * 1.0 - 0.15;
+          const hgt = 0.48 - u * 0.12;
+          P(g, box(0.36, hgt, 0.12), k % 2 ? CON : '#e2d3b4', x, hgt / 2, z, { r: [0, -a * 0.9, 0] });
+          if (k === 2 || k === 5) { P(g, box(0.34, 0.16, 0.05), CON, x, hgt + 0.08, z, { r: [0, -a * 0.9, 0] }); P(g, box(0.24, 0.1, 0.06), '#9ec7e6', x, hgt + 0.08, z, { r: [0, -a * 0.9, 0] }); }
+          for (const yy of [0.12, 0.28]) P(g, box(0.05, 0.03, 0.01), '#4a4a4a', x, yy, z + 0.065, { r: [0, -a * 0.9, 0] });
+        }
+      }
+      // 흰 대리석 정면: 가운데 높은 현관과 양옆 낮은 날개, 촘촘한 네모 기둥
+      P(g, box(0.85, 0.5, 0.3), WHITE, 0, 0.25, 0.05); P(g, box(0.75, 0.42, 0.04), '#5a6670', 0, 0.21, 0.21);
+      for (let i = 0; i < 9; i++) P(g, box(0.045, 0.46, 0.06), WHITE, -0.36 + i * 0.09, 0.23, 0.22);
+      for (const sx of [-1, 1]) { P(g, box(0.5, 0.36, 0.24), WHITE, sx * 0.67, 0.18, 0.02); P(g, box(0.44, 0.3, 0.04), '#5a6670', sx * 0.67, 0.16, 0.15); for (let i = 0; i < 6; i++) P(g, box(0.04, 0.32, 0.05), WHITE, sx * 0.67 - 0.22 + i * 0.088, 0.17, 0.16); P(g, box(0.5, 0.05, 0.27), WHITE, sx * 0.67, 0.33, 0.02); }
+      P(g, box(0.88, 0.06, 0.33), WHITE, 0, 0.5, 0.05); P(g, box(0.14, 0.12, 0.02), '#c9a43a', 0, 0.44, 0.23);
+      // 네 다리 국기 게양대
+      const apex = new THREE.Vector3(0, 1.75, -0.5);
+      for (const [x, z] of [[-0.7, -0.15], [0.7, -0.15], [-0.45, -0.95], [0.45, -0.95]]) {
+        const b = new THREE.Vector3(x, 0.4, z), mid = b.clone().add(apex).multiplyScalar(0.5), L = b.distanceTo(apex);
+        const leg = P(g, cyl(0.025, 0.03, L, 6), '#d8dde2', mid.x, mid.y, mid.z); leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), apex.clone().sub(b).normalize());
+      }
+      P(g, cyl(0.02, 0.025, 0.8, 6), '#d8dde2', apex.x, apex.y + 0.4, apex.z);
+      const cv = document.createElement('canvas'); cv.width = 96; cv.height = 48; const c = cv.getContext('2d');
+      c.fillStyle = '#1b2d6b'; c.fillRect(0, 0, 96, 48); c.fillStyle = '#fff'; c.fillRect(0, 21, 48, 6); c.fillRect(21, 0, 6, 24); c.fillStyle = '#c8102e'; c.fillRect(0, 22.5, 48, 3); c.fillRect(22.5, 0, 3, 24);
+      for (const [x, y, r] of [[24, 38, 4], [72, 10, 2.5], [84, 22, 2.5], [72, 38, 2.5], [62, 26, 2]]) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+      const ft = new THREE.CanvasTexture(cv); ft.colorSpace = THREE.SRGBColorSpace;
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, roughness: 0.9 }));
+      flag.position.set(apex.x + 0.21, apex.y + 0.7, apex.z); g.add(flag); anims.push((t) => { flag.rotation.y = Math.sin(t * 2.2) * 0.2; });
     },
     marae(g) {
       P(g, box(1.0, 0.45, 1.3), '#8a3a26', 0, 0.23, 0);
