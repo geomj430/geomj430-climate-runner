@@ -436,7 +436,8 @@ const GEO_PEAKS = [
 // island: 섬에 있어 바다 위 섬 받침에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
 const HUMAN_LANDMARKS = [
   {id:"gyeongbok", name:"경복궁", country:"대한민국", emoji:"🏯", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
-  {id:"greatwall", name:"만리장성", country:"중국", emoji:"🧱", lat:40.4319, lon:116.5704, rr:0.6, yaw:20},
+  {id:"forbidden", name:"자금성", country:"중국", emoji:"🏯", lat:39.9163, lon:116.3972, rr:0.55, yaw:0},
+  {id:"leshan", name:"러산 대불", country:"중국", emoji:"🗿", lat:29.5446, lon:103.773, rr:0.45, yaw:0},
   {id:"fushimi", name:"후시미 이나리 신사", country:"일본", emoji:"⛩️", lat:34.9671, lon:135.7727, yaw:0},
   {id:"tajmahal", name:"타지마할", country:"인도", emoji:"🕌", lat:27.1751, lon:78.0421, yaw:0},
   {id:"angkor", name:"앙코르와트", country:"캄보디아", emoji:"🛕", lat:13.4125, lon:103.867, yaw:0},
@@ -1624,16 +1625,54 @@ const LMB = (() => {
       P(g, box(0.42, 0.14, 0.02), '#1f1f22', 0, y1 + h2 - 0.04, d2 + 0.08); P(g, box(0.3, 0.04, 0.025), '#d9b13b', 0, y1 + h2 - 0.04, d2 + 0.085);
       roof(1.22, 0.86, 0.48, y1 + h2 + 0.02, 0.065);
     },
-    greatwall(g) {
-      const pts = [[-2.6, 0.3], [-1.6, -0.5], [-0.6, 0.35], [0.5, -0.45], [1.5, 0.4], [2.6, -0.3]];
-      for (let i = 0; i < pts.length - 1; i++) {
-        const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], L = Math.hypot(x1 - x0, z1 - z0), a = -Math.atan2(z1 - z0, x1 - x0);
-        const y0 = 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.35, y1 = 0.25 + Math.abs(Math.sin((i + 1) * 1.7)) * 0.35;
-        const seg = P(g, box(L, 0.32, 0.24), '#b9a98c', (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, { r: [0, a, Math.atan2(y1 - y0, L)] });
-        for (let k = 0; k < 5; k++) { const u = (k + 0.5) / 5; P(g, box(0.08, 0.08, 0.06), '#a8977a', x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + 0.2, z0 + (z1 - z0) * u - 0.1); }
-        P(g, box(L, 0.6, 0.6), '#8fa86a', (x0 + x1) / 2, (y0 + y1) / 2 - 0.4, (z0 + z1) / 2, { r: [0, a, Math.atan2(y1 - y0, L)] });
-      }
-      pts.forEach(([x, z], i) => { const y = 0.25 + Math.abs(Math.sin(i * 1.7)) * 0.35; P(g, box(0.42, 0.55, 0.42), '#c2b294', x, y + 0.12, z); P(g, box(0.48, 0.06, 0.48), '#8a7a62', x, y + 0.42, z); });
+    forbidden(g) {
+      // 자금성 태화전: 흰 대리석 3단 기단, 붉은 벽과 기둥, 노란 유리기와의 겹처마 우진각지붕(사방이 경사), 붉은 궁궐 담과 오문
+      const RED = '#b8302a', YEL = '#e6b83a', YELD = '#c99a26', MAR = '#f1eee6', TEAL = '#2f7f86';
+      const hip = (W, D, H, yb, lift) => {
+        const n = 44, geo = new THREE.PlaneGeometry(2 * W, 2 * D, n, n); geo.rotateX(-Math.PI / 2);
+        const pp = geo.attributes.position, col = new Float32Array(pp.count * 3), ca = new THREE.Color(YEL), cb = new THREE.Color(YELD);
+        for (let i = 0; i < pp.count; i++) {
+          const x = pp.getX(i), z = pp.getZ(i), dx = Math.max(0, W - Math.abs(x)), dz = Math.max(0, D - Math.abs(z)), t = Math.min(1, Math.min(dx, dz) / D);
+          pp.setY(i, H * Math.pow(t, 1.3) + lift * Math.pow((Math.abs(x) / W) * (Math.abs(z) / D), 5));
+          const c2 = Math.floor(((dz <= dx ? x : z) + 10) / 0.09) % 2 ? ca : cb; col[i * 3] = c2.r; col[i * 3 + 1] = c2.g; col[i * 3 + 2] = c2.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.deleteAttribute('uv'); geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide })); m.position.y = yb; m.castShadow = true; g.add(m);
+        if (W > D) { P(g, box(2 * (W - D) + 0.1, 0.08, 0.08), YELD, 0, yb + H + 0.03, 0); for (const sx of [-1, 1]) P(g, box(0.08, 0.16, 0.12), YELD, sx * (W - D + 0.05), yb + H + 0.1, 0); }
+      };
+      // 궁궐 담과 오문(앞문)
+      for (const [x, z, w, d] of [[-1.85, 0, 0.12, 3.6], [1.85, 0, 0.12, 3.6], [0, -1.8, 3.8, 0.12]]) { P(g, box(w, 0.4, d), RED, x, 0.2, z); P(g, box(w + 0.06, 0.05, d + 0.06), YEL, x, 0.42, z); }
+      for (const sx of [-1, 1]) { P(g, box(1.2, 0.4, 0.12), RED, sx * 1.25, 0.2, 1.8); P(g, box(1.26, 0.05, 0.18), YEL, sx * 1.25, 0.42, 1.8); }
+      P(g, box(1.3, 0.5, 0.4), RED, 0, 0.25, 1.85); for (const x of [-0.35, 0, 0.35]) P(g, box(0.18, 0.3, 0.42), '#3a2420', x, 0.15, 1.85);
+      P(g, box(1.1, 0.25, 0.32), RED, 0, 0.62, 1.85); hip(0.7, 0.26, 0.22, 0.75, 0.05);
+      // 3단 흰 기단과 가운데 계단
+      [[2.3, 1.7, 0], [2.05, 1.45, 0.14], [1.8, 1.2, 0.28]].forEach(([w, d, y]) => { P(g, box(w, 0.14, d), MAR, 0, y + 0.07, -0.25); for (let x = -w / 2; x <= w / 2 + 0.01; x += 0.16) for (const z of [-d / 2, d / 2]) P(g, box(0.03, 0.07, 0.03), MAR, x, y + 0.17, -0.25 + z); });
+      for (let i = 0; i < 6; i++) P(g, box(0.5, 0.07, 0.12), i % 2 ? MAR : '#e2ded4', 0, 0.035 + i * 0.07, 0.68 - i * 0.08);
+      // 태화전
+      const y0 = 0.42, h = 0.5, W = 0.78, D = 0.4;
+      P(g, box(2 * W, h, 2 * D), RED, 0, y0 + h / 2, -0.25);
+      for (let i = 0; i <= 8; i++) P(g, cyl(0.035, 0.035, h, 8), '#9c241f', -W + i * (2 * W / 8), y0 + h / 2, -0.25 + D + 0.02);
+      for (let i = 0; i < 8; i++) P(g, box(0.14, 0.3, 0.02), '#d99a4a', -W + 0.1 + i * (2 * W / 8), y0 + 0.2, -0.25 + D + 0.025);
+      P(g, box(2 * W + 0.12, 0.07, 2 * D + 0.12), TEAL, 0, y0 + h - 0.02, -0.25);
+      const gr = new THREE.Group(); gr.position.z = -0.25; g.add(gr);
+      const gg = g; g = gr; hip(1.05, 0.62, 0.18, y0 + h + 0.02, 0.1); P(g, box(1.5, 0.14, 0.75), RED, 0, y0 + h + 0.25, 0); P(g, box(1.56, 0.05, 0.81), TEAL, 0, y0 + h + 0.31, 0); hip(0.95, 0.5, 0.42, y0 + h + 0.33, 0.1); g = gg;
+      P(g, box(0.24, 0.12, 0.02), '#1f2a5a', 0, y0 + h + 0.25, -0.25 + 0.39); P(g, box(0.16, 0.06, 0.025), '#d9b13b', 0, y0 + h + 0.25, -0.25 + 0.395);
+    },
+    leshan(g) {
+      // 러산 대불: 강이 만나는 붉은 사암 절벽을 깎아 만든 앉은 부처. 무릎 위에 손을 얹고 강을 내려다봐요
+      const ROCK = '#a8644a', ROCKD = '#8f5238', BUD = '#b87a5a', BUDL = '#c88f6c';
+      P(g, box(3.0, 3.2, 1.2), ROCK, 0, 1.6, -0.9); P(g, box(3.4, 0.5, 1.6), '#5f8f4f', 0, 3.4, -0.8);
+      for (const sx of [-1, 1]) P(g, box(0.5, 3.0, 1.4), ROCKD, sx * 1.15, 1.5, -0.05);
+      P(g, box(2.0, 0.15, 1.6), '#7a8a96', 0, 0.06, 0.6);
+      for (let i = 0; i < 10; i++) { const y = 0.2 + i * 0.3, x = 1.2 + (i % 2 ? -0.1 : 0); P(g, box(0.18, 0.08, 0.2), '#c9b8a0', x, y, 0.2); }
+      P(g, box(1.5, 1.05, 0.65), BUD, 0, 0.55, -0.15);
+      for (const sx of [-1, 1]) { P(g, box(0.62, 0.42, 0.9), BUDL, sx * 0.36, 0.95, 0.15); P(g, box(0.3, 0.25, 0.32), BUD, sx * 0.32, 0.25, 0.45); P(g, box(0.22, 0.12, 0.3), BUDL, sx * 0.36, 1.2, 0.42); }
+      P(g, box(1.0, 1.1, 0.55), BUD, 0, 1.7, -0.3); for (const sx of [-1, 1]) P(g, box(0.25, 0.95, 0.3), BUDL, sx * 0.62, 1.55, -0.12, { r: [0.25, 0, sx * 0.08] });
+      P(g, sph(0.34, 14, 10), BUDL, 0, 2.62, -0.28, { s: [0.95, 1.12, 0.9] }); P(g, box(0.3, 0.14, 0.28), BUDL, 0, 2.2, -0.28);
+      for (const sx of [-1, 1]) { P(g, box(0.08, 0.42, 0.12), BUD, sx * 0.34, 2.48, -0.27); P(g, sph(0.05, 6, 4), BUD, sx * 0.34, 2.27, -0.25); P(g, box(0.12, 0.03, 0.02), '#4a2e20', sx * 0.13, 2.68, 0.015); }
+      P(g, box(0.07, 0.14, 0.06), BUD, 0, 2.56, 0.03); P(g, box(0.16, 0.03, 0.02), '#7a3a2a', 0, 2.42, 0.01);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) P(g, sph(0.065, 6, 4), '#5a3a2e', -0.22 + i * 0.15, 2.95 + j * 0.045, -0.4 + j * 0.09);
+      P(g, sph(0.12, 8, 6), '#5a3a2e', 0, 3.1, -0.35);
     },
     fushimi(g) {
       // 산길을 따라 늘어선 주홍 도리이 터널(센본 도리이)과, 흰 벽에 주홍 기둥인 2층 누문
