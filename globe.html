@@ -456,6 +456,7 @@ const HUMAN_LANDMARKS = [
   {id:"djenne", name:"젠네 대모스크", country:"말리", emoji:"🕌", lat:13.9052, lon:-4.5551, rr:0.55, yaw:0},
   {id:"lalibela", name:"랄리벨라 암굴 교회", country:"에티오피아", emoji:"✝️", lat:12.0317, lon:39.0475, yaw:0},
   {id:"zimbabwe", name:"그레이트 짐바브웨 유적", country:"짐바브웨", emoji:"🪨", lat:-20.2674, lon:30.9338, rr:0.55, yaw:0},
+  {id:"itchan", name:"히바 이찬칼라", country:"우즈베키스탄", emoji:"🕌", lat:41.3786, lon:60.3586, rr:0.6, yaw:0},
   {id:"hassan2", name:"하산 2세 모스크", country:"모로코", emoji:"🕌", lat:33.6086, lon:-7.6327, rr:0.5, yaw:-30},
   {id:"robben", name:"로벤섬", country:"남아프리카 공화국", emoji:"🏝️", lat:-33.8076, lon:18.3712, yaw:0, island:1},
   {id:"liberty", name:"자유의 여신상", country:"미국", emoji:"🗽", lat:40.6892, lon:-74.0445, yaw:0, island:1},
@@ -1939,6 +1940,50 @@ const LMB = (() => {
       const st = P(g, new THREE.ExtrudeGeometry(star, { depth: 0.02, bevelEnabled: false }), '#e0302a', tx, 2.07, tz); st.material = st.material.clone(); st.material.emissive = new THREE.Color('#c01818'); st.material.emissiveIntensity = 0.5;
       for (const [x0, z0, x1, z1] of [[-1.8, -0.9, tx - 0.18, -0.9], [tx + 0.18, -0.9, 1.8, -0.9]]) { const L = x1 - x0; P(g, box(L, 0.35, 0.14), BR, (x0 + x1) / 2, 0.18, z0); for (let i = 0; i < Math.floor(L / 0.12); i++) { const x = x0 + 0.06 + i * 0.12; P(g, box(0.07, 0.08, 0.14), BR, x, 0.39, z0); P(g, box(0.025, 0.04, 0.14), CB, x, 0.43, z0); } }
       P(g, box(0.5, 0.12, 0.3), '#5a2a22', 0.3, 0.06, -0.6); P(g, box(0.36, 0.1, 0.22), '#4a2018', 0.3, 0.17, -0.6); P(g, box(0.22, 0.08, 0.14), '#3a1812', 0.3, 0.26, -0.6);
+    },
+    itchan(g) {
+      // 히바 이찬칼라: 진흙 벽돌의 두꺼운 성벽(위로 갈수록 좁아지고 톱니 모양), 미완성으로 남은 굵고 짧은 칼타 미노르 첨탑
+      // (청록·흰 체크무늬와 글씨 띠의 타일), 높고 가느다란 이슬람 호자 첨탑, 둥근 두 탑 꼭대기에 청록 지그재그 타일 돔을 얹은 성문,
+      // 파란 타일 틀의 아치 정문(피시타크)을 가진 무함마드 아민 칸 마드라사, 흙빛 작은 돔 집들
+      const MUD = '#d9b98c', MUDD = '#c7a274', BRK = '#d6b27a', TQ = '#2aa3b8', DB = '#2c4f9e';
+      const tex = (draw, rep) => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const c = cv.getContext('2d'); draw(c); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(rep || 1, 1); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }); };
+      const checker = (a, b, n) => tex((c) => { c.fillStyle = a; c.fillRect(0, 0, 128, 64); c.fillStyle = b; const w = 128 / n; for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) c.fillRect(i * w, j * 16, w, 16); }, 6);
+      const zig = tex((c) => { c.fillStyle = '#f4f4ef'; c.fillRect(0, 0, 128, 64); c.strokeStyle = '#1f7f99'; c.lineWidth = 6; for (let r = 0; r < 4; r++) { c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(i * 16, r * 16 + (i % 2 ? 4 : 12)); c.stroke(); } }, 3);
+      const callig = tex((c) => { c.fillStyle = DB; c.fillRect(0, 0, 128, 64); c.fillStyle = '#ffffff'; c.fillRect(0, 4, 128, 4); c.fillRect(0, 56, 128, 4); for (let i = 0; i < 24; i++) { c.fillRect(i * 5.3 + 1, 18 + (i % 3) * 4, 2, 28 - (i % 3) * 8); c.fillRect(i * 5.3, 38, 5, 2); } }, 5);
+      const plain = (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 });
+      // 바닥(포석 광장)
+      P(g, box(4.4, 0.03, 3.6), '#e6dccb', 0, 0.015, 0);
+      // 칼타 미노르: 굵게 위로 좁아지는 미완성 첨탑
+      const kx = -0.35, kz = -0.35, KH = 1.9, R0 = 0.5, R1 = 0.36;
+      const bands = [[0.12, plain('#2e8fa8')], [0.16, checker('#2a8fb0', '#cfe6ea', 12)], [0.04, plain('#1d5f8a')], [0.16, checker('#3fb0b8', '#d6e8ea', 12)], [0.04, plain('#c89a5a')], [0.16, checker('#2a7fb5', '#d6e8ea', 12)], [0.04, plain('#1d5f8a')], [0.1, plain('#2aa3b8')], [0.07, callig], [0.11, plain('#2797b4')]];
+      let y = 0.02; const tot = bands.reduce((a, b) => a + b[0], 0);
+      for (const [f, m] of bands) { const h = KH * f / tot, r0 = R0 - (R0 - R1) * (y / KH), r1 = R0 - (R0 - R1) * ((y + h) / KH); PM(g, new THREE.CylinderGeometry(r1, r0, h, 28), m, kx, y + h / 2, kz); y += h; }
+      P(g, cyl(R1 + 0.01, R1 + 0.01, 0.03, 28), '#e9f3f2', kx, y, kz); P(g, cyl(R1 - 0.03, R1 - 0.03, 0.02, 28), '#1d5f8a', kx, y + 0.02, kz);
+      // 이슬람 호자 첨탑(뒤쪽, 가늘고 높음)
+      const ix = 1.2, iz = -1.3; for (let i = 0; i < 9; i++) { const h = 0.3, r0 = 0.2 - i * 0.012, r1 = 0.2 - (i + 1) * 0.012; PM(g, new THREE.CylinderGeometry(r1, r0, h, 16), i % 2 ? plain(BRK) : checker('#2a8fb0', '#f2f2ea', 8), ix, 0.15 + i * h, iz); }
+      P(g, cyl(0.14, 0.11, 0.18, 12), BRK, ix, 2.85, iz); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; P(g, box(0.04, 0.1, 0.01), '#4a3a28', ix + Math.cos(a) * 0.14, 2.86, iz + Math.sin(a) * 0.14, { r: [0, -a + Math.PI / 2, 0] }); }
+      P(g, sph(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), TQ, ix, 2.94, iz); P(g, cyl(0.008, 0.008, 0.12, 4), GOLD, ix, 3.1, iz);
+      // 성벽(앞쪽 오른편): 아래가 두껍고 위로 좁아지는 흙벽 + 톱니
+      const wall = (x0, x1, z, h) => { const L = x1 - x0; const sh = new THREE.Shape(); sh.moveTo(-0.22, 0); sh.lineTo(0.22, 0); sh.lineTo(0.07, h); sh.lineTo(-0.07, h); sh.lineTo(-0.22, 0); P(g, new THREE.ExtrudeGeometry(sh, { depth: L, bevelEnabled: false }).rotateY(Math.PI / 2), MUD, x0, 0, z); for (let i = 0; i < Math.floor(L / 0.11); i++) P(g, box(0.06, 0.07, 0.14), MUDD, x0 + 0.06 + i * 0.11, h + 0.035, z); };
+      wall(-0.1, 1.55, 0.45, 0.75);
+      // 성문(두 원통 탑 + 청록 지그재그 타일 돔 + 아치 문)
+      const gx = 1.95, gz = 0.6;
+      for (const sx of [-1, 1]) { const x = gx + sx * 0.32; P(g, cyl(0.17, 0.2, 1.0, 16), BRK, x, 0.5, gz); for (let k = 0; k < 4; k++) P(g, cyl(0.2 - k * 0.007, 0.2 - k * 0.007, 0.02, 16), MUDD, x, 0.25 + k * 0.2, gz);
+        P(g, cyl(0.19, 0.17, 0.15, 16), BRK, x, 1.08, gz); for (let k = 0; k < 5; k++) { const a = Math.PI / 2 + (k - 2) * 0.5; P(g, box(0.05, 0.1, 0.01), '#4a3a28', x + Math.cos(a) * 0.19, 1.08, gz + Math.sin(a) * 0.19, { r: [0, -a + Math.PI / 2, 0] }); }
+        PM(g, new THREE.CylinderGeometry(0.17, 0.17, 0.26, 16), zig, x, 1.29, gz); P(g, sph(0.17, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), TQ, x, 1.42, gz, { s: [1, 1.25, 1] }); }
+      P(g, box(0.5, 1.0, 0.36), BRK, gx, 0.5, gz - 0.02); P(g, box(0.56, 0.07, 0.38), MUDD, gx, 1.03, gz - 0.02);
+      const arch = (w, h) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(-w / 2, h * 0.62); sh.quadraticCurveTo(-w / 2, h * 0.9, 0, h); sh.quadraticCurveTo(w / 2, h * 0.9, w / 2, h * 0.62); sh.lineTo(w / 2, 0); sh.lineTo(-w / 2, 0); return new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false }); };
+      P(g, arch(0.26, 0.6), '#5a3e26', gx, 0.0, gz + 0.16);
+      // 마드라사(왼쪽 뒤): 2층 아치 회랑 벽 + 파란 타일 틀의 높은 정문 + 모서리 작은 첨탑
+      const mx = -1.45, mz = -0.9;
+      P(g, box(1.5, 0.75, 0.9), BRK, mx, 0.38, mz); for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) P(g, arch(0.14, 0.26), i % 2 ? '#3a5a8a' : '#e8e0cc', mx - 0.63 + i * 0.25, 0.08 + r * 0.34, mz + 0.45);
+      for (const sx of [-1, 1]) { const x = mx + sx * 0.78; P(g, cyl(0.07, 0.09, 0.95, 10), BRK, x, 0.48, mz + 0.45); PM(g, new THREE.CylinderGeometry(0.075, 0.075, 0.14, 10), checker('#2a8fb0', '#f2f2ea', 6), x, 0.9, mz + 0.45); P(g, sph(0.075, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), TQ, x, 0.97, mz + 0.45, { s: [1, 1.3, 1] }); }
+      const px = mx + 1.05; P(g, box(0.6, 1.15, 0.3), BRK, px, 0.58, mz + 0.35); P(g, box(0.5, 1.0, 0.02), DB, px, 0.55, mz + 0.51); P(g, box(0.42, 0.06, 0.02), '#f2f2ea', px, 0.98, mz + 0.525); P(g, arch(0.3, 0.72), '#1d2f55', px, 0.06, mz + 0.52); P(g, arch(0.22, 0.6), '#3a2a1a', px, 0.06, mz + 0.535);
+      P(g, sph(0.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), MUD, mx - 0.3, 0.75, mz - 0.1);
+      // 흙빛 작은 돔 집과 기와 없는 평지붕 집들
+      P(g, box(0.7, 0.35, 0.45), BRK, 0.75, 0.18, 1.05); for (const x of [0.58, 0.92]) P(g, sph(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), MUD, x, 0.35, 1.05);
+      P(g, box(1.3, 0.45, 0.55), BRK, -1.2, 0.23, 1.0); for (let i = 0; i < 6; i++) P(g, box(0.07, 0.09, 0.07), MUDD, -1.78 + i * 0.23, 0.5, 1.27); for (let i = 0; i < 3; i++) P(g, box(0.14, 0.17, 0.01), '#7a5232', -1.55 + i * 0.35, 0.22, 1.28);
+      for (let i = 0; i < 4; i++) P(g, box(0.18, 0.13, 0.01), ['#c8453a', '#e6c06a', '#b8342e', '#efe0b0'][i], -1.6 + i * 0.22, 0.08, 1.4);
     },
     giza(g) {
       // 기자: 쿠푸(가장 큼)·카프레(꼭대기에 매끈한 흰 마감돌이 남음)·멘카우레 세 피라미드가 대각선으로 늘어서고,
