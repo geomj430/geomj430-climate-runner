@@ -456,6 +456,7 @@ const HUMAN_LANDMARKS = [
   {id:"djenne", name:"젠네 대모스크", country:"말리", emoji:"🕌", lat:13.9052, lon:-4.5551, rr:0.55, yaw:0},
   {id:"lalibela", name:"랄리벨라 암굴 교회", country:"에티오피아", emoji:"✝️", lat:12.0317, lon:39.0475, yaw:0},
   {id:"zimbabwe", name:"그레이트 짐바브웨 유적", country:"짐바브웨", emoji:"🪨", lat:-20.2674, lon:30.9338, rr:0.55, yaw:0},
+  {id:"potala", name:"포탈라궁", country:"중국(티베트)", emoji:"🏯", lat:29.6578, lon:91.1169, rr:0.6, yaw:0},
   {id:"itchan", name:"히바 이찬칼라", country:"우즈베키스탄", emoji:"🕌", lat:41.3786, lon:60.3586, rr:0.6, yaw:0},
   {id:"hassan2", name:"하산 2세 모스크", country:"모로코", emoji:"🕌", lat:33.6086, lon:-7.6327, rr:0.5, yaw:-30},
   {id:"robben", name:"로벤섬", country:"남아프리카 공화국", emoji:"🏝️", lat:-33.8076, lon:18.3712, yaw:0, island:1},
@@ -1984,6 +1985,43 @@ const LMB = (() => {
       P(g, box(0.7, 0.35, 0.45), BRK, 0.75, 0.18, 1.05); for (const x of [0.58, 0.92]) P(g, sph(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), MUD, x, 0.35, 1.05);
       P(g, box(1.3, 0.45, 0.55), BRK, -1.2, 0.23, 1.0); for (let i = 0; i < 6; i++) P(g, box(0.07, 0.09, 0.07), MUDD, -1.78 + i * 0.23, 0.5, 1.27); for (let i = 0; i < 3; i++) P(g, box(0.14, 0.17, 0.01), '#7a5232', -1.55 + i * 0.35, 0.22, 1.28);
       for (let i = 0; i < 4; i++) P(g, box(0.18, 0.13, 0.01), ['#c8453a', '#e6c06a', '#b8342e', '#efe0b0'][i], -1.6 + i * 0.22, 0.08, 1.4);
+    },
+    potala(g) {
+      // 포탈라궁: 라싸의 붉은 언덕(마르포리) 위에 아래가 넓고 위로 좁아지는 흰 벽의 백궁이 층층이 들어서고,
+      // 가운데 가장 높은 곳에 진홍색 홍궁(꼭대기에 짙은 갈색 띠), 그 위 금빛 지붕들, 언덕을 지그재그로 오르는 흰 계단, 앞의 연못과 나무
+      const winTex = (bg, n, m) => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = bg; c.fillRect(0, 0, 128, 128); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const x = (i + 0.5) * 128 / n, y = (j + 0.5) * 128 / m, w = 128 / n * 0.42, h = 128 / m * 0.5; c.fillStyle = '#1c1612'; c.beginPath(); c.moveTo(x - w * 0.75, y + h / 2); c.lineTo(x + w * 0.75, y + h / 2); c.lineTo(x + w / 2, y - h / 2); c.lineTo(x - w / 2, y - h / 2); c.fill(); c.fillStyle = '#5a3a24'; c.fillRect(x - w * 0.55, y - h / 2 - 3, w * 1.1, 3); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); };
+      const WH = '#f3efe6', RED = '#9c2f2a', PEN = '#5a2e22', GOLDR = '#e0b03c';
+      // 경사진 벽(위로 좁아짐) 블록: 창문 무늬 옆면 + 평평한 지붕
+      const block = (x, y, z, w, h, d, mat, top) => { const geo = new THREE.BoxGeometry(w, h, d); const pos = geo.attributes.position; for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 0) { pos.setX(i, pos.getX(i) * 0.93); pos.setZ(i, pos.getZ(i) * 0.9); } geo.computeVertexNormals(); PM(g, geo, mat, x, y + h / 2, z); P(g, box(w * 0.95, 0.03, d * 0.92), top || '#e8e2d2', x, y + h + 0.015, z); P(g, box(w * 0.94, 0.04, 0.01), PEN, x, y + h - 0.03, z + d * 0.45 + 0.005); };
+      // 연못과 둔치
+      P(g, box(4.8, 0.06, 1.0), '#5c8fb0', 0, 0.03, 1.8); P(g, box(4.6, 0.04, 0.12), '#cfc8b8', 0, 0.02, 1.27);
+      for (let i = 0; i < 9; i++) { const x = -2.0 + i * 0.5; P(g, cyl(0.02, 0.03, 0.18, 5), '#6b4a2e', x, 0.09, 1.1); P(g, G.ball(0.15, 0), i % 3 === 1 ? '#d6a83a' : '#6f9a4a', x, 0.3, 1.1); }
+      // 마르포리 언덕
+      P(g, cyl(1.5, 2.3, 0.8, 9), '#8f7a62', 0, 0.4, -0.45, { s: [1.2, 1, 0.7] }); P(g, cyl(1.25, 1.5, 0.08, 9), '#7f8a55', 0, 0.8, -0.45, { s: [1.2, 1, 0.7] });
+      for (const [x, z] of [[-1.7, 0.3], [-1.1, 0.55], [1.5, 0.35], [0.9, 0.6], [-0.4, 0.75]]) P(g, G.dode(0.32), '#7d9a52', x, 0.25, z, { s: [1, 0.6, 1] });
+      // 아래쪽 흰 담과 지그재그 계단
+      const wM = winTex(WH, 10, 3);
+      block(0, 0.02, 0.95, 3.6, 0.28, 0.12, wM); for (const sx of [-1, 1]) block(sx * 1.85, 0.02, 0.6, 0.35, 0.4, 0.4, winTex(WH, 3, 3));
+      const stair = (x0, y0, z0, x1, y1, z1) => { const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, hz = Math.hypot(dx, dz); const sg = new THREE.Group(); sg.position.set((x0 + x1) / 2, (y0 + y1) / 2 + 0.03, (z0 + z1) / 2); sg.rotation.y = Math.atan2(dx, dz); g.add(sg); P(sg, box(0.1, 0.05, Math.hypot(hz, dy)), WH, 0, 0, 0, { r: [-Math.atan2(dy, hz), 0, 0] }); };
+      stair(-1.75, 0.3, 0.85, -0.7, 0.55, 0.62); stair(-0.7, 0.55, 0.62, -1.55, 0.75, 0.45); stair(1.75, 0.3, 0.85, 0.7, 0.55, 0.62); stair(0.7, 0.55, 0.62, 1.55, 0.75, 0.45);
+      const n0 = g.children.length;
+      // 백궁(동·서 양쪽으로 층층이)
+      const bM = winTex(WH, 8, 4), bM2 = winTex(WH, 6, 3);
+      block(-1.15, 0.9, -0.1, 1.0, 0.55, 0.7, bM); block(1.15, 0.9, -0.1, 1.0, 0.55, 0.7, bM);
+      block(-1.0, 1.45, -0.2, 0.75, 0.38, 0.55, bM2); block(1.05, 1.45, -0.2, 0.8, 0.45, 0.55, bM2);
+      block(-0.45, 1.0, -0.3, 0.6, 0.7, 0.8, bM); block(0.5, 1.0, -0.3, 0.6, 0.7, 0.8, bM);
+      block(1.5, 1.9, -0.3, 0.4, 0.3, 0.4, bM2); block(-1.4, 1.83, -0.3, 0.35, 0.25, 0.4, bM2);
+      // 홍궁(가운데, 가장 높음)
+      const rM = winTex(RED, 7, 5);
+      block(0, 1.6, -0.45, 1.05, 0.85, 0.8, rM, '#e8e2d2');
+      P(g, box(1.0, 0.14, 0.78), PEN, 0, 2.38, -0.45); P(g, box(1.02, 0.03, 0.8), WH, 0, 2.46, -0.45);
+      for (const sx of [-1, 1]) block(sx * 0.62, 1.6, -0.4, 0.22, 0.75, 0.7, winTex(WH, 2, 5));
+      for (let i = 0; i < 5; i++) P(g, cyl(0.025, 0.025, 0.08, 6), GOLDR, -0.4 + i * 0.2, 2.52, -0.06);
+      // 금빛 지붕(중국식 처마의 작은 전각)
+      const goldRoof = (x, z, w) => { P(g, box(w * 0.8, 0.1, w * 0.8), RED, x, 2.52, z); P(g, cone(w * 0.75, w * 0.4, 4), GOLDR, x, 2.57 + w * 0.2, z, { r: [0, Math.PI / 4, 0] }); P(g, cyl(0.02, 0.04, 0.12, 6), GOLDR, x, 2.63 + w * 0.4, z); };
+      goldRoof(-0.25, -0.6, 0.32); goldRoof(0.2, -0.55, 0.3); goldRoof(0.35, -0.25, 0.22); goldRoof(-0.38, -0.25, 0.2);
+      for (const sx of [-1, 1]) P(g, cyl(0.03, 0.05, 0.16, 8), GOLDR, sx * 0.5, 2.56, -0.08);
+      for (let i = n0; i < g.children.length; i++) { const c = g.children[i]; c.position.y -= 0.42; c.position.x *= 1.05; c.scale.x *= 1.05; }
     },
     giza(g) {
       // 기자: 쿠푸(가장 큼)·카프레(꼭대기에 매끈한 흰 마감돌이 남음)·멘카우레 세 피라미드가 대각선으로 늘어서고,
