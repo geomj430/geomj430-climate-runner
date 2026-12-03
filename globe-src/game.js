@@ -837,7 +837,7 @@ cp(body, new THREE.CylinderGeometry(0.11, 0.162, 0.06, 28, 1, true, 0.36, Math.P
 cp(body, new THREE.CylinderGeometry(0.1, 0.105, 0.075, 28, 1, true, 0.6, Math.PI * 2 - 1.2), vestM, 0, 0.86, 0);
 for (const s of [1, -1]) {
   for (const [y, w, h] of [[0.68, 0.065, 0.06], [0.52, 0.085, 0.085]]) {
-    const a = 0.7 * s, x = Math.sin(a) * 0.178, z = Math.cos(a) * 0.178 - (y < 0.6 ? -0.006 : 0);
+    const a = 0.6 * s, x = Math.sin(a) * 0.178, z = Math.cos(a) * 0.178 - (y < 0.6 ? -0.006 : 0);
     cp(body, RBOX(w, h, 0.022, 0.008), VESTD, x, y, z, { r: [0, a, 0] });
     cp(body, RBOX(w + 0.008, 0.026, 0.026, 0.009), VEST, x + Math.sin(a) * 0.004, y + h / 2 - 0.006, z + Math.cos(a) * 0.004, { r: [0, a, 0] });
     cp(body, SPH(0.007), '#55704c', x + Math.sin(a) * 0.017, y + h / 2 - 0.014, z + Math.cos(a) * 0.017);
@@ -845,8 +845,12 @@ for (const s of [1, -1]) {
   cp(body, CAP(0.009, 0.32), VESTD, Math.sin(0.36 * s) * 0.17, 0.6, Math.cos(0.36 * s) * 0.17);
 }
 cp(body, CYL(0.18, 0.182, 0.02), VESTD, 0, 0.425, 0);
-// 배낭 멜빵(어깨 넘어 앞으로)
-for (const s of [1, -1]) { cp(body, RBOX(0.048, 0.24, 0.025, 0.011), PACK, 0.1 * s, 0.66, 0.155, { r: [-0.1, 0, 0] }); cp(body, RBOX(0.048, 0.025, 0.2, 0.011), PACK, 0.1 * s, 0.8, 0.04, { r: [0.25, 0, 0] }); }
+// 배낭 멜빵: 조끼 겉면을 따라 휘어지며 가슴 주머니 바깥쪽(겨드랑이 쪽)으로 내려가고, 어깨 위로 넘어 뒤로 이어져요
+for (const s of [1, -1]) {
+  const ac = 1.02 * s; const st = new THREE.Mesh(new THREE.CylinderGeometry(0.192, 0.196, 0.24, 30, 1, true, ac - 0.15, 0.3), clay(PACK)); st.material = st.material.clone(); st.material.side = THREE.DoubleSide; st.position.y = 0.64; st.castShadow = true; body.add(st);
+  cp(body, new THREE.TorusGeometry(0.105, 0.022, 8, 20, Math.PI * 1.05), PACK, 0.135 * s, 0.75, -0.01, { r: [0, Math.PI / 2, -0.02], s: [1, 0.9, 1.2] });
+  cp(body, RBOX(0.05, 0.03, 0.022, 0.008), PACKD, Math.sin(ac) * 0.198, 0.58, Math.cos(ac) * 0.198, { r: [0, ac, 0] });
+}
 // 배낭: 둥근 몸통, 위 덮개와 버클 끈 두 줄, 큰 앞 주머니, 옆 주머니(왼쪽 나침반·오른쪽 빨간 물병), 위에 가로로 얹은 주황 침낭
 const pack = new THREE.Group(); pack.position.set(0, 0.64, -0.21); body.add(pack);
 cp(pack, RBOX(0.32, 0.42, 0.19, 0.085), PACK, 0, 0.0, -0.04);
@@ -879,30 +883,36 @@ cp(head, new THREE.TorusGeometry(0.032, 0.007, 6, 14, Math.PI * 0.7), '#5a3a34',
 cp(head, SPH(0.017), '#eab493', 0, -0.055, 0.275);
 // 머리카락: 풍성한 갈색 머리, 가운데 가르마에서 양옆으로 넘긴 앞머리, 귀 앞으로 볼까지 내려오는 옆머리,
 // 뒤통수 높이 묶은 포니테일(머리끈)이 위로 솟았다가 뒤로 휘어 내려와요
-const hair = new THREE.Group(); hair.scale.setScalar(1.04); head.add(hair);
+const hair = new THREE.Group(); head.add(hair);
 const hs = (a, b, r0, r1, c = HAIR) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(); const m = cp(hair, new THREE.CapsuleGeometry((r0 + r1) / 2, L, 6, 12), c, 0, 0, 0); m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m; };
-cp(hair, SPH(0.298, 0, Math.PI * 0.36), HAIR, 0, 0.0, -0.005);
-cp(hair, SPH(0.294, Math.PI * 0.2, Math.PI * 0.52, Math.PI * 1.02, Math.PI * 0.96), HAIR, 0, -0.005, -0.01);
-cp(hair, SPH(0.012), HAIRD, 0, 0.3, 0.02);
-for (const s of [1, -1]) {
-  // 가르마에서 옆으로 쓸어 넘긴 넓은 앞머리
-  cp(hair, SPH(0.15), HAIR, 0.105 * s, 0.155, 0.205, { r: [0.35, 0.45 * s, -0.5 * s], s: [1.15, 0.42, 0.4] });
-  cp(hair, SPH(0.1), HAIRD, 0.175 * s, 0.085, 0.19, { r: [0.2, 0.8 * s, -0.95 * s], s: [1.0, 0.35, 0.4] });
-  // 귀 앞으로 볼까지 내려오는 옆머리
-  cp(hair, SPH(0.1), HAIR, 0.228 * s, -0.04, 0.13, { r: [0, 0.6 * s, 0.05 * s], s: [0.38, 1.45, 0.55] });
-  // 옆·뒤 볼륨
-  cp(hair, SPH(0.12), HAIR, 0.2 * s, 0.03, -0.08, { s: [0.62, 1.05, 1.15] });
-}
+// 하나로 이어진 머리 껍질: 방향마다 머리카락이 내려오는 높이(헤어라인)를 정해 빚었어요.
+// 가르마 아래로 이마가 살짝 보이고, 앞머리는 눈썹 위까지 비스듬히 덮고, 옆머리는 볼까지, 귀는 드러나고, 뒤는 목덜미까지
+{ const HL = [[0, 0.3], [0.04, 0.34], [0.1, 0.42], [0.18, 0.47], [0.26, 0.52], [0.31, 0.64], [0.36, 0.71], [0.41, 0.66], [0.46, 0.5], [0.52, 0.46], [0.6, 0.52], [0.72, 0.67], [1.0, 0.72]];
+  const hl = (ph) => { const u = Math.abs(ph) / Math.PI; for (let i = 1; i < HL.length; i++) if (u <= HL[i][0]) { const t = (u - HL[i - 1][0]) / (HL[i][0] - HL[i - 1][0]), e = t * t * (3 - 2 * t); return (HL[i - 1][1] + (HL[i][1] - HL[i - 1][1]) * e) * Math.PI; } return HL[HL.length - 1][1] * Math.PI; };
+  const NP = 96, NT = 30, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color('#6e4e44');
+  for (let j = 0; j <= NT + 1; j++) for (let i = 0; i < NP; i++) {
+    const ph = (i / NP) * Math.PI * 2 - Math.PI, tm = hl(ph), t = Math.min(j, NT) / NT, th = t * tm, side = Math.sign(ph) || 1;
+    const sweep = Math.sin((ph + side * th * 0.9) * 13) * 0.5 + 0.5;
+    let r = 0.291 + 0.016 * Math.sin(Math.min(1, th / 1.2) * Math.PI * 0.9) + 0.01 * (1 - Math.cos(ph)) * 0.5 * (th < 1.6 ? 1 : 0.5);
+    r -= 0.004 * sweep * Math.min(1, th * 2);
+    r -= 0.012 * Math.exp(-Math.pow(ph / 0.06, 2)) * Math.max(0, 1 - th / 1.0);
+    r += 0.012 * Math.pow(t, 3);
+    if (j === NT + 1) r = 0.272;
+    const st = Math.sin(th), x = st * Math.sin(ph) * r, y = Math.cos(th) * r, z = st * Math.cos(ph) * r * 0.97;
+    pos.push(x, y, z); const c = cA.clone().lerp(cB, sweep * 0.35 + t * 0.15).lerp(cL, Math.max(0, 1 - th * 1.6) * 0.25); col.push(c.r, c.g, c.b); }
+  for (let j = 0; j <= NT; j++) for (let i = 0; i < NP; i++) { const a = j * NP + i, b = j * NP + (i + 1) % NP; idx.push(a, a + NP, b, b, a + NP, b + NP); }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.setIndex(idx); hg.computeVertexNormals();
+  const hm = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })); hm.castShadow = true; hair.add(hm); }
 // 포니테일: 머리끈에서 위로 솟았다가 뒤로 둥글게 휘어 내려오는 굵은 다발 + 끝의 갈라진 가닥
 const ptPts = [[0, 0.2, -0.27, 0.072], [0, 0.245, -0.34, 0.082], [0, 0.21, -0.405, 0.08], [0, 0.12, -0.43, 0.07], [0, 0.02, -0.415, 0.056], [0, -0.07, -0.385, 0.042], [0, -0.13, -0.35, 0.03]];
 { const curve = new THREE.CatmullRomCurve3(ptPts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), N = 28, M = 14, fr = curve.computeFrenetFrames(N, false), pos = [], idx = [];
   for (let i = 0; i <= N; i++) { const t = i / N, c = curve.getPointAt(t), k = t * (ptPts.length - 1), k0 = Math.min(ptPts.length - 2, Math.floor(k)), r = ptPts[k0][3] + (ptPts[k0 + 1][3] - ptPts[k0][3]) * (k - k0);
-    for (let j = 0; j < M; j++) { const a = j / M * Math.PI * 2, rr = r * (1 + 0.08 * Math.sin(a * 4 + t * 6)); pos.push(c.x + (fr.normals[i].x * Math.cos(a) + fr.binormals[i].x * Math.sin(a)) * rr * 1.15, c.y + (fr.normals[i].y * Math.cos(a) + fr.binormals[i].y * Math.sin(a)) * rr, c.z + (fr.normals[i].z * Math.cos(a) + fr.binormals[i].z * Math.sin(a)) * rr); } }
+    for (let j = 0; j < M; j++) { const a = j / M * Math.PI * 2, rr = r * (1 + 0.04 * Math.sin(a * 5 + t * 4)); pos.push(c.x + (fr.normals[i].x * Math.cos(a) + fr.binormals[i].x * Math.sin(a)) * rr * 1.15, c.y + (fr.normals[i].y * Math.cos(a) + fr.binormals[i].y * Math.sin(a)) * rr, c.z + (fr.normals[i].z * Math.cos(a) + fr.binormals[i].z * Math.sin(a)) * rr); } }
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M; idx.push(a, b, a + M, b, b + M, a + M); }
   const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.setIndex(idx); tg.computeVertexNormals(); cp(hair, tg, HAIR);
   cp(hair, SPH(ptPts[0][3]), HAIR, ptPts[0][0], ptPts[0][1], ptPts[0][2]); }
 for (const [dx, dz, c] of [[0.035, 0.0, HAIRD], [-0.035, 0.0, HAIR], [0.0, -0.03, HAIRD]]) hs([dx * 0.5, -0.06, -0.39 + dz], [dx * 1.5, -0.16, -0.42 + dz * 2], 0.026, 0.008, c);
-hs([0.04, 0.1, -0.44], [0.08, 0.03, -0.47], 0.028, 0.01, HAIRD); hs([-0.04, 0.17, -0.43], [-0.08, 0.1, -0.47], 0.026, 0.01);
+
 cp(hair, new THREE.TorusGeometry(0.074, 0.024, 8, 18), '#b08a6c', 0, 0.225, -0.3, { r: [0.75, 0, 0] });
 
 // 배
