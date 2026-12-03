@@ -172,7 +172,8 @@ const GEO_PEAKS = [
 // island: 섬에 있어 바다 위 섬 받침에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
 const HUMAN_LANDMARKS = [
   {id:"gyeongbok", name:"경복궁", country:"대한민국", emoji:"🏯", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
-  {id:"greatwall", name:"만리장성", country:"중국", emoji:"🧱", lat:40.4319, lon:116.5704, rr:0.6, yaw:20},
+  {id:"forbidden", name:"자금성", country:"중국", emoji:"🏯", lat:39.9163, lon:116.3972, rr:0.55, yaw:0},
+  {id:"leshan", name:"러산 대불", country:"중국", emoji:"🗿", lat:29.5446, lon:103.773, rr:0.45, yaw:0},
   {id:"fushimi", name:"후시미 이나리 신사", country:"일본", emoji:"⛩️", lat:34.9671, lon:135.7727, yaw:0},
   {id:"tajmahal", name:"타지마할", country:"인도", emoji:"🕌", lat:27.1751, lon:78.0421, yaw:0},
   {id:"angkor", name:"앙코르와트", country:"캄보디아", emoji:"🛕", lat:13.4125, lon:103.867, yaw:0},
