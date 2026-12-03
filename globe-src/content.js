@@ -197,6 +197,7 @@ const HUMAN_LANDMARKS = [
   {id:"liberty", name:"자유의 여신상", country:"미국", emoji:"🗽", lat:40.6892, lon:-74.0445, yaw:0, island:1},
   {id:"goldengate", name:"금문교", country:"미국", emoji:"🌉", lat:37.8199, lon:-122.4783, rr:0.5, yaw:0, water:1},
   {id:"whitehouse", name:"백악관", country:"미국", emoji:"🏛️", lat:38.8977, lon:-77.0365, rr:0.55, yaw:0},
+  {id:"frontenac", name:"샤토 프롱트낙 호텔", country:"캐나다", emoji:"🏰", lat:46.8122, lon:-71.2054, rr:0.5, yaw:0},
   {id:"cntower", name:"CN 타워", country:"캐나다", emoji:"🗼", lat:43.6426, lon:-79.3871, yaw:0},
   {id:"chichen", name:"치첸이트사", country:"멕시코", emoji:"🔺", lat:20.6843, lon:-88.5678, rr:0.55, yaw:45},
   {id:"panama", name:"파나마 운하", country:"파나마", emoji:"🚢", lat:9.08, lon:-79.68, rr:0.5, yaw:-50},

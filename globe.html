@@ -461,6 +461,7 @@ const HUMAN_LANDMARKS = [
   {id:"liberty", name:"자유의 여신상", country:"미국", emoji:"🗽", lat:40.6892, lon:-74.0445, yaw:0, island:1},
   {id:"goldengate", name:"금문교", country:"미국", emoji:"🌉", lat:37.8199, lon:-122.4783, rr:0.5, yaw:0, water:1},
   {id:"whitehouse", name:"백악관", country:"미국", emoji:"🏛️", lat:38.8977, lon:-77.0365, rr:0.55, yaw:0},
+  {id:"frontenac", name:"샤토 프롱트낙 호텔", country:"캐나다", emoji:"🏰", lat:46.8122, lon:-71.2054, rr:0.5, yaw:0},
   {id:"cntower", name:"CN 타워", country:"캐나다", emoji:"🗼", lat:43.6426, lon:-79.3871, yaw:0},
   {id:"chichen", name:"치첸이트사", country:"멕시코", emoji:"🔺", lat:20.6843, lon:-88.5678, rr:0.55, yaw:45},
   {id:"panama", name:"파나마 운하", country:"파나마", emoji:"🚢", lat:9.08, lon:-79.68, rr:0.5, yaw:-50},
@@ -1941,6 +1942,37 @@ const LMB = (() => {
       for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#b22234'; c.fillRect(0, i * 40 / 13, 76, 40 / 13 + 0.5); } c.fillStyle = '#3c3b6e'; c.fillRect(0, 0, 30, 21.5);
       const ft = new THREE.CanvasTexture(cv); ft.colorSpace = THREE.SRGBColorSpace;
       const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.11), new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide })); flag.position.set(0.1, 1.46, -0.1); g.add(flag); anims.push((t) => { flag.rotation.y = Math.sin(t * 2.5) * 0.2; });
+    },
+    frontenac(g) {
+      // 샤토 프롱트낙: 세인트로렌스강 위 절벽의 성 같은 호텔. 붉은 벽돌 몸체, 가운데 높은 사각 탑과 가파른 짙은 지붕,
+      // 초록 구리 지붕을 인 여러 날개와 원뿔 지붕의 둥근 탑, 지붕창(도머), 앞쪽 뒤프랭 테라스 돌벽
+      const BR = '#c96f4e', BRD = '#b05e40', CU = '#5f9a82', CUD = '#4c8270', DARK = '#5a3a32', WIN = '#e8e2d2', STN = '#a9a39a';
+      P(g, box(3.2, 0.5, 2.2), '#8f8a82', 0, 0.25, -0.1); P(g, box(3.3, 0.22, 0.25), STN, 0, 0.11, 1.05); P(g, box(3.3, 0.05, 0.25), '#c9c3b8', 0, 0.24, 1.05);
+      const win = (x, y, z, n, dx, w = 0.05, h = 0.07) => { for (let i = 0; i < n; i++) P(g, box(w, h, 0.01), WIN, x + i * dx, y, z); };
+      const steep = (x, z, w, d, h, y, col) => P(g, T(new THREE.CylinderGeometry(0.12, 0.7071, 1, 4, 1), 0, 0, 0, w, h, d, Math.PI / 4), col, x, y + h / 2, z);
+      const dormers = (x0, z, w, y, n) => { for (let i = 0; i < n; i++) { const x = x0 - w / 2 + (i + 0.5) * w / n; P(g, box(0.07, 0.08, 0.06), BRD, x, y, z); P(g, T(new THREE.ConeGeometry(0.06, 0.08, 4), 0, 0, 0, 1, 1, 1, Math.PI / 4), CUD, x, y + 0.08, z); P(g, box(0.035, 0.05, 0.01), WIN, x, y, z + 0.031); } };
+      const turret = (x, z, r, h, y0) => { P(g, cyl(r, r, h, 12), BR, x, y0 + h / 2, z); for (let k = 0; k < 3; k++) for (let j = 0; j < 4; j++) { const a2 = Math.PI / 2 + (j - 1.5) * 0.45; P(g, box(0.035, 0.06, 0.01), WIN, x + Math.cos(a2) * r, y0 + 0.12 + k * 0.17, z + Math.sin(a2) * r, { r: [0, -a2 + Math.PI / 2, 0] }); } P(g, cone(r * 1.15, r * 3.2, 12), CU, x, y0 + h + r * 1.6, z); P(g, cyl(0.006, 0.006, 0.12, 4), '#333', x, y0 + h + r * 3.2 + 0.06, z); };
+      const y0 = 0.5;
+      // 양옆 날개
+      for (const [x, z, w, d, h] of [[-1.05, 0.25, 0.9, 0.55, 0.55], [1.05, 0.3, 0.85, 0.5, 0.5], [-0.35, 0.55, 0.6, 0.4, 0.45], [0.45, 0.6, 0.55, 0.38, 0.42]]) {
+        P(g, box(w, h, d), BR, x, y0 + h / 2, z); P(g, box(w + 0.02, 0.03, d + 0.02), '#d9c4a8', x, y0 + 0.08, z);
+        for (let r2 = 0; r2 < Math.floor(h / 0.12); r2++) win(x - w / 2 + 0.08, y0 + 0.14 + r2 * 0.12, z + d / 2 + 0.005, Math.floor((w - 0.1) / 0.1), 0.1);
+        steep(x, z, w * 1.02, d * 1.02, 0.34, y0 + h, CU); dormers(x, z + d / 2 - 0.02, w * 0.85, y0 + h + 0.06, Math.floor(w / 0.16));
+      }
+      // 왼쪽 큰 박공 지붕 블록
+      P(g, box(0.45, 0.75, 0.45), BR, -1.25, y0 + 0.38, -0.2); steep(-1.25, -0.2, 0.47, 0.47, 0.5, y0 + 0.75, CU); P(g, box(0.05, 0.25, 0.05), BRD, -1.15, y0 + 1.3, -0.25);
+      // 가운데 높은 탑
+      const tw = 0.6, th = 1.75;
+      P(g, box(tw, th, tw), BR, 0, y0 + th / 2, -0.15);
+      for (let r2 = 0; r2 < 13; r2++) win(-tw / 2 + 0.08, y0 + 0.15 + r2 * 0.12, -0.15 + tw / 2 + 0.005, 5, 0.11, 0.045, 0.065);
+      for (const sx of [-1, 1]) P(g, box(0.05, th, 0.05), BRD, sx * tw / 2, y0 + th / 2, -0.15 + tw / 2);
+      steep(0, -0.15, tw * 1.05, tw * 1.05, 0.6, y0 + th, DARK); dormers(0, -0.15 + tw / 2 - 0.03, tw * 0.8, y0 + th + 0.08, 4);
+      for (const sx of [-1, 1]) { P(g, cone(0.06, 0.3, 8), DARK, sx * 0.27, y0 + th + 0.18, -0.15 + 0.27); P(g, cyl(0.005, 0.005, 0.15, 4), '#333', sx * 0.04, y0 + th + 0.68, -0.15); }
+      P(g, box(0.25, 0.3, 0.25), BR, 0.3, y0 + th - 0.1, -0.5); steep(0.3, -0.5, 0.26, 0.26, 0.25, y0 + th + 0.05, CU);
+      // 둥근 탑(원뿔 지붕)
+      turret(-0.62, 0.78, 0.13, 0.55, y0); turret(0.9, 0.78, 0.14, 0.6, y0); turret(1.45, 0.45, 0.12, 0.5, y0); turret(-1.5, 0.45, 0.11, 0.5, y0);
+      // 지붕 위 작은 첨탑과 굴뚝
+      for (const [x, z] of [[-0.8, 0.25], [0.7, 0.3], [1.3, 0.2]]) P(g, cone(0.035, 0.3, 6), CUD, x, y0 + 0.95, z);
     },
     cntower(g) {
       const c = '#cfcac2';
