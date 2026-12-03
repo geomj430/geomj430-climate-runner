@@ -435,7 +435,7 @@ const GEO_PEAKS = [
 // rr: 둘레에 나무·사구를 두지 않는 반지름(°), yaw: 모형 방향(°, 남쪽이 앞), water: 물 위에 놓는 모형(다리 등)
 // island: 섬에 있어 바다 위 섬 받침에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
 const HUMAN_LANDMARKS = [
-  {id:"gyeongbok", name:"경복궁", country:"대한민국", emoji:"🏯", lat:37.5796, lon:126.977, yaw:0},
+  {id:"gyeongbok", name:"경복궁", country:"대한민국", emoji:"🏯", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
   {id:"greatwall", name:"만리장성", country:"중국", emoji:"🧱", lat:40.4319, lon:116.5704, rr:0.6, yaw:20},
   {id:"fushimi", name:"후시미 이나리 신사", country:"일본", emoji:"⛩️", lat:34.9671, lon:135.7727, yaw:0},
   {id:"tajmahal", name:"타지마할", country:"인도", emoji:"🕌", lat:27.1751, lon:78.0421, yaw:0},
@@ -1566,13 +1566,48 @@ const LMB = (() => {
   const P2 = (g, geo, c, x, y, z, o) => { const m = P(g, geo, c, x, y, z, o); m.material = m.material.clone(); m.material.side = THREE.DoubleSide; m.material.emissive = new THREE.Color('#ffffff'); m.material.emissiveIntensity = 0.35; m.material.flatShading = false; return m; };
   return {
     gyeongbok(g) {
-      P(g, box(2.8, 0.18, 2.0), '#cfc6b4', 0, 0.09, 0); P(g, box(2.0, 0.16, 1.3), '#ddd5c4', 0, 0.26, 0);
-      P(g, box(1.5, 0.5, 0.85), '#efe3c8', 0, 0.59, 0);
-      for (let x = -0.66; x <= 0.67; x += 0.33) P(g, cyl(0.035, 0.035, 0.5, 6), '#b8322a', x, 0.59, 0.45);
-      roof4(g, 2.4, 1.5, 0.32, '#3c3f4a', 0.84); P(g, box(1.0, 0.22, 0.55), '#efe3c8', 0, 1.2, 0); roof4(g, 1.7, 1.05, 0.28, '#3c3f4a', 1.3);
-      P(g, box(1.4, 0.35, 0.3), '#efe3c8', 0, 0.18, 1.35); for (const x of [-0.45, 0, 0.45]) P(g, box(0.22, 0.24, 0.32), '#b8322a', x, 0.12, 1.36);
-      roof4(g, 1.8, 0.55, 0.2, '#3c3f4a', 0.36);
-      for (const [x, z, w, d] of [[0, -1.1, 2.9, 0.08], [-1.45, 0, 0.08, 2.2], [1.45, 0, 0.08, 2.2]]) P(g, box(w, 0.2, d), '#c9b89a', x, 0.1, z);
+      // 근정전 느낌의 2층 전각: 돌 기단과 계단, 붉은 기둥과 초록 창살, 초록 기와 팔작지붕(끝이 들린 처마), 금빛 단청 점
+      const RED = '#a8302a', WALLR = '#c4493b', TILE = '#3f8a66', TILED = '#2f7254', BEIGE = '#efe2c4', STONE = '#d9ccb0';
+      P(g, box(3.2, 0.06, 3.0), '#8fbf5f', 0, 0.03, 0);
+      P(g, box(2.7, 0.3, 2.4), STONE, 0, 0.2, 0); for (let x = -1.2; x <= 1.21; x += 0.4) P(g, box(0.02, 0.28, 0.02), '#c4b696', x, 0.2, 1.21);
+      for (let i = 0; i < 4; i++) P(g, box(0.62, 0.075, 0.12), STONE, 0, 0.06 + i * 0.075, 1.6 - i * 0.1);
+      for (const sx of [-1, 1]) P(g, box(0.08, 0.3, 0.5), '#e6dcc4', sx * 0.35, 0.18, 1.45);
+      // 아래층
+      const y0 = 0.35, h1 = 0.62;
+      P(g, box(1.9, h1, 1.5), WALLR, 0, y0 + h1 / 2, 0); P(g, box(1.94, 0.05, 1.54), BEIGE, 0, y0 + h1 - 0.09, 0);
+      for (const x of [-0.92, -0.46, 0, 0.46, 0.92]) for (const z of [-0.74, 0.74]) { P(g, cyl(0.05, 0.05, h1, 8), RED, x, y0 + h1 / 2, z); P(g, cyl(0.065, 0.065, 0.05, 8), '#cfc6b4', x, y0 + 0.02, z); }
+      for (const z of [-0.46, 0, 0.46]) for (const x of [-0.92, 0.92]) P(g, cyl(0.05, 0.05, h1, 8), RED, x, y0 + h1 / 2, z);
+      for (const x of [-0.69, 0.69, -0.23, 0.23]) { if (Math.abs(x) < 0.3) continue; P(g, box(0.32, 0.34, 0.02), '#5f8f6f', x, y0 + 0.3, 0.755); P(g, box(0.26, 0.28, 0.025), '#e9edd9', x, y0 + 0.3, 0.756); for (const dx of [-0.065, 0, 0.065]) P(g, box(0.012, 0.28, 0.03), '#5f8f6f', x + dx, y0 + 0.3, 0.76); }
+      P(g, box(0.36, 0.34, 0.03), RED, 0, y0 + 0.17, 0.76); P(g, cyl(0.18, 0.18, 0.03, 14, 1), RED, 0, y0 + 0.34, 0.76, { r: [Math.PI / 2, 0, 0] }); P(g, box(0.26, 0.3, 0.035), '#3a2a22', 0, y0 + 0.15, 0.765); P(g, cyl(0.13, 0.13, 0.035, 14, 1), '#3a2a22', 0, y0 + 0.3, 0.765, { r: [Math.PI / 2, 0, 0] });
+      P(g, box(1.98, 0.08, 1.58), '#2f6e58', 0, y0 + h1 - 0.02, 0);
+      for (let i = 0; i < 11; i++) for (const z of [-0.8, 0.8]) P(g, sph(0.022, 6, 4), '#f2c14e', -0.9 + i * 0.18, y0 + h1 - 0.06, z);
+      // 지붕 도우미: 팔작지붕(아래는 네 면 경사, 위는 박공) + 들린 처마 끝 + 기와 골
+      const roof = (w, d, yb, h, eave) => {
+        const rg = new THREE.CylinderGeometry(0.5, 0.7071, 1, 4, 1); rg.rotateY(Math.PI / 4);
+        P(g, rg, TILE, 0, yb + h * 0.32, 0, { s: [w, h * 0.64, d] });
+        P(g, box(w * 0.98, 0.045, d * 0.98), TILED, 0, yb + 0.01, 0);
+        const gw = w * 0.62, gd = d * 0.5, gh = h * 0.55, gy = yb + h * 0.62;
+        const tri = new THREE.CylinderGeometry(1, 1, 1, 3, 1); tri.rotateZ(Math.PI / 2); tri.rotateX(Math.PI / 6);
+        P(g, tri, TILE, 0, gy, 0, { s: [gw, gh * 0.67, gd * 0.58] });
+        for (const sx of [-1, 1]) P(g, T(new THREE.CylinderGeometry(1, 1, 0.02, 3, 1), 0, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2).rotateX(Math.PI / 6), BEIGE, sx * gw / 2, gy, 0, { s: [0.02 / 0.02, gh * 0.6, gd * 0.52] });
+        P(g, box(gw + 0.12, 0.07, 0.09), BEIGE, 0, gy + gh * 0.36, 0);
+        for (const sx of [-1, 1]) P(g, box(0.09, 0.1, 0.09), TILED, sx * (gw / 2 + 0.05), gy + gh * 0.42, 0);
+        for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          P(g, box(0.06, 0.05, 0.34), BEIGE, sx * w * 0.44, yb + 0.06, sz * d * 0.44, { r: [0, sx * sz * Math.PI / 4, 0] });
+          const tip = new THREE.Group(); tip.position.set(sx * (w / 2 - 0.02), yb + 0.03, sz * (d / 2 - 0.02)); tip.rotation.y = Math.atan2(sx, sz); g.add(tip);
+          P(tip, box(0.09, 0.06, 0.26), TILE, 0, 0.04, 0.08, { r: [-0.55, 0, 0] }); P(tip, box(0.07, 0.05, 0.1), TILED, 0, 0.14, 0.2, { r: [-1.0, 0, 0] });
+        }
+        const sl = Math.atan2(h * 0.64, d * 0.2); for (let i = 1; i < 14; i++) { const x = -w * 0.43 + (i / 14) * w * 0.86; for (const sz of [-1, 1]) P(g, box(0.035, 0.035, Math.hypot(h * 0.64, d * 0.2) * 0.98), TILED, x, yb + h * 0.33, sz * (d * 0.25 + 0.012), { r: [sz * -(Math.PI / 2 - sl) * 0 + sz * sl * 1, 0, 0] }); }
+      };
+      roof(2.5, 2.1, y0 + h1 + 0.02, 0.5, 0.06);
+      // 위층
+      const y1 = y0 + h1 + 0.28, h2 = 0.42;
+      P(g, box(1.3, h2, 1.0), WALLR, 0, y1 + h2 / 2, 0); P(g, box(1.42, 0.05, 1.12), BEIGE, 0, y1 + 0.02, 0);
+      for (const x of [-0.63, -0.21, 0.21, 0.63]) for (const z of [-0.5, 0.5]) P(g, cyl(0.04, 0.04, h2, 8), RED, x, y1 + h2 / 2, z);
+      for (const x of [-0.42, 0, 0.42]) { P(g, box(0.26, 0.2, 0.02), '#5f8f6f', x, y1 + 0.22, 0.505); P(g, box(0.2, 0.15, 0.025), '#e9edd9', x, y1 + 0.22, 0.506); }
+      P(g, box(1.36, 0.06, 1.06), '#2f6e58', 0, y1 + h2 - 0.02, 0);
+      for (let i = 0; i < 8; i++) for (const z of [-0.54, 0.54]) P(g, sph(0.02, 6, 4), '#f2c14e', -0.6 + i * 0.17, y1 + h2 - 0.05, z);
+      roof(1.85, 1.5, y1 + h2 + 0.02, 0.6, 0.05);
     },
     greatwall(g) {
       const pts = [[-2.6, 0.3], [-1.6, -0.5], [-0.6, 0.35], [0.5, -0.45], [1.5, 0.4], [2.6, -0.3]];
