@@ -818,12 +818,16 @@ for (const leg of [legL, legR]) {
   cp(shoe, RBOX(0.09, 0.035, 0.03, 0.012), RED, 0, 0.0, -0.105);
 }
 // 팔: 크림색 긴소매 + 손(엄지 포함)
-for (const [arm, s] of [[armL, 1], [armR, -1]]) {
+const elbowL = new THREE.Group(), elbowR = new THREE.Group();
+for (const [arm, el, s] of [[armL, elbowL, 1], [armR, elbowR, -1]]) {
   cp(arm, SPH(0.062), SHIRT, 0, 0, 0);
-  cp(arm, CAP(0.055, 0.2), SHIRT, 0.012 * s, -0.13, 0);
-  cp(arm, CYL(0.057, 0.055, 0.03), '#e3d8c1', 0.015 * s, -0.245, 0);
-  cp(arm, SPH(0.05), SKIN, 0.017 * s, -0.29, 0.005, { s: [0.85, 1.15, 0.95] });
-  cp(arm, CAP(0.016, 0.025), SKIN, -0.02 * s, -0.275, 0.035, { r: [0.3, 0, 0.5 * s] });
+  cp(arm, CAP(0.056, 0.09), SHIRT, 0.006 * s, -0.07, 0);
+  el.position.set(0.01 * s, -0.135, 0); arm.add(el);
+  cp(el, SPH(0.055), SHIRT, 0, 0, 0);
+  cp(el, CAP(0.054, 0.08), SHIRT, 0.003 * s, -0.055, 0);
+  cp(el, CYL(0.057, 0.055, 0.03), '#e3d8c1', 0.005 * s, -0.11, 0);
+  cp(el, SPH(0.05), SKIN, 0.007 * s, -0.155, 0.005, { s: [0.85, 1.15, 0.95] });
+  cp(el, CAP(0.016, 0.025), SKIN, -0.03 * s, -0.14, 0.035, { r: [0.3, 0, 0.5 * s] });
 }
 // 몸통: 짙은 반바지(허벅지 중간까지) + 크림 티셔츠 + 목
 cp(body, CYL(0.155, 0.17, 0.12), SHORTS, 0, 0.47, 0);
@@ -887,7 +891,7 @@ const hair = new THREE.Group(); head.add(hair);
 const hs = (a, b, r0, r1, c = HAIR) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(); const m = cp(hair, new THREE.CapsuleGeometry((r0 + r1) / 2, L, 6, 12), c, 0, 0, 0); m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m; };
 // 하나로 이어진 머리 껍질: 방향마다 머리카락이 내려오는 높이(헤어라인)를 정해 빚었어요.
 // 가르마 아래로 이마가 살짝 보이고, 앞머리는 눈썹 위까지 비스듬히 덮고, 옆머리는 볼까지, 귀는 드러나고, 뒤는 목덜미까지
-{ const HL = [[0, 0.3], [0.04, 0.34], [0.1, 0.42], [0.18, 0.47], [0.26, 0.52], [0.31, 0.64], [0.36, 0.71], [0.41, 0.66], [0.46, 0.5], [0.52, 0.46], [0.6, 0.52], [0.72, 0.67], [1.0, 0.72]];
+{ const HL = [[0, 0.3], [0.04, 0.34], [0.1, 0.42], [0.18, 0.47], [0.26, 0.52], [0.31, 0.64], [0.36, 0.71], [0.41, 0.64], [0.45, 0.55], [0.49, 0.53], [0.53, 0.62], [0.58, 0.72], [0.7, 0.76], [1.0, 0.77]];
   const hl = (ph) => { const u = Math.abs(ph) / Math.PI; for (let i = 1; i < HL.length; i++) if (u <= HL[i][0]) { const t = (u - HL[i - 1][0]) / (HL[i][0] - HL[i - 1][0]), e = t * t * (3 - 2 * t); return (HL[i - 1][1] + (HL[i][1] - HL[i - 1][1]) * e) * Math.PI; } return HL[HL.length - 1][1] * Math.PI; };
   const NP = 96, NT = 30, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color('#6e4e44');
   for (let j = 0; j <= NT + 1; j++) for (let i = 0; i < NP; i++) {
@@ -2132,7 +2136,7 @@ const orbitDir = new THREE.Vector3().copy(P), globeUp = new THREE.Vector3(0, 1, 
 const camF = new THREE.Vector3().copy(F);
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camUp = new THREE.Vector3().copy(P);
 let waypoint = null;          // {dir, name}
-let walkPhase = 0;
+let walkPhase = 0; let holdK = 0;
 const keys = {};
 const joy = { active: false, id: null, x: 0, y: 0, ox: 0, oy: 0 };
 
@@ -2508,7 +2512,11 @@ function step(dt) {
   walkPhase += dt * Math.abs(curSpd) * (run ? 1.7 : 2.0);
   const amp = moving && grounded ? Math.min(1, Math.abs(curSpd) / 4) * 0.65 : 0;
   const sw = Math.sin(walkPhase) * amp;
-  legL.rotation.x = sw; legR.rotation.x = -sw; armL.rotation.x = -sw * 0.8; armR.rotation.x = sw * 0.8;
+  // 가만히 서 있으면 한 손(왼손)으로 가슴 앞 가방끈을 살짝 잡아요
+  holdK += ((!moving && mode === 'walk' && !ballooning ? 1 : 0) - holdK) * Math.min(1, dt * 6);
+  legL.rotation.x = sw; legR.rotation.x = -sw; armR.rotation.x = sw * 0.8;
+  armL.rotation.x = -sw * 0.8 * (1 - holdK) - 0.12 * holdK; armL.rotation.z = -0.05 * holdK;
+  elbowL.rotation.x = -0.15 * (1 - holdK) - 1.75 * holdK; elbowL.rotation.z = -0.75 * holdK; elbowR.rotation.x = -0.15;
   body.position.y = moving && grounded ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
   body.rotation.x += ((moving && run ? 0.14 : 0) - body.rotation.x) * Math.min(1, dt * 8);
   boat.visible = mode === 'boat'; balloon.visible = ballooning;
