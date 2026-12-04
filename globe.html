@@ -1389,14 +1389,18 @@ const hair = new THREE.Group(); head.add(hair);
   for (let j = 0; j <= NT; j++) for (let i = 0; i < NP; i++) { const a = j * NP + i, b = j * NP + (i + 1) % NP; idx.push(a, a + NP, b, b, a + NP, b + NP); }
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.setIndex(idx); hg.computeVertexNormals();
   const hm = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })); hm.castShadow = true; hair.add(hm); }
-// 비대칭 앞머리 볼륨(가르마에서 양옆으로 둥글게 쓸어내림)
-cp(hair, SPH(0.13), HAIR, 0.05, 0.16, 0.2, { r: [0.5, 0.25, -0.35], s: [1.35, 0.42, 0.45] });
-cp(hair, SPH(0.1), HAIR_HI, -0.15, 0.13, 0.2, { r: [0.4, -0.5, 0.5], s: [1.2, 0.42, 0.45] });
+// 비대칭 앞머리: 오른쪽 가르마에서 이마 위로 부드럽게 쓸어내리는 가는 가닥들(머리 표면을 따라 붙어요)
+{ const S = (ph, th, r) => [Math.sin(th) * Math.sin(ph) * r * 1.02, Math.cos(th) * r * 0.98, Math.sin(th) * Math.cos(ph) * r * 0.96];
+  // 가닥을 촘촘히 겹쳐서 한 장으로 이어진 앞머리처럼 보이게(가닥 사이엔 옅은 결만 남아요)
+  for (let k = 0; k <= 15; k++) { const u = k / 15, pe = -1.05 + 2.2 * u, te = 1.3 - 0.16 * Math.pow(Math.abs(u - 0.45) * 2, 2) + 0.025 * Math.sin(k * 2.1), w = 0.046, p0 = -0.18 + (pe > -0.18 ? 0.05 : -0.05), pts = [];
+    for (let i = 0; i <= 4; i++) { const t = i / 4, e = t * t * (3 - 2 * t), ph = p0 + (pe - p0) * (0.3 * t + 0.7 * e), th = 0.22 + (te - 0.22) * t, r = 0.285 + 0.012 * Math.sin(t * Math.PI) + 0.006 * t;
+      pts.push([...S(ph, th, r), w * (1 - 0.6 * t * t)]); }
+    cp(hair, ttube(pts, 0.75), k % 4 === 1 ? HAIR_HI : k % 4 === 3 ? '#4f3223' : HAIR); } }
 // 정수리 바보털 두 가닥
 cp(hair, ttube([[0.06, 0.26, 0.0, 0.026], [0.09, 0.33, 0.02, 0.022], [0.14, 0.34, 0.03, 0.008]]), HAIR);
 cp(hair, ttube([[0.08, 0.25, -0.04, 0.022], [0.13, 0.3, -0.05, 0.018], [0.17, 0.28, -0.05, 0.006]]), HAIRD);
-// 핑크 머리띠: 정수리를 넘어 귀 뒤까지
-cp(hair, new THREE.TorusGeometry(0.302, 0.024, 10, 40, Math.PI), BAND, 0, -0.02, -0.035, { r: [-0.38, 0, 0], s: [1.02, 1.0, 1] });
+// 핑크 머리띠: 정수리 바로 앞쪽에서 귀 위까지 둘러요
+cp(hair, new THREE.TorusGeometry(0.306, 0.024, 10, 40, Math.PI), BAND, 0, -0.03, 0.0, { r: [-0.1, 0, 0], s: [1.03, 1.0, 1] });
 // 어깨를 덮고 등 중간까지 내려오는 뒷머리: 가운데가 살짝 길고, 끝은 안쪽으로 말린 가닥 다발 (걸을 때 출렁여요)
 const hairBack = new THREE.Group(); hairBack.position.set(0, 0.02, -0.02); hair.add(hairBack);
 { const NU = 44, NV = 22, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color(HAIR_HI);
