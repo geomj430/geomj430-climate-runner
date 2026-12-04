@@ -1313,14 +1313,15 @@ for (const [leg, knee, shoe, s] of [[legL, kneeL, shoeL, 1], [legR, kneeR, shoeR
   const up = new THREE.ExtrudeGeometry(foot(0.98), { depth: 0.01, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.018, bevelSegments: 6, curveSegments: 14 }); up.rotateX(-Math.PI / 2);
   cp(shoe, up, BOOTS, 0, -0.03, -0.01);
   cp(shoe, SPH(0.066), BOOTS, 0, -0.005, 0.105, { s: [1.0, 0.75, 1.25] });
-  // 발목 위로 넉넉하게 올라오는 부츠 통 + 접힌 윗단
-  cp(shoe, CYL(0.078, 0.07, 0.17, 22), BOOTS, 0, 0.07, -0.03);
-  cp(shoe, CYL(0.088, 0.082, 0.045, 22), '#c9652b', 0, 0.165, -0.03);
-  cp(shoe, new THREE.TorusGeometry(0.084, 0.014, 8, 22), BOOTS, 0, 0.188, -0.03, { r: [Math.PI / 2, 0, 0] });
-  // 발등을 가로지르는 넓은 노란 스트랩 + 바깥쪽 발목의 노란 둥근 단추
+  // 발목 위로 넉넉하게 올라오는 부츠 통 + 접힌 윗단: 정강이(무릎 그룹)에 붙여서 걷거나 뛸 때 다리와 함께 움직여요
+  cp(knee, CYL(0.078, 0.072, 0.18, 22), BOOTS, 0, -0.11, 0);
+  cp(knee, CYL(0.088, 0.082, 0.045, 22), '#c9652b', 0, -0.012, 0);
+  cp(knee, new THREE.TorusGeometry(0.084, 0.014, 8, 22), BOOTS, 0, 0.01, 0, { r: [Math.PI / 2, 0, 0] });
+  // 발목 관절: 발이 꺾여도 부츠 통과 발등 사이가 벌어지지 않게 둥글게 채워요
+  cp(shoe, SPH(0.074), BOOTS, 0, 0.0, -0.015, { s: [1, 0.95, 1.05] });
   cp(shoe, new THREE.TorusGeometry(0.07, 0.022, 8, 20, Math.PI), STRAP, 0, -0.01, 0.06, { r: [0, Math.PI / 2, 0], s: [1, 0.85, 1.05] });
-  cp(shoe, CYL(0.027, 0.027, 0.018, 18), STRAP, 0.078 * s, 0.11, -0.03, { r: [0, 0, Math.PI / 2] });
-  cp(shoe, CYL(0.014, 0.014, 0.022, 14), '#e2b23e', 0.08 * s, 0.11, -0.03, { r: [0, 0, Math.PI / 2] });
+  cp(knee, CYL(0.027, 0.027, 0.018, 18), STRAP, 0.078 * s, -0.08, 0, { r: [0, 0, Math.PI / 2] });
+  cp(knee, CYL(0.014, 0.014, 0.022, 14), '#e2b23e', 0.08 * s, -0.08, 0, { r: [0, 0, Math.PI / 2] });
 }
 // 팔: 핑크 긴소매 + 손목의 진한 핑크 시보리 + 손
 const elbowL = new THREE.Group(), elbowR = new THREE.Group(), handL = new THREE.Group(), handR = new THREE.Group();
