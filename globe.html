@@ -1353,23 +1353,23 @@ for (const s of [1, -1]) cp(body, RBOX(0.012, 0.095, 0.03, 0.005), SWEATER_D, 0.
 { const st = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + Math.PI / 2, r = i % 4 === 0 ? 0.062 : i % 2 === 0 ? 0.034 : 0.015; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
   const sg = new THREE.ExtrudeGeometry(st, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 2 });
   cp(body, sg, STAR, 0, 0.67, 0.172, { r: [-0.18, 0, 0] }); cp(body, CYL(0.011, 0.011, 0.012, 14), '#e8c23e', 0, 0.672, 0.186, { r: [Math.PI / 2 - 0.18, 0, 0] }); }
-// 머리: 동글동글한 얼굴, 크고 또렷한 눈, 볼 홍조, 작은 입, 귀
+// 머리: 동글동글한 점토 얼굴 + 도트(픽셀) 그림으로 그린 단순한 이목구비, 귀
 const head = new THREE.Group(); head.position.set(0, 1.07, 0); body.add(head);
 cp(head, SPH(0.28), SKIN, 0, 0, 0, { s: [1.02, 0.98, 0.96] });
-for (const s of [1, -1]) {
-  cp(head, SPH(0.052), SKIN, 0.282 * s, -0.035, 0.0, { s: [0.55, 1, 0.85] });
-  cp(head, SPH(0.07), '#ffffff', 0.098 * s, -0.025, 0.238, { s: [0.82, 1.0, 0.38] });
-  cp(head, SPH(0.052), '#3b2318', 0.094 * s, -0.03, 0.252, { s: [0.82, 1.0, 0.36] });
-  cp(head, SPH(0.026), '#1e110b', 0.094 * s, -0.032, 0.265, { s: [0.85, 1, 0.4] });
-  cp(head, SPH(0.014), '#ffffff', 0.08 * s, -0.008, 0.274);
-  cp(head, SPH(0.007), '#ffffff', 0.108 * s, -0.052, 0.272);
-  cp(head, new THREE.TorusGeometry(0.066, 0.008, 6, 20, Math.PI * 0.85), '#2a1810', 0.098 * s, -0.025, 0.262, { r: [-0.15, 0, Math.PI * 0.075], s: [0.85, 1.05, 1] });
-  for (let k = 0; k < 2; k++) cp(head, CAP(0.004, 0.02), '#2a1810', (0.15 + k * 0.012) * s, 0.02 - k * 0.012, 0.232 - k * 0.01, { r: [0, 0, (-0.9 - k * 0.3) * s] });
-  cp(head, CAP(0.005, 0.04), '#5a3928', 0.1 * s, 0.075, 0.255, { r: [0, 0, Math.PI / 2 + 0.12 * s] });
-  cp(head, SPH(0.042), BLUSH, 0.175 * s, -0.1, 0.205, { s: [1.15, 0.55, 0.4] });
-}
-cp(head, new THREE.TorusGeometry(0.018, 0.006, 6, 12, Math.PI * 0.8), '#8a4a40', 0, -0.12, 0.258, { r: [0.15, 0, Math.PI * 1.1] });
-cp(head, SPH(0.014), '#eeb999', 0, -0.07, 0.272);
+for (const s of [1, -1]) cp(head, SPH(0.052), SKIN, 0.282 * s, -0.035, 0.0, { s: [0.55, 1, 0.85] });
+// 얼굴 도트: 40×24 픽셀 캔버스를 얼굴 앞면에 얇게 덧씌워요(픽셀이 번지지 않게 Nearest 필터)
+{ const W = 30, H = 18, PHW = 1.5, TH0 = 1.22, THL = 0.84, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), PAL = { K: '#2b1a12', W: '#ffffff', T: '#3aa6c8', D: '#1f5f86', S: '#e2ad92', B: '#7a4c36', N: '#e0a084', M: '#b0675a', P: 'rgba(244,150,135,0.8)' };
+  const draw = (x0, y0, rows) => rows.forEach((r, y) => [...r].forEach((c, x) => { if (PAL[c]) { g.fillStyle = PAL[c]; g.fillRect(x0 + x, y0 + y, 1, 1); } }));
+  // 눈: 진한 위 눈꺼풀 선(바깥 끝이 살짝 내려옴), 청록 눈동자에 흰 하이라이트 한 점, 아래엔 옅은 그림자
+  draw(6, 4, ['.BBB.', '.....', 'KKKKK', 'KWTDT', '.TTDT', '.TTTT', '..SS.']);
+  draw(20, 4, ['.BBB.', '.....', 'KKKKK', 'WTDTK', 'TTDT.', 'TTTT.', '.SS..']);
+  draw(14, 12, ['N']); draw(14, 14, ['MM']);
+  draw(4, 11, ['PP']); draw(24, 11, ['PP']);
+  const tx = new THREE.CanvasTexture(cv); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false; tx.colorSpace = THREE.SRGBColorSpace;
+  const fg = new THREE.SphereGeometry(0.2812, 40, 20, Math.PI / 2 - PHW / 2, PHW, TH0, THL);
+  const fm = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: tx, transparent: true, alphaTest: 0.5, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -2 }));
+  fm.scale.set(1.02, 0.98, 0.96); head.add(fm); }
 // 머리카락: 하나로 이어진 머리 껍질(오른쪽으로 살짝 탄 가르마, 눈썹 위까지 덮는 앞머리, 귀는 드러남)
 const hair = new THREE.Group(); head.add(hair);
 { const HL = [[0, 0.4], [0.08, 0.41], [0.16, 0.42], [0.26, 0.5], [0.33, 0.62], [0.42, 0.6], [0.47, 0.5], [0.53, 0.55], [0.62, 0.72], [1.0, 0.78]];
