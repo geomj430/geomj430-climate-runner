@@ -913,23 +913,32 @@ cp(hair, ttube([[0.06, 0.26, 0.0, 0.026], [0.09, 0.33, 0.02, 0.022], [0.14, 0.34
 cp(hair, ttube([[0.08, 0.25, -0.04, 0.022], [0.13, 0.3, -0.05, 0.018], [0.17, 0.28, -0.05, 0.006]]), HAIRD);
 // 핑크 머리띠: 정수리를 넘어 귀 뒤까지
 cp(hair, new THREE.TorusGeometry(0.302, 0.024, 10, 40, Math.PI), BAND, 0, -0.02, -0.035, { r: [-0.38, 0, 0], s: [1.02, 1.0, 1] });
-// 풍성한 긴 뒷머리: 등 뒤로 넓게 퍼져 엉덩이 근처까지, 끝은 몽글몽글한 방울 볼륨 (걸을 때 출렁여요)
+// 어깨를 덮고 등 중간까지 내려오는 뒷머리: 가운데가 살짝 길고, 끝은 안쪽으로 말린 가닥 다발 (걸을 때 출렁여요)
 const hairBack = new THREE.Group(); hairBack.position.set(0, 0.02, -0.02); hair.add(hairBack);
-{ const NU = 40, NV = 26, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color(HAIR_HI);
-  const prof = (v) => { const e = v * v * (3 - 2 * v); return { y: 0.0 - 0.68 * v, rx: 0.3 + 0.08 * Math.sin(Math.min(1, v * 1.4) * Math.PI / 2) + 0.02 * v, rz: 0.29 - 0.06 * e, zc: -0.01 - 0.09 * e }; };
+{ const NU = 44, NV = 22, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color(HAIR_HI);
+  const P0 = 0.42, PW = 1.16;
+  // u(0~1)마다 길이가 조금씩 다름: 등 가운데가 가장 길고 옆으로 갈수록 짧아져요
+  const len = (u) => 0.4 + 0.08 * Math.sin(u * Math.PI) + 0.012 * Math.sin(u * 23);
+  const prof = (v) => { const e = v * v * (3 - 2 * v); return { rx: 0.3 + 0.055 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2) - 0.035 * v * v * v, rz: 0.29 - 0.06 * e, zc: -0.01 - 0.04 * e }; };
+  const pt = (u, v) => { const ph = Math.PI * (P0 + PW * u), p = prof(v), str = Math.sin(ph * 15 + v * 2.5) * 0.5 + 0.5, rr = 1 + 0.03 * (str - 0.5) * Math.min(1, v * 3) - 0.04 * Math.pow(v, 4);
+    return [Math.sin(ph) * p.rx * rr, -len(u) * v, Math.cos(ph) * p.rz * rr + p.zc, str]; };
   for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-    const v = j / NV, u = i / NU, ph = Math.PI * (0.42 + 1.16 * u), p = prof(v), str = Math.sin(ph * 15 + v * 2) * 0.5 + 0.5;
-    const rr = 1 + 0.025 * (str - 0.5) * Math.min(1, v * 3);
-    pos.push(Math.sin(ph) * p.rx * rr, p.y, Math.cos(ph) * p.rz * rr + p.zc);
-    const c = cA.clone().lerp(cB, (1 - str) * 0.35 + v * 0.1).lerp(cL, str * 0.25 * (1 - v)); col.push(c.r, c.g, c.b); }
+    const v = j / NV, u = i / NU, q = pt(u, v);
+    pos.push(q[0], q[1], q[2]);
+    const c = cA.clone().lerp(cB, (1 - q[3]) * 0.35 + v * 0.12).lerp(cL, q[3] * 0.28 * (1 - v)); col.push(c.r, c.g, c.b); }
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })); m.castShadow = true; hairBack.add(m);
-  // 끝부분 방울 볼륨
-  const pb = prof(1); for (let i = 0; i <= 14; i++) { const ph = Math.PI * (0.42 + 1.16 * i / 14), r = 0.055 + 0.02 * Math.sin(i * 1.7) * 0.5 + (i % 2 ? 0.01 : 0);
-    cp(hairBack, SPH(r), i % 3 === 1 ? HAIRD : HAIR, Math.sin(ph) * pb.rx * 0.97, pb.y + 0.01 + (i % 2) * 0.02, Math.cos(ph) * pb.rz * 0.97 + pb.zc, { s: [1, 0.85, 0.8] }); }
-  // 어깨 옆으로 흘러내리는 옆머리 다발
-  for (const s of [1, -1]) { cp(hairBack, ttube([[0.25 * s, -0.04, 0.08, 0.05], [0.29 * s, -0.25, 0.02, 0.062], [0.32 * s, -0.5, -0.03, 0.06], [0.33 * s, -0.66, -0.05, 0.045]]), HAIR); cp(hairBack, SPH(0.058), HAIR, 0.33 * s, -0.66, -0.05, { s: [1, 0.85, 1] }); } }
+  // 두께감: 밑단과 양옆 가장자리를 도톰하게 둘러요
+  const rim = []; for (let i = 0; i <= 16; i++) { const q = pt(i / 16, 0.97); rim.push([q[0] * 0.985, q[1], q[2] * 0.985, 0.03]); }
+  cp(hairBack, ttube(rim, 0.7), HAIR);
+  for (const u of [0, 1]) { const e = []; for (let k = 0; k <= 5; k++) { const q = pt(u, 0.1 + k * 0.17); e.push([q[0] * 0.98, q[1], q[2], 0.028 + 0.008 * Math.sin(k / 5 * Math.PI)]); } cp(hairBack, ttube(e, 0.7), HAIR); }
+  // 끝부분: 통통한 가닥 다발이 길이를 조금씩 달리하며 안쪽으로 살짝 말려 들어가요
+  for (let i = 0; i <= 10; i++) { const u = i / 10, q0 = pt(u, 0.82), q1 = pt(u, 1), ex = 0.015 + 0.02 * ((i * 7) % 3) / 2;
+    const ph = Math.PI * (P0 + PW * u), nx = Math.sin(ph), nz = Math.cos(ph), w = 0.045 + 0.008 * ((i * 5) % 3);
+    cp(hairBack, ttube([[q0[0] * 0.98, q0[1], q0[2] * 0.98, w * 0.9], [q1[0] * 0.98, q1[1] - ex * 0.6, q1[2] * 0.98, w], [q1[0] - nx * 0.03, q1[1] - ex, q1[2] - nz * 0.03, w * 0.6], [q1[0] - nx * 0.055, q1[1] - ex + 0.015, q1[2] - nz * 0.055, 0.012]], 0.6), i % 3 === 1 ? HAIRD : HAIR); }
+  // 얼굴 옆으로 흘러내려 어깨에 닿는 옆머리 다발(끝이 앞쪽으로 살짝 말림)
+  for (const s of [1, -1]) cp(hairBack, ttube([[0.255 * s, -0.04, 0.09, 0.045], [0.285 * s, -0.2, 0.06, 0.05], [0.3 * s, -0.33, 0.04, 0.042], [0.29 * s, -0.4, 0.07, 0.022], [0.27 * s, -0.4, 0.1, 0.006]], 0.6), HAIR); }
 // 배
 const boat = new THREE.Group(); boat.visible = false; player.add(boat);
 part(boat, T(G.cyl(0.55, 0.38, 0.3, 4), 0, 0, 0, 1, 1, 1.9, Math.PI / 4), '#9c5b34', 0, 0.02, 0);
