@@ -1012,7 +1012,7 @@ const inGeo = (lat, lon, g) => (g.line ? inLine(lat, lon, g.line, g.w) : g.poly 
 const lakeAt = (lat, lon) => GEO_LAKES.find((g) => inGeo(lat, lon, g));
 // 지금 있는 곳의 지형 이름 (가까운 화산·최고봉 → 호수 → 사막 → 산맥 → 고원)
 function geoNameAt(lat, lon) {
-  for (const l of HUMAN_LANDMARKS) if (geoDist(lat, lon, l.lat, l.lon) < 0.35) return `${l.emoji} ${l.name}`;
+  for (const l of HUMAN_LANDMARKS) if (save.lms[l.id] && geoDist(lat, lon, l.lat, l.lon) < 0.35) return `${l.emoji} ${l.name}`; // 발견한 랜드마크만 이름을 보여 줘요
   for (const v of GEO_VOLCANOES) if (geoDist(lat, lon, v.lat, v.lon) < 0.45) return `🌋 ${v.name}(활화산)`;
   for (const p of GEO_PEAKS) if (geoDist(lat, lon, p.lat, p.lon) < 0.45) return `🚩 ${p.name} ${p.h.toLocaleString('ko-KR')}m(${p.of})`;
   const lk = lakeAt(lat, lon); if (lk) return `💧 ${lk.name}`;
@@ -2176,8 +2176,8 @@ function checkDiscover() {
   }
   for (const g of lmGroups) {
     const lm = g.userData.lm;
-    if (save.lms[lm.id] || g.position.distanceTo(player.position) > g.userData.r + 2.5) continue;
-    save.lms[lm.id] = today(); persist();
+    if (save.lms[lm.id] || g.position.distanceTo(player.position) > g.userData.r + 1.5) continue;
+    save.lms[lm.id] = today(); persist(); g.userData.pop = 0; g.scale.setScalar(0.001);
     const up = g.position.clone().normalize();
     burst(g.position.clone().addScaledVector(up, g.userData.h * 0.6), up, new THREE.Color('#ffd257'));
     sfx.right();
@@ -2700,7 +2700,15 @@ function updateWorld(dt) {
   updateCards(tick); updateBursts(dt);
   const camDistC = camera.position.length();
   const farView = globeView || camDistC > R + 45;
-  for (const lg of lmGroups) lg.visible = !globeView && lg.position.distanceTo(player.position) < 110;
+  // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
+  for (const lg of lmGroups) {
+    lg.visible = !globeView && !!save.lms[lg.userData.lm.id] && lg.position.distanceTo(player.position) < 110;
+    if (lg.userData.pop != null) {
+      const k = Math.min(1, (lg.userData.pop += dt) / 0.9), e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); // 살짝 튀어 오르는 곡선
+      lg.scale.setScalar(Math.max(0.001, e));
+      if (k >= 1) { lg.scale.setScalar(1); lg.userData.pop = null; }
+    }
+  }
   for (const tg of geoTags) { const dd = tg.parent.position.distanceTo(player.position); tg.visible = !farView && dd < 45 && dd > 5; }
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
