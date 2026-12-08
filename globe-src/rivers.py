@@ -65,6 +65,12 @@ def main(p50, p10):
     collect(p50, NAMES, out)
     collect(p10, KOREA, out)
     for ko, (rank, lines) in MANUAL.items(): out[ko] = {'n': ko, 'r': rank, 'l': lines}
+    # 'Han'이라는 이름은 중국의 한강(한수이, 양쯔강 지류)에도 있어서, 경도 120°보다 서쪽 물길은 따로 나눠요
+    han = out.get('한강')
+    if han:
+        cn = [ln for ln in han['l'] if ln[0][1] < 120]
+        han['l'] = [ln for ln in han['l'] if ln[0][1] >= 120]
+        if cn: out['한강(한수이)'] = {'n': '한강(한수이)', 'r': han['r'], 'l': cn}
     res = list(out.values())
     path = os.path.join(HERE, 'rivers.json')
     json.dump(res, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
