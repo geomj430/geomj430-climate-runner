@@ -2662,18 +2662,16 @@ function loop() {
 // ---------------------------------------------------------------- 화면 효과 (아늑한 그림체)
 // 효과마다 켜고 끌 수 있어요(✨ 버튼). 느린 기기에서는 무거운 효과를 기본으로 꺼 둬요.
 const FX_LIST = [
-  ['bloom', '빛 번짐', '밝은 곳 둘레가 은은하게 번져요.', 1],
   ['grade', '따뜻한 색감', '색이 조금 진하고 따뜻해지고, 화면 가장자리가 살짝 어두워져요.', 0],
-  ['ao', '구석 그림자', '물체가 맞닿는 곳에 옅은 그림자가 생겨 입체감이 늘어요.', 1],
   ['dof', '배경 흐림', '캐릭터 주변만 또렷하고 먼 곳은 흐려져 미니어처처럼 보여요.', 1],
   ['haze', '먼 곳 안개', '멀리 있는 땅이 뿌옇게 가라앉아 깊이감이 생겨요.', 0],
   ['weather', '날씨 (비·눈·모래바람·안개)', '지역의 기후에 맞는 날씨를 보여 줘요.', 0],
   ['tex', '캐릭터 질감', '스웨터의 니트 결, 머리카락 결, 부츠의 가죽 느낌을 입혀요.', 1],
 ];
-const fxDefault = () => ({ bloom: !LOW, grade: true, ao: !LOW, dof: !LOW, haze: true, weather: true, tex: !LOW });
-const FXQ = new URLSearchParams(location.hash.slice(1)).get('fx'); // 비교 사진용: #fx=none 또는 #fx=bloom,grade
+const fxDefault = () => ({ grade: true, dof: !LOW, haze: true, weather: true, tex: !LOW });
+const FXQ = new URLSearchParams(location.hash.slice(1)).get('fx'); // 비교 사진용: #fx=none 또는 #fx=dof,grade
 const fx = FXQ != null ? Object.fromEntries(FX_LIST.map(([k]) => [k, FXQ === 'all' || FXQ.split(',').includes(k)]))
-  : Object.assign(fxDefault(), save.fx || {});
+  : Object.assign(fxDefault(), save.fx || {}); delete fx.ao; delete fx.bloom;
 
 // 캐릭터 질감: 셰이더로 표면에 니트·머리결·가죽 무늬를 새겨요(이미지 파일 없이)
 const charTex = (() => {
@@ -2739,14 +2737,14 @@ float H(vec3 p){
   };
 })();
 
-// 화면 후처리: 장면을 한 번 그린 뒤 빛 번짐·구석 그림자·배경 흐림·색감을 한 번에 더해요
+// 화면 후처리: 장면을 한 번 그린 뒤 배경 흐림·색감을 한 번에 더해요
 const post = (() => {
   const gl2 = renderer.capabilities.isWebGL2;
   const type = gl2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
   const sceneRT = new THREE.WebGLRenderTarget(1, 1, { type, samples: gl2 && !LOW ? 4 : 0 });
   sceneRT.depthTexture = new THREE.DepthTexture(1, 1);
   const mk = () => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
-  const blurA = mk(), blurB = mk(), bloomA = mk(), bloomB = mk();
+  const blurA = mk(), blurB = mk();
   // 이름표: 장면과 같은 깊이 정보를 써서 산 뒤에 있으면 가려지지만, 흐림·색감은 받지 않아요
   const tagRT = new THREE.WebGLRenderTarget(1, 1, { type }); tagRT.depthTexture = sceneRT.depthTexture;
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -2754,22 +2752,16 @@ const post = (() => {
   const quadScene = new THREE.Scene(); quadScene.add(quad);
   const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
   const sm = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
-  // 4칸 평균으로 줄이기(빛 번짐용은 밝은 부분만 남겨요)
-  const DOWN = `uniform sampler2D t; uniform vec2 px; uniform float thr; varying vec2 vUv;
-    void main(){ vec4 c = .25 * (texture2D(t, vUv + px * vec2(-1., -1.)) + texture2D(t, vUv + px * vec2(1., -1.)) + texture2D(t, vUv + px * vec2(-1., 1.)) + texture2D(t, vUv + px * vec2(1., 1.)));
-    #ifdef BRIGHT
-      float l = dot(c.rgb, vec3(.2126, .7152, .0722)); c *= smoothstep(thr, thr + .3, l);
-    #endif
-      gl_FragColor = c; }`;
-  const down = sm(DOWN, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0.72 } });
-  const downB = sm(DOWN, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0.72 } }, { BRIGHT: 1 });
+  // 4칸 평균으로 줄이기
+  const down = sm(`uniform sampler2D t; uniform vec2 px; varying vec2 vUv;
+    void main(){ gl_FragColor = .25 * (texture2D(t, vUv + px * vec2(-1., -1.)) + texture2D(t, vUv + px * vec2(1., -1.)) + texture2D(t, vUv + px * vec2(-1., 1.)) + texture2D(t, vUv + px * vec2(1., 1.))); }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
   const blur = sm(`uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
     void main(){ vec4 c = texture2D(t, vUv) * .2270270;
       c += (texture2D(t, vUv + dir * 1.3846153) + texture2D(t, vUv - dir * 1.3846153)) * .3162162;
       c += (texture2D(t, vUv + dir * 3.2307692) + texture2D(t, vUv - dir * 3.2307692)) * .0702703;
       gl_FragColor = c; }`, { t: { value: null }, dir: { value: new THREE.Vector2() } });
   const comp = sm(`#include <packing>
-    uniform sampler2D tScene, tDepth, tBlur, tBloom, tTag; uniform vec2 res; uniform float cNear, cFar, focus, pScale, uBloom, uDof, uAo, uGrade;
+    uniform sampler2D tScene, tDepth, tBlur, tTag; uniform vec2 res; uniform float cNear, cFar, focus, uDof, uGrade;
     varying vec2 vUv;
     float vz(vec2 uv){ return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, cNear, cFar); }
     void main(){
@@ -2778,20 +2770,6 @@ const post = (() => {
     #ifdef DOF
       coc = smoothstep(.3, 1.3, abs(z - focus) / focus) * .85 * uDof;
       c = mix(c, texture2D(tBlur, vUv), coc);
-    #endif
-    #ifdef AO
-      if (z < 120.) {
-        float rad = clamp(.35 * pScale / z, 2., 40.), occ = 0.;
-        for (int i = 0; i < 12; i++) {
-          float fi = float(i), a = fi * 2.39996 + fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832, rr = rad * sqrt((fi + .5) / 12.);
-          float d = z - vz(vUv + vec2(cos(a), sin(a)) * rr / res);
-          occ += smoothstep(.03, .2, d) * (1. - smoothstep(.35, .9, d));
-        }
-        c.rgb *= 1. - clamp(occ / 12. * 1.5, 0., .6) * uAo * (1. - coc);
-      }
-    #endif
-    #ifdef BLOOM
-      vec3 b = texture2D(tBloom, vUv).rgb * uBloom; c.rgb += b; c.a = max(c.a, min(1., dot(b, vec3(.333))));
     #endif
     #ifdef GRADE
       if (c.a > .001) {
@@ -2804,17 +2782,16 @@ const post = (() => {
       vec4 tg = texture2D(tTag, vUv); c = c * (1. - tg.a) + tg;
       gl_FragColor = c;
       #include <colorspace_fragment>
-    }`, { tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tBlur: { value: blurB.texture }, tBloom: { value: bloomB.texture }, tTag: { value: tagRT.texture },
-    res: { value: new THREE.Vector2() }, cNear: { value: 0 }, cFar: { value: 0 }, focus: { value: 10 }, pScale: { value: 500 },
-    uBloom: { value: 0.9 }, uDof: { value: 1 }, uAo: { value: 1 }, uGrade: { value: 1 } });
+    }`, { tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tBlur: { value: blurB.texture }, tTag: { value: tagRT.texture },
+    res: { value: new THREE.Vector2() }, cNear: { value: 0 }, cFar: { value: 0 }, focus: { value: 10 },
+    uDof: { value: 1 }, uGrade: { value: 1 } });
   const size = new THREE.Vector2();
   function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
   function resize() {
     renderer.getDrawingBufferSize(size);
-    const w = size.x, h = size.y, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
+    const w = size.x, h = size.y, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
     if (sceneRT.width !== w || sceneRT.height !== h) { sceneRT.setSize(w, h); tagRT.setSize(w, h); }
     if (blurA.width !== hw || blurA.height !== hh) { blurA.setSize(hw, hh); blurB.setSize(hw, hh); }
-    if (bloomA.width !== qw || bloomA.height !== qh) { bloomA.setSize(qw, qh); bloomB.setSize(qw, qh); }
     comp.uniforms.res.value.set(w, h);
   }
   const blur2 = (a, b, iters) => {
@@ -2825,11 +2802,11 @@ const post = (() => {
   };
   let key = '';
   function render(focusDist, dofOn) {
-    const useBloom = fx.bloom, useAo = fx.ao, useDof = fx.dof && dofOn, useGrade = fx.grade;
-    if (!useBloom && !useAo && !useDof && !useGrade) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+    const useDof = fx.dof && dofOn, useGrade = fx.grade;
+    if (!useDof && !useGrade) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
     resize();
-    const k = [useBloom, useAo, useDof, useGrade].join();
-    if (k !== key) { key = k; comp.defines = {}; if (useBloom) comp.defines.BLOOM = 1; if (useAo) comp.defines.AO = 1; if (useDof) comp.defines.DOF = 1; if (useGrade) comp.defines.GRADE = 1; comp.needsUpdate = true; }
+    const k = [useDof, useGrade].join();
+    if (k !== key) { key = k; comp.defines = {}; if (useDof) comp.defines.DOF = 1; if (useGrade) comp.defines.GRADE = 1; comp.needsUpdate = true; }
     camera.layers.set(0); renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
     const ac = renderer.autoClear; camera.layers.set(1); renderer.autoClear = false;
     renderer.setRenderTarget(tagRT); renderer.clear(true, false, false); renderer.render(scene, camera);
@@ -2839,14 +2816,8 @@ const post = (() => {
       blur2(blurA, blurB, 2); // 결과는 blurA
       comp.uniforms.tBlur.value = blurA.texture;
     }
-    if (useBloom) {
-      downB.uniforms.t.value = sceneRT.texture; downB.uniforms.px.value.set(1 / sceneRT.width, 1 / sceneRT.height); pass(downB, bloomA);
-      blur2(bloomA, bloomB, 3);
-      comp.uniforms.tBloom.value = bloomA.texture;
-    }
     const u = comp.uniforms;
     u.cNear.value = camera.near; u.cFar.value = camera.far; u.focus.value = Math.max(1, focusDist);
-    u.pScale.value = size.y / (2 * Math.tan(camera.fov * DEG / 2));
     pass(comp, null);
   }
   return { render };
@@ -2874,10 +2845,10 @@ function measureFps(rdt) {
   fps.slow = fps.v < 26 ? fps.slow + 1 : 0;
   if (fps.slow >= 2) { // 2초씩 두 번 연달아 느릴 때만
     fps.slow = 0;
-    const off = ['dof', 'ao', 'bloom', 'tex'].find((k) => fx[k]);
+    const off = ['dof', 'tex'].find((k) => fx[k]);
     if (off) {
       fx[off] = false; save.fx = { ...fx }; persist(); applyFx();
-      toast(`화면이 느려서 <b>${FX_LIST.find((x) => x[0] === off)[1]}</b> 효과를 껐어요`, '✨ 효과 버튼에서 다시 켤 수 있어요');
+      toast(`화면이 느려서 <b>${FX_LIST.find((x) => x[0] === off)[1]}</b> 효과를 껐어요`, '✨ 화면 효과 버튼에서 다시 켤 수 있어요');
     }
   }
 }
