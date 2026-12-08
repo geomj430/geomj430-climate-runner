@@ -2383,7 +2383,7 @@ function openBook(tab) {
     for (const c of CLIMATE_CARDS) {
       const got = save.cards[c.id], cl = CLIMATE[c.id];
       html += got ? `<div class="ccard got"><div class="cart" style="${kChip(c.id)}">${GROUP_INFO[climateGroup(c.id)].emoji}<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span>${esc(c.fact)}</span><small>${got} 발견</small></div></div>`
-        : `<div class="ccard"><div class="cart">❔<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span class="muted">아직 찾지 못했어요.</span><button class="btn" data-goto="${c.lat},${c.lon}" data-name="${esc(c.city)}(기후 카드)">📍 목적지로</button></div></div>`;
+        : `<div class="ccard"><div class="cart">❔<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span class="muted">아직 찾지 못했어요.</span></div></div>`;
     }
     html += `</div>`;
   } else if (bookTab === 'l') {
@@ -2392,7 +2392,7 @@ function openBook(tab) {
     for (const lm of HUMAN_LANDMARKS) {
       const got = save.lms[lm.id];
       html += got ? `<div class="stamp lmk got"><span class="em">${lm.emoji}</span><b>${esc(lm.name)}</b><br>${esc(lm.country)}<br><small>${got} 발견</small></div>`
-        : `<div class="stamp lmk"><span class="em">❔</span><b>???</b><br>${esc(lm.country)}<br><button class="btn mini" data-goto="${lm.lat},${lm.lon}" data-name="${esc(lm.country)}의 랜드마크">📍 목적지로</button></div>`;
+        : `<div class="stamp lmk"><span class="em">❔</span><b>???</b><br>${esc(lm.country)}</div>`;
     }
     html += `</div>`;
   } else {
@@ -2410,11 +2410,6 @@ $('#book').addEventListener('click', (e) => {
   if (e.target === $('#book') || (t && t.hasAttribute('data-close'))) { $('#book').hidden = true; paused = false; canvas.focus({ preventScroll: true }); return; }
   if (!t) return;
   if (t.dataset.tab) openBook(t.dataset.tab);
-  if (t.dataset.goto) {
-    const [la, lo] = t.dataset.goto.split(',').map(Number);
-    if (globeView) toggleGlobe();
-    setWaypoint(llDir(la, lo, new THREE.Vector3()), t.dataset.name); $('#book').hidden = true; paused = false; canvas.focus({ preventScroll: true });
-  }
   if (t.hasAttribute('data-resetall') && confirm('저장된 위치와 설정을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
 });
 
