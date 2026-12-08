@@ -1012,7 +1012,7 @@ const inGeo = (lat, lon, g) => (g.line ? inLine(lat, lon, g.line, g.w) : g.poly 
 const lakeAt = (lat, lon) => GEO_LAKES.find((g) => inGeo(lat, lon, g));
 // 지금 있는 곳의 지형 이름 (가까운 화산·최고봉 → 호수 → 사막 → 산맥 → 고원)
 function geoNameAt(lat, lon) {
-  for (const l of HUMAN_LANDMARKS) if (geoDist(lat, lon, l.lat, l.lon) < 0.35) return `${l.emoji} ${l.name}`;
+  for (const l of HUMAN_LANDMARKS) if (save.lms[l.id] && geoDist(lat, lon, l.lat, l.lon) < 0.35) return `${l.emoji} ${l.name}`; // 발견한 랜드마크만 이름을 보여 줘요
   for (const v of GEO_VOLCANOES) if (geoDist(lat, lon, v.lat, v.lon) < 0.45) return `🌋 ${v.name}(활화산)`;
   for (const p of GEO_PEAKS) if (geoDist(lat, lon, p.lat, p.lon) < 0.45) return `🚩 ${p.name} ${p.h.toLocaleString('ko-KR')}m(${p.of})`;
   const lk = lakeAt(lat, lon); if (lk) return `💧 ${lk.name}`;
@@ -2176,8 +2176,8 @@ function checkDiscover() {
   }
   for (const g of lmGroups) {
     const lm = g.userData.lm;
-    if (save.lms[lm.id] || g.position.distanceTo(player.position) > g.userData.r + 2.5) continue;
-    save.lms[lm.id] = today(); persist();
+    if (save.lms[lm.id] || g.position.distanceTo(player.position) > g.userData.r + 1.5) continue;
+    save.lms[lm.id] = today(); persist(); g.userData.pop = 0; g.scale.setScalar(0.001);
     const up = g.position.clone().normalize();
     burst(g.position.clone().addScaledVector(up, g.userData.h * 0.6), up, new THREE.Color('#ffd257'));
     sfx.right();
@@ -2361,23 +2361,13 @@ function updateArrow() {
 }
 
 // ---------------------------------------------------------------- 도감
-let bookTab = 'k';
+let bookTab = 'c';
 function openBook(tab) {
   if (tab) bookTab = tab; paused = true;
-  const tabs = [['k', '🌈 기후'], ['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
+  const tabs = [['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
-  if (bookTab === 'k') {
-    html += `<p>세계의 기후를 ${CLIMATES.length}가지로 나눠요. 기온과 강수량으로 나눈 쾨펜 기후 구분에, 높은 산지의 고산 기후를 더했어요. 걸어가면 왼쪽 위에 지금 있는 곳의 기후가 나와요.</p>`;
-    for (const gk of 'ABCDEH') {
-      const gi = GROUP_INFO[gk];
-      html += `<div class="ggroup">${gi.emoji} ${gk} ${gi.name}<small>${gi.rule}</small></div><div class="note" style="margin:4px 0 6px">${gi.life}</div><div class="stamps">`;
-      for (const c of CLIMATES.map((x) => x.id).filter((c) => climateGroup(c) === gk)) {
-        html += `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}<br><span style="color:#5b4636">${esc(CLIMATE[c].rule)}</span><br><span style="color:#8a7563">${esc(CLIMATE[c].d)}</span></div>`;
-      }
-      html += `</div>`;
-    }
-  } else if (bookTab === 'c') {
+  if (bookTab === 'c') {
     const n = Object.keys(save.cards).length;
     html += `<p>기후마다 대표 도시 한 곳에 <b>기후 카드</b>가 떠 있어요. 빛기둥을 따라 가까이 가면 카드를 얻어요. 지금까지 <b>${n}/${CLIMATE_CARDS.length}장</b>을 모았어요.</p><div class="cards">`;
     for (const c of CLIMATE_CARDS) {
@@ -2710,7 +2700,15 @@ function updateWorld(dt) {
   updateCards(tick); updateBursts(dt);
   const camDistC = camera.position.length();
   const farView = globeView || camDistC > R + 45;
-  for (const lg of lmGroups) lg.visible = !globeView && lg.position.distanceTo(player.position) < 110;
+  // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
+  for (const lg of lmGroups) {
+    lg.visible = !globeView && !!save.lms[lg.userData.lm.id] && lg.position.distanceTo(player.position) < 110;
+    if (lg.userData.pop != null) {
+      const k = Math.min(1, (lg.userData.pop += dt) / 0.9), e = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2); // 살짝 튀어 오르는 곡선
+      lg.scale.setScalar(Math.max(0.001, e));
+      if (k >= 1) { lg.scale.setScalar(1); lg.userData.pop = null; }
+    }
+  }
   for (const tg of geoTags) { const dd = tg.parent.position.distanceTo(player.position); tg.visible = !farView && dd < 45 && dd > 5; }
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
