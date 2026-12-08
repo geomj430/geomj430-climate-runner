@@ -3330,7 +3330,8 @@ const post = (() => {
     #endif
     #ifdef GRADE
       if (c.a > .001) {
-        vec3 col = c.rgb / c.a; float l = dot(col, vec3(.2126, .7152, .0722));
+        // 장면은 1보다 밝은 값도 담아요(반짝이는 금속). S자 곡선은 1을 넘으면 음수가 되어 검푸른 점이 생기니 먼저 0~1로 잘라요
+        vec3 col = clamp(c.rgb / c.a, 0., 1.); float l = dot(col, vec3(.2126, .7152, .0722));
         col = mix(vec3(l), col, 1. + .18 * uGrade) * mix(vec3(1.), vec3(1.05, 1.0, .9), uGrade);
         col = mix(col, col * col * (3. - 2. * col), .25 * uGrade);
         c.rgb = col * c.a;
