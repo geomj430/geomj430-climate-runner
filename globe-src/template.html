@@ -113,6 +113,18 @@ body.touch.playing #joy{display:block}
 .ggroup{margin:10px 0 4px;font:17px var(--display)}
 .ggroup small{font:13px var(--body);color:var(--muted);margin-left:4px}
 .stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.ccard{display:flex;gap:10px;border:2px dashed #c9b8a4;border-radius:14px;padding:8px;background:#f4efe8;font-size:13.5px;line-height:1.45}
+.ccard.got{border:2px solid var(--line);background:#fffdf7;box-shadow:0 3px 0 var(--line)}
+.ccard .cart{flex:none;width:62px;height:86px;border-radius:10px;border:3px solid #5b4636;background:#d9d2c8;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px}
+.ccard .cart b{font:17px var(--display);margin-top:2px}
+.ccard .cbody{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.ccard .cbody>b{font:16px var(--display)}
+.ccard .where{color:#2f4f7a}
+.ccard .muted,.ccard small{color:var(--muted)}
+.stamp.lmk{text-align:center;background:#f4efe8;border-style:dashed}
+.stamp.lmk.got{background:#fffdf7;border-style:solid}
+.stamp.lmk .em{display:block;font-size:26px}
 .stamp{border:2px solid var(--line);border-radius:12px;padding:6px 8px;background:#fffdf7;font-size:13px;line-height:1.35}
 .stamp b{font:15px var(--display);font-weight:400;padding:0 6px;border-radius:6px;margin-right:4px;color:#2e2a24}
 .stamp.no{opacity:.55;filter:grayscale(.7)}
@@ -240,6 +252,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <li>땅의 색은 위성 사진으로 본 실제 <b>식생</b>, 높낮이는 실제 <b>지형 고도</b>예요.</li>
       <li>걸어가면 지금 있는 곳의 <b>기후</b>·지형·나라 정보가 바뀌어요.</li>
       <li>미니맵이나 지구본에서 누른 곳을 <b>목적지</b>로 정하면 화살표가 길을 알려 줘요. 지역마다 기후에 맞는 <b>날씨</b>도 만나요.</li>
+      <li>도시마다 숨은 <b>기후 카드</b>를 모으고 <b>랜드마크</b>를 발견하면 📖 도감에 기록돼요.</li>
       <li>바다에 들어가면 배, 열기구를 켜면 하늘을 날아요.</li>
     </ul>
     <div class="actions" style="justify-content:center">

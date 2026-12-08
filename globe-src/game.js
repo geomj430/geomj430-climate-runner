@@ -16,7 +16,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- 저장
 const SAVE_KEY = 'globe-explorer-v1';
-const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, fx: null, fxManual: false });
+const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, cards: {}, lms: {}, fx: null, fxManual: false });
 let save = blankSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') save = Object.assign(blankSave(), s); } catch (e) {}
 let saveTimer = 0;
@@ -2099,7 +2099,90 @@ for (const lm of HUMAN_LANDMARKS) {
   g.quaternion.setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(UP, (lm.yaw || 0) * DEG));
   scene.add(g);
   const tag = makeTag(`${lm.emoji} ${lm.name}`, '#eef6ff', '#2f4f7a'); tag.position.y = size.y + 0.9; g.add(tag); geoTags.push(tag);
+  g.userData.lm = lm; g.userData.r = r; g.userData.h = size.y;
   lmGroups.push(g);
+}
+
+// ---------------------------------------------------------------- 기후 카드와 발견
+// 기후마다 대표 도시 한 곳에 카드가 떠 있어요. 가까이 가면 카드를 얻고 도감에 기록돼요.
+function cardFace(c) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 360; const g = cv.getContext('2d');
+  const col = CLIMATE[c.id].color;
+  g.fillStyle = '#fff8e7'; g.beginPath(); g.roundRect(4, 4, 248, 352, 26); g.fill();
+  g.lineWidth = 8; g.strokeStyle = '#5b4636'; g.stroke();
+  g.fillStyle = col; g.beginPath(); g.roundRect(22, 22, 212, 230, 16); g.fill();
+  g.font = '110px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(GROUP_INFO[climateGroup(c.id)].emoji, 128, 140);
+  g.fillStyle = '#5b4636'; g.font = '64px Jua, "Gowun Dodum", sans-serif'; g.fillText(c.id, 128, 300);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const cardObjs = [];
+for (const c of CLIMATE_CARDS) {
+  const g = new THREE.Group(); placeOnGlobe(g, c.lat, c.lon, 0.05);
+  const col = new THREE.Color(CLIMATE[c.id].color);
+  const spin = new THREE.Group(); spin.position.y = 1.9; g.add(spin);
+  const face = new THREE.MeshBasicMaterial({ map: cardFace(c), transparent: true, side: THREE.DoubleSide });
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.55), face); spin.add(card);
+  // 멀리서도 보이는 빛기둥과 바닥의 빛 고리
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = 7; g.add(beam);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.95, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
+  g.userData = { c, dir: llDir(c.lat, c.lon, new THREE.Vector3()), spin };
+  g.visible = !save.cards[c.id];
+  scene.add(g); cardObjs.push(g);
+}
+// 반짝이 터짐 효과
+const bursts = [];
+function burst(pos, up, color) {
+  const N = 70, geo = new THREE.BufferGeometry(), p = new Float32Array(N * 3), v = [];
+  const side = new THREE.Vector3(1, 0, 0).cross(up); if (side.lengthSq() < 1e-4) side.set(0, 0, 1); side.normalize();
+  const side2 = new THREE.Vector3().crossVectors(up, side);
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 3.5;
+    v.push(side.clone().multiplyScalar(Math.cos(a) * s).addScaledVector(side2, Math.sin(a) * s).addScaledVector(up, 3 + Math.random() * 5));
+    p[i * 3] = pos.x; p[i * 3 + 1] = pos.y; p[i * 3 + 2] = pos.z;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const mat = new THREE.PointsMaterial({ size: 0.55, map: wTex.dot, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.copy(pos); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), up); scene.add(ring);
+  bursts.push({ pts, ring, v, up: up.clone(), t: 0 });
+}
+function updateBursts(dt) {
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i]; b.t += dt; const k = b.t / 1.6, p = b.pts.geometry.attributes.position.array;
+    for (let j = 0; j < b.v.length; j++) { b.v[j].addScaledVector(b.up, -7 * dt); p[j * 3] += b.v[j].x * dt; p[j * 3 + 1] += b.v[j].y * dt; p[j * 3 + 2] += b.v[j].z * dt; }
+    b.pts.geometry.attributes.position.needsUpdate = true;
+    b.pts.material.opacity = 1 - k; b.ring.scale.setScalar(1 + k * 5); b.ring.material.opacity = 0.9 * (1 - k);
+    if (k >= 1) { scene.remove(b.pts, b.ring); b.pts.geometry.dispose(); b.pts.material.dispose(); b.ring.geometry.dispose(); b.ring.material.dispose(); bursts.splice(i, 1); }
+  }
+}
+function updateCards(t) {
+  for (const g of cardObjs) if (g.visible) { const d = g.position.distanceTo(player.position); g.userData.spin.visible = d < 120; g.userData.spin.rotation.y = t * 1.6; g.userData.spin.position.y = 1.9 + Math.sin(t * 2) * 0.18; }
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; };
+// 처음 도착했을 때만 카드를 얻거나 랜드마크를 발견해요
+function checkDiscover() {
+  if (globeView) return;
+  for (const g of cardObjs) {
+    const c = g.userData.c;
+    if (save.cards[c.id] || g.userData.dir.dot(P) < Math.cos(1.8 / R)) continue;
+    save.cards[c.id] = today(); persist(); g.visible = false;
+    burst(g.userData.spin.getWorldPosition(new THREE.Vector3()), g.userData.dir, new THREE.Color(CLIMATE[c.id].color));
+    sfx.mission();
+    toast(`🃏 기후 카드 발견! <b>${esc(c.id)} ${esc(kname(c.id))}</b>`, `${esc(c.city)}(${esc(c.country)}) · 도감에 기록했어요 (${Object.keys(save.cards).length}/${CLIMATE_CARDS.length})`);
+  }
+  for (const g of lmGroups) {
+    const lm = g.userData.lm;
+    if (save.lms[lm.id] || g.position.distanceTo(player.position) > g.userData.r + 2.5) continue;
+    save.lms[lm.id] = today(); persist();
+    const up = g.position.clone().normalize();
+    burst(g.position.clone().addScaledVector(up, g.userData.h * 0.6), up, new THREE.Color('#ffd257'));
+    sfx.right();
+    toast(`✨ 새 랜드마크 발견! <b>${lm.emoji} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})`);
+  }
 }
 
 // 목적지 핀, 지구본 보기용 플레이어 표시
@@ -2281,7 +2364,7 @@ function updateArrow() {
 let bookTab = 'k';
 function openBook(tab) {
   if (tab) bookTab = tab; paused = true;
-  const tabs = [['k', '🌈 기후'], ['i', 'ℹ️ 정보']];
+  const tabs = [['k', '🌈 기후'], ['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   if (bookTab === 'k') {
@@ -2294,6 +2377,24 @@ function openBook(tab) {
       }
       html += `</div>`;
     }
+  } else if (bookTab === 'c') {
+    const n = Object.keys(save.cards).length;
+    html += `<p>기후마다 대표 도시 한 곳에 <b>기후 카드</b>가 떠 있어요. 빛기둥을 따라 가까이 가면 카드를 얻어요. 지금까지 <b>${n}/${CLIMATE_CARDS.length}장</b>을 모았어요.</p><div class="cards">`;
+    for (const c of CLIMATE_CARDS) {
+      const got = save.cards[c.id], cl = CLIMATE[c.id];
+      html += got ? `<div class="ccard got"><div class="cart" style="${kChip(c.id)}">${GROUP_INFO[climateGroup(c.id)].emoji}<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span>${esc(c.fact)}</span><small>${got} 발견</small></div></div>`
+        : `<div class="ccard"><div class="cart">❔<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span class="muted">아직 찾지 못했어요.</span></div></div>`;
+    }
+    html += `</div>`;
+  } else if (bookTab === 'l') {
+    const n = Object.keys(save.lms).length;
+    html += `<p>세계 곳곳의 <b>랜드마크</b>에 처음 도착하면 도감에 기록돼요. 지금까지 <b>${n}/${HUMAN_LANDMARKS.length}곳</b>을 발견했어요.</p><div class="stamps">`;
+    for (const lm of HUMAN_LANDMARKS) {
+      const got = save.lms[lm.id];
+      html += got ? `<div class="stamp lmk got"><span class="em">${lm.emoji}</span><b>${esc(lm.name)}</b><br>${esc(lm.country)}<br><small>${got} 발견</small></div>`
+        : `<div class="stamp lmk"><span class="em">❔</span><b>???</b><br>${esc(lm.country)}</div>`;
+    }
+    html += `</div>`;
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
       <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
@@ -2606,6 +2707,7 @@ function updateWorld(dt) {
   waterU.value = tick;
   clouds.rotation.y += dt * 0.004;
   for (const f of anims) f(tick);
+  updateCards(tick); updateBursts(dt);
   const camDistC = camera.position.length();
   const farView = globeView || camDistC > R + 45;
   for (const lg of lmGroups) lg.visible = !globeView && lg.position.distanceTo(player.position) < 110;
@@ -2651,7 +2753,7 @@ function loop() {
   updateWorld(dt);
   const now = performance.now();
   if (now - lastHud > 140 && !$('#hud').hidden) {
-    lastHud = now; updateHere(); checkArrival(); updateArrow(); drawMini();
+    lastHud = now; updateHere(); checkArrival(); checkDiscover(); updateArrow(); drawMini();
     saveTimer += 1;
     if (saveTimer > 20) { saveTimer = 0; save.pos = { p: P.toArray(), f: F.toArray() }; persist(); }
   }
@@ -2666,76 +2768,11 @@ const FX_LIST = [
   ['dof', '배경 흐림', '캐릭터 주변만 또렷하고 먼 곳은 흐려져 미니어처처럼 보여요.', 1],
   ['haze', '먼 곳 안개', '멀리 있는 땅이 뿌옇게 가라앉아 깊이감이 생겨요.', 0],
   ['weather', '날씨 (비·눈·모래바람·안개)', '지역의 기후에 맞는 날씨를 보여 줘요.', 0],
-  ['tex', '캐릭터 질감', '스웨터의 니트 결, 머리카락 결, 부츠의 가죽 느낌을 입혀요.', 1],
 ];
-const fxDefault = () => ({ grade: true, dof: !LOW, haze: true, weather: true, tex: !LOW });
+const fxDefault = () => ({ grade: true, dof: !LOW, haze: true, weather: true });
 const FXQ = new URLSearchParams(location.hash.slice(1)).get('fx'); // 비교 사진용: #fx=none 또는 #fx=dof,grade
 const fx = FXQ != null ? Object.fromEntries(FX_LIST.map(([k]) => [k, FXQ === 'all' || FXQ.split(',').includes(k)]))
-  : Object.assign(fxDefault(), save.fx || {}); delete fx.ao; delete fx.bloom;
-
-// 캐릭터 질감: 셰이더로 표면에 니트·머리결·가죽 무늬를 새겨요(이미지 파일 없이)
-const charTex = (() => {
-  const hx = (c) => new THREE.Color(c).getHexString();
-  const KIND = {};
-  for (const c of [SWEATER, SWEATER_D, '#c93a61', BAND]) KIND[hx(c)] = 1;   // 니트
-  for (const c of [PANTS]) KIND[hx(c)] = 4;                                 // 바지 천
-  for (const c of [BOOTS, '#c9652b']) KIND[hx(c)] = 3;                      // 가죽
-  for (const c of [SKIN, BLUSH]) KIND[hx(c)] = 5;                           // 피부
-  for (const c of [SOLE, STRAP, '#e2b23e', STAR]) KIND[hx(c)] = 6;          // 고무·장식
-  const STR = { 1: 1.6, 2: 0.9, 3: 0.5, 4: 0.5, 5: 0.12, 6: 0.25 };
-  const cache = {};
-  const texMat = (base, k) => {
-    const key = k + (base.vertexColors ? 'v' : '') + base.color.getHexString();
-    if (cache[key]) return cache[key];
-    const fuzzy = k === 1 || k === 5 || k === 2;
-    const m = new THREE.MeshPhysicalMaterial({ color: base.color.clone(), vertexColors: base.vertexColors, side: base.side,
-      roughness: k === 3 || k === 2 ? 0.55 : 0.82, sheen: fuzzy ? 1 : 0,
-      sheenColor: new THREE.Color(k === 2 ? '#a0785f' : '#ffffff').multiplyScalar(k === 5 ? 0.35 : 0.6), sheenRoughness: 0.55 });
-    m.defines = { KIND: k, STR: STR[k].toFixed(3) };
-    m.customProgramCacheKey = () => 'tex' + k;
-    m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vP;
-float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(hs(i), hs(i + vec3(1,0,0)), f.x), mix(hs(i + vec3(0,1,0)), hs(i + vec3(1,1,0)), f.x), f.y), mix(mix(hs(i + vec3(0,0,1)), hs(i + vec3(1,0,1)), f.x), mix(hs(i + vec3(0,1,1)), hs(i + vec3(1,1,1)), f.x), f.y), f.z); }
-float H(vec3 p){
-#if KIND == 1
-  float r = length(p.xz), arc = atan(p.x, p.z) * max(r, .02), u = arc / .022, v = p.y / .016, fu = fract(u) - .5, ch = fract(v + abs(fu) * 1.3);
-  return (1. - pow(abs(fu) * 2., 4.)) * sin(ch * 3.14159) * .8 + vn(p * 400.) * .2;
-#elif KIND == 2
-  float a = atan(p.x, p.z); return .5 + .35 * sin(a * 90. + sin(p.y * 22.) * 1.4) + .25 * vn(vec3(a * 40., p.y * 6., 0.));
-#elif KIND == 3
-  return vn(p * 260.) * .6 + vn(p * 70.) * .4;
-#elif KIND == 4
-  return .5 + .5 * sin((p.y + atan(p.x, p.z) * .03) * 900.) * .6 + vn(p * 300.) * .3;
-#elif KIND == 5
-  return vn(p * 350.);
-#else
-  return vn(p * 200.);
-#endif
-}`).replace('#include <color_fragment>', '#include <color_fragment>\n  float hC = H(vP); diffuseColor.rgb *= .9 + .14 * hC;')
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  { vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h0 = H(vP) * STR; float dx = dFdx(h0) * .012, dy = dFdy(h0) * .012;
-    vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1) * faceDirection; vec3 g = sign(det) * (dx * R1 + dy * R2) / max(length(sx) + length(sy), 1e-5) * 2.; normal = normalize(normal - g * 40.); }`);
-    };
-    return (cache[key] = m);
-  };
-  const inHair = (o) => { for (let q = o; q; q = q.parent) if (q === hair) return true; return false; };
-  return function apply(on) {
-    body.traverse((o) => {
-      if (!o.isMesh || !o.material) return;
-      if (!o.userData.baseMat) {
-        if (!o.material.color || !o.material.isMeshStandardMaterial) return;
-        const h = o.material.color.getHexString(), k = inHair(o) && !KIND[h] ? 2 : KIND[h];
-        if (!k) return;
-        o.userData.baseMat = o.material; o.userData.texMat = texMat(o.material, k);
-      }
-      o.material = on ? o.userData.texMat : o.userData.baseMat;
-    });
-  };
-})();
+  : Object.assign(fxDefault(), save.fx || {}); delete fx.ao; delete fx.bloom; delete fx.tex;
 
 // 화면 후처리: 장면을 한 번 그린 뒤 배경 흐림·색감을 한 번에 더해요
 const post = (() => {
@@ -2829,7 +2866,6 @@ vig.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1;backgr
 canvas.after(vig);
 
 function applyFx() {
-  charTex(fx.tex);
   vig.style.opacity = fx.grade ? 1 : 0;
 }
 applyFx();
@@ -2845,7 +2881,7 @@ function measureFps(rdt) {
   fps.slow = fps.v < 26 ? fps.slow + 1 : 0;
   if (fps.slow >= 2) { // 2초씩 두 번 연달아 느릴 때만
     fps.slow = 0;
-    const off = ['dof', 'tex'].find((k) => fx[k]);
+    const off = ['dof'].find((k) => fx[k]);
     if (off) {
       fx[off] = false; save.fx = { ...fx }; persist(); applyFx();
       toast(`화면이 느려서 <b>${FX_LIST.find((x) => x[0] === off)[1]}</b> 효과를 껐어요`, '✨ 화면 효과 버튼에서 다시 켤 수 있어요');
@@ -2938,7 +2974,7 @@ function startFromMyLocation(first) {
   }, () => fallback(first ? '위치를 쓰지 않아 포항에서 출발해요' : '위치 사용을 허용하지 않았어요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: first ? 600000 : 0 });
 }
 $('#bMyLoc').onclick = () => startFromMyLocation(false);
-window.__game = { player, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
