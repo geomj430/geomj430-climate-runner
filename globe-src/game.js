@@ -2361,23 +2361,13 @@ function updateArrow() {
 }
 
 // ---------------------------------------------------------------- 도감
-let bookTab = 'k';
+let bookTab = 'c';
 function openBook(tab) {
   if (tab) bookTab = tab; paused = true;
-  const tabs = [['k', '🌈 기후'], ['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
+  const tabs = [['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
-  if (bookTab === 'k') {
-    html += `<p>세계의 기후를 ${CLIMATES.length}가지로 나눠요. 기온과 강수량으로 나눈 쾨펜 기후 구분에, 높은 산지의 고산 기후를 더했어요. 걸어가면 왼쪽 위에 지금 있는 곳의 기후가 나와요.</p>`;
-    for (const gk of 'ABCDEH') {
-      const gi = GROUP_INFO[gk];
-      html += `<div class="ggroup">${gi.emoji} ${gk} ${gi.name}<small>${gi.rule}</small></div><div class="note" style="margin:4px 0 6px">${gi.life}</div><div class="stamps">`;
-      for (const c of CLIMATES.map((x) => x.id).filter((c) => climateGroup(c) === gk)) {
-        html += `<div class="stamp"><b style="${kChip(c)}">${c}</b>${esc(kname(c))}<br><span style="color:#5b4636">${esc(CLIMATE[c].rule)}</span><br><span style="color:#8a7563">${esc(CLIMATE[c].d)}</span></div>`;
-      }
-      html += `</div>`;
-    }
-  } else if (bookTab === 'c') {
+  if (bookTab === 'c') {
     const n = Object.keys(save.cards).length;
     html += `<p>기후마다 대표 도시 한 곳에 <b>기후 카드</b>가 떠 있어요. 빛기둥을 따라 가까이 가면 카드를 얻어요. 지금까지 <b>${n}/${CLIMATE_CARDS.length}장</b>을 모았어요.</p><div class="cards">`;
     for (const c of CLIMATE_CARDS) {
