@@ -102,6 +102,12 @@ body.touch.playing #joy{display:block}
 .quiz .opts button.wrong{background:#ffd9d2;border-color:#e0806a}
 .quiz .fb{margin-top:8px;font-size:14.5px;line-height:1.55}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.modal #fxSheet{width:min(760px,100%)}
+.fxlist{display:grid;gap:6px;margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.fxrow{display:flex;gap:10px;align-items:flex-start;background:#fff8ec;border:2px solid var(--line);border-radius:14px;padding:6px 10px;cursor:pointer;line-height:1.45}
+.fxrow input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#e0663a}
+.fxrow small{color:#7a6656;font-size:13.5px}
+.fxrow small.heavy{background:#ffe1d2;color:#a24a22;border-radius:6px;padding:0 6px;font-size:12px}
 .tabs{display:flex;gap:6px;margin:12px 0 10px;flex-wrap:wrap}
 .tabs button{font-size:15px}
 .ggroup{margin:10px 0 4px;font:17px var(--display)}
@@ -205,6 +211,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <button class="btn" id="bGlobe" title="지구본 보기 (M)">🌍<span class="lbl"> 지구본</span></button>
       <button class="btn" id="bBalloon" title="열기구 (B)">🎈<span class="lbl"> 열기구</span></button>
       <button class="btn" id="bMyLoc" title="내 위치로 이동">📍<span class="lbl"> 내 위치</span></button>
+      <button class="btn" id="bFx" title="화면 효과">✨<span class="lbl"> 효과</span></button>
       <button class="btn" id="bSound" title="소리">🔊</button>
     </div>
   </div>
@@ -221,6 +228,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 <div id="joy" aria-hidden="true"><div id="knob"></div></div>
 <div id="wx" aria-hidden="true"></div>
 
+<div id="fxPanel" class="modal" hidden role="dialog" aria-modal="true" aria-label="화면 효과 설정"><div class="sheet" id="fxSheet"></div></div>
 <div id="book" class="modal" hidden role="dialog" aria-modal="true" aria-label="탐험 도감"><div class="sheet" id="bookSheet"></div></div>
 
 <div id="start" hidden>
@@ -500,7 +508,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- 저장
 const SAVE_KEY = 'globe-explorer-v1';
-const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true });
+const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, fx: null, fxManual: false });
 let save = blankSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') save = Object.assign(blankSave(), s); } catch (e) {}
 let saveTimer = 0;
@@ -729,6 +737,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(new THREE.Color('#d6e6ef'), 45, 160);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, R * 30);
+camera.layers.enable(1);
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -1514,7 +1523,7 @@ function makeTag(text, bg = '#fff8e7', ink = '#5b4636') {
   g.beginPath(); g.roundRect(3, 4, w - 6, 66, 30); g.fill(); g.stroke();
   g.fillStyle = ink; g.textBaseline = 'middle'; g.fillText(text, 22, 39);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); sp.scale.set((w / 76) * 0.9, 0.9, 1); sp.renderOrder = 5;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); sp.scale.set((w / 76) * 0.9, 0.9, 1); sp.renderOrder = 5; sp.layers.set(1); // 이름표는 화면 효과(흐림 등)를 받지 않게 따로 그려요
   return sp;
 }
 const geoTags = [];
@@ -3096,8 +3105,8 @@ function updateWorld(dt) {
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
   // 날씨가 짙을수록 안개가 가까워지고 화면 색감이 바뀌어요
-  const wp = WX[wKind] || WX.none, wa = clamp(wAmt, 0, 1) * (wp.ta > 0 ? 1 : 0);
-  const baseNear = 30 + camDist * 1.6, baseFar = 120 + camDist * 3.5;
+  const wp = WX[wKind] || WX.none, wa = clamp(wAmt, 0, 1) * (wp.ta > 0 ? 1 : 0) * (fx.weather ? 1 : 0);
+  const hz = fx.haze ? 0.55 : 1, baseNear = (30 + camDist * 1.6) * hz, baseFar = (120 + camDist * 3.5) * hz;
   scene.fog.near = farView ? 1e5 : baseNear + (wp.near + camDist * 0.6 - baseNear) * wa;
   scene.fog.far = farView ? 2e5 : baseFar + (wp.far + camDist * 1.5 - baseFar) * wa;
   scene.fog.color.copy(FOG_BASE).lerp(FOG_W.set(wp.fog), wa);
@@ -3107,7 +3116,7 @@ function updateWorld(dt) {
   if (pin.visible) pin.scale.setScalar(globeView ? 2.2 : 1.6);
   // 날씨
   wAmt += (wTarget - wAmt) * Math.min(1, dt * 1.5);
-  wMat.opacity = Math.min(0.9, wAmt * 1.2) * (WX[wKind] || WX.none).op * (globeView || ballooning && wKind === 'fog' ? 0 : 1);
+  wMat.opacity = Math.min(0.9, wAmt * 1.2) * (WX[wKind] || WX.none).op * (globeView || ballooning && wKind === 'fog' || !fx.weather ? 0 : 1);
   weather.position.copy(player.position); weather.quaternion.copy(player.quaternion);
   const fall = (WX[wKind] || WX.none).fall, drift = (WX[wKind] || WX.none).drift;
   const visN = Math.floor(WEATHER_N * clamp(wAmt, 0, 1));
@@ -3120,6 +3129,7 @@ function updateWorld(dt) {
   }
   wGeo.attributes.position.needsUpdate = true;
 }
+let lastFrame = 0;
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(0.05, clock.getDelta());
@@ -3137,8 +3147,255 @@ function loop() {
     saveTimer += 1;
     if (saveTimer > 20) { saveTimer = 0; save.pos = { p: P.toArray(), f: F.toArray() }; persist(); }
   }
-  renderer.render(scene, camera);
+  measureFps((now - (lastFrame || now)) / 1000); lastFrame = now;
+  post.render(camera.position.distanceTo(player.position), !globeView && camera.position.length() < R + 45);
 }
+
+// ---------------------------------------------------------------- 화면 효과 (아늑한 그림체)
+// 효과마다 켜고 끌 수 있어요(✨ 버튼). 느린 기기에서는 무거운 효과를 기본으로 꺼 둬요.
+const FX_LIST = [
+  ['bloom', '빛 번짐', '밝은 곳 둘레가 은은하게 번져요.', 1],
+  ['grade', '따뜻한 색감', '색이 조금 진하고 따뜻해지고, 화면 가장자리가 살짝 어두워져요.', 0],
+  ['ao', '구석 그림자', '물체가 맞닿는 곳에 옅은 그림자가 생겨 입체감이 늘어요.', 1],
+  ['dof', '배경 흐림', '캐릭터 주변만 또렷하고 먼 곳은 흐려져 미니어처처럼 보여요.', 1],
+  ['haze', '먼 곳 안개', '멀리 있는 땅이 뿌옇게 가라앉아 깊이감이 생겨요.', 0],
+  ['weather', '날씨 (비·눈·모래바람·안개)', '지역의 기후에 맞는 날씨를 보여 줘요.', 0],
+  ['tex', '캐릭터 질감', '스웨터의 니트 결, 머리카락 결, 부츠의 가죽 느낌을 입혀요.', 1],
+];
+const fxDefault = () => ({ bloom: !LOW, grade: true, ao: !LOW, dof: !LOW, haze: true, weather: true, tex: !LOW });
+const FXQ = new URLSearchParams(location.hash.slice(1)).get('fx'); // 비교 사진용: #fx=none 또는 #fx=bloom,grade
+const fx = FXQ != null ? Object.fromEntries(FX_LIST.map(([k]) => [k, FXQ === 'all' || FXQ.split(',').includes(k)]))
+  : Object.assign(fxDefault(), save.fx || {});
+
+// 캐릭터 질감: 셰이더로 표면에 니트·머리결·가죽 무늬를 새겨요(이미지 파일 없이)
+const charTex = (() => {
+  const hx = (c) => new THREE.Color(c).getHexString();
+  const KIND = {};
+  for (const c of [SWEATER, SWEATER_D, '#c93a61', BAND]) KIND[hx(c)] = 1;   // 니트
+  for (const c of [PANTS]) KIND[hx(c)] = 4;                                 // 바지 천
+  for (const c of [BOOTS, '#c9652b']) KIND[hx(c)] = 3;                      // 가죽
+  for (const c of [SKIN, BLUSH]) KIND[hx(c)] = 5;                           // 피부
+  for (const c of [SOLE, STRAP, '#e2b23e', STAR]) KIND[hx(c)] = 6;          // 고무·장식
+  const STR = { 1: 1.6, 2: 0.9, 3: 0.5, 4: 0.5, 5: 0.12, 6: 0.25 };
+  const cache = {};
+  const texMat = (base, k) => {
+    const key = k + (base.vertexColors ? 'v' : '') + base.color.getHexString();
+    if (cache[key]) return cache[key];
+    const fuzzy = k === 1 || k === 5 || k === 2;
+    const m = new THREE.MeshPhysicalMaterial({ color: base.color.clone(), vertexColors: base.vertexColors, side: base.side,
+      roughness: k === 3 || k === 2 ? 0.55 : 0.82, sheen: fuzzy ? 1 : 0,
+      sheenColor: new THREE.Color(k === 2 ? '#a0785f' : '#ffffff').multiplyScalar(k === 5 ? 0.35 : 0.6), sheenRoughness: 0.55 });
+    m.defines = { KIND: k, STR: STR[k].toFixed(3) };
+    m.customProgramCacheKey = () => 'tex' + k;
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vP;
+float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hs(i), hs(i + vec3(1,0,0)), f.x), mix(hs(i + vec3(0,1,0)), hs(i + vec3(1,1,0)), f.x), f.y), mix(mix(hs(i + vec3(0,0,1)), hs(i + vec3(1,0,1)), f.x), mix(hs(i + vec3(0,1,1)), hs(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float H(vec3 p){
+#if KIND == 1
+  float r = length(p.xz), arc = atan(p.x, p.z) * max(r, .02), u = arc / .022, v = p.y / .016, fu = fract(u) - .5, ch = fract(v + abs(fu) * 1.3);
+  return (1. - pow(abs(fu) * 2., 4.)) * sin(ch * 3.14159) * .8 + vn(p * 400.) * .2;
+#elif KIND == 2
+  float a = atan(p.x, p.z); return .5 + .35 * sin(a * 90. + sin(p.y * 22.) * 1.4) + .25 * vn(vec3(a * 40., p.y * 6., 0.));
+#elif KIND == 3
+  return vn(p * 260.) * .6 + vn(p * 70.) * .4;
+#elif KIND == 4
+  return .5 + .5 * sin((p.y + atan(p.x, p.z) * .03) * 900.) * .6 + vn(p * 300.) * .3;
+#elif KIND == 5
+  return vn(p * 350.);
+#else
+  return vn(p * 200.);
+#endif
+}`).replace('#include <color_fragment>', '#include <color_fragment>\n  float hC = H(vP); diffuseColor.rgb *= .9 + .14 * hC;')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { vec3 sp = -vViewPosition, sx = dFdx(sp), sy = dFdy(sp); float h0 = H(vP) * STR; float dx = dFdx(h0) * .012, dy = dFdy(h0) * .012;
+    vec3 R1 = cross(sy, normal), R2 = cross(normal, sx); float det = dot(sx, R1) * faceDirection; vec3 g = sign(det) * (dx * R1 + dy * R2) / max(length(sx) + length(sy), 1e-5) * 2.; normal = normalize(normal - g * 40.); }`);
+    };
+    return (cache[key] = m);
+  };
+  const inHair = (o) => { for (let q = o; q; q = q.parent) if (q === hair) return true; return false; };
+  return function apply(on) {
+    body.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      if (!o.userData.baseMat) {
+        if (!o.material.color || !o.material.isMeshStandardMaterial) return;
+        const h = o.material.color.getHexString(), k = inHair(o) && !KIND[h] ? 2 : KIND[h];
+        if (!k) return;
+        o.userData.baseMat = o.material; o.userData.texMat = texMat(o.material, k);
+      }
+      o.material = on ? o.userData.texMat : o.userData.baseMat;
+    });
+  };
+})();
+
+// 화면 후처리: 장면을 한 번 그린 뒤 빛 번짐·구석 그림자·배경 흐림·색감을 한 번에 더해요
+const post = (() => {
+  const gl2 = renderer.capabilities.isWebGL2;
+  const type = gl2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const sceneRT = new THREE.WebGLRenderTarget(1, 1, { type, samples: gl2 && !LOW ? 4 : 0 });
+  sceneRT.depthTexture = new THREE.DepthTexture(1, 1);
+  const mk = () => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
+  const blurA = mk(), blurB = mk(), bloomA = mk(), bloomB = mk();
+  // 이름표: 장면과 같은 깊이 정보를 써서 산 뒤에 있으면 가려지지만, 흐림·색감은 받지 않아요
+  const tagRT = new THREE.WebGLRenderTarget(1, 1, { type }); tagRT.depthTexture = sceneRT.depthTexture;
+  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
+  const quadScene = new THREE.Scene(); quadScene.add(quad);
+  const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+  const sm = (fs, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  // 4칸 평균으로 줄이기(빛 번짐용은 밝은 부분만 남겨요)
+  const DOWN = `uniform sampler2D t; uniform vec2 px; uniform float thr; varying vec2 vUv;
+    void main(){ vec4 c = .25 * (texture2D(t, vUv + px * vec2(-1., -1.)) + texture2D(t, vUv + px * vec2(1., -1.)) + texture2D(t, vUv + px * vec2(-1., 1.)) + texture2D(t, vUv + px * vec2(1., 1.)));
+    #ifdef BRIGHT
+      float l = dot(c.rgb, vec3(.2126, .7152, .0722)); c *= smoothstep(thr, thr + .3, l);
+    #endif
+      gl_FragColor = c; }`;
+  const down = sm(DOWN, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0.72 } });
+  const downB = sm(DOWN, { t: { value: null }, px: { value: new THREE.Vector2() }, thr: { value: 0.72 } }, { BRIGHT: 1 });
+  const blur = sm(`uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(t, vUv) * .2270270;
+      c += (texture2D(t, vUv + dir * 1.3846153) + texture2D(t, vUv - dir * 1.3846153)) * .3162162;
+      c += (texture2D(t, vUv + dir * 3.2307692) + texture2D(t, vUv - dir * 3.2307692)) * .0702703;
+      gl_FragColor = c; }`, { t: { value: null }, dir: { value: new THREE.Vector2() } });
+  const comp = sm(`#include <packing>
+    uniform sampler2D tScene, tDepth, tBlur, tBloom, tTag; uniform vec2 res; uniform float cNear, cFar, focus, pScale, uBloom, uDof, uAo, uGrade;
+    varying vec2 vUv;
+    float vz(vec2 uv){ return -perspectiveDepthToViewZ(texture2D(tDepth, uv).x, cNear, cFar); }
+    void main(){
+      vec4 c = texture2D(tScene, vUv);
+      float z = vz(vUv), coc = 0.;
+    #ifdef DOF
+      coc = smoothstep(.3, 1.3, abs(z - focus) / focus) * .85 * uDof;
+      c = mix(c, texture2D(tBlur, vUv), coc);
+    #endif
+    #ifdef AO
+      if (z < 120.) {
+        float rad = clamp(.35 * pScale / z, 2., 40.), occ = 0.;
+        for (int i = 0; i < 12; i++) {
+          float fi = float(i), a = fi * 2.39996 + fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832, rr = rad * sqrt((fi + .5) / 12.);
+          float d = z - vz(vUv + vec2(cos(a), sin(a)) * rr / res);
+          occ += smoothstep(.03, .2, d) * (1. - smoothstep(.35, .9, d));
+        }
+        c.rgb *= 1. - clamp(occ / 12. * 1.5, 0., .6) * uAo * (1. - coc);
+      }
+    #endif
+    #ifdef BLOOM
+      vec3 b = texture2D(tBloom, vUv).rgb * uBloom; c.rgb += b; c.a = max(c.a, min(1., dot(b, vec3(.333))));
+    #endif
+    #ifdef GRADE
+      if (c.a > .001) {
+        vec3 col = c.rgb / c.a; float l = dot(col, vec3(.2126, .7152, .0722));
+        col = mix(vec3(l), col, 1. + .18 * uGrade) * mix(vec3(1.), vec3(1.05, 1.0, .9), uGrade);
+        col = mix(col, col * col * (3. - 2. * col), .25 * uGrade);
+        c.rgb = col * c.a;
+      }
+    #endif
+      vec4 tg = texture2D(tTag, vUv); c = c * (1. - tg.a) + tg;
+      gl_FragColor = c;
+      #include <colorspace_fragment>
+    }`, { tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tBlur: { value: blurB.texture }, tBloom: { value: bloomB.texture }, tTag: { value: tagRT.texture },
+    res: { value: new THREE.Vector2() }, cNear: { value: 0 }, cFar: { value: 0 }, focus: { value: 10 }, pScale: { value: 500 },
+    uBloom: { value: 0.9 }, uDof: { value: 1 }, uAo: { value: 1 }, uGrade: { value: 1 } });
+  const size = new THREE.Vector2();
+  function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(quadScene, quadCam); }
+  function resize() {
+    renderer.getDrawingBufferSize(size);
+    const w = size.x, h = size.y, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
+    if (sceneRT.width !== w || sceneRT.height !== h) { sceneRT.setSize(w, h); tagRT.setSize(w, h); }
+    if (blurA.width !== hw || blurA.height !== hh) { blurA.setSize(hw, hh); blurB.setSize(hw, hh); }
+    if (bloomA.width !== qw || bloomA.height !== qh) { bloomA.setSize(qw, qh); bloomB.setSize(qw, qh); }
+    comp.uniforms.res.value.set(w, h);
+  }
+  const blur2 = (a, b, iters) => {
+    for (let i = 0; i < iters; i++) {
+      blur.uniforms.t.value = a.texture; blur.uniforms.dir.value.set((1 + i) / a.width, 0); pass(blur, b);
+      blur.uniforms.t.value = b.texture; blur.uniforms.dir.value.set(0, (1 + i) / a.height); pass(blur, a);
+    }
+  };
+  let key = '';
+  function render(focusDist, dofOn) {
+    const useBloom = fx.bloom, useAo = fx.ao, useDof = fx.dof && dofOn, useGrade = fx.grade;
+    if (!useBloom && !useAo && !useDof && !useGrade) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }
+    resize();
+    const k = [useBloom, useAo, useDof, useGrade].join();
+    if (k !== key) { key = k; comp.defines = {}; if (useBloom) comp.defines.BLOOM = 1; if (useAo) comp.defines.AO = 1; if (useDof) comp.defines.DOF = 1; if (useGrade) comp.defines.GRADE = 1; comp.needsUpdate = true; }
+    camera.layers.set(0); renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+    const ac = renderer.autoClear; camera.layers.set(1); renderer.autoClear = false;
+    renderer.setRenderTarget(tagRT); renderer.clear(true, false, false); renderer.render(scene, camera);
+    renderer.autoClear = ac; camera.layers.enable(0);
+    if (useDof) {
+      down.uniforms.t.value = sceneRT.texture; down.uniforms.px.value.set(0.5 / sceneRT.width, 0.5 / sceneRT.height); pass(down, blurA);
+      blur2(blurA, blurB, 2); // 결과는 blurA
+      comp.uniforms.tBlur.value = blurA.texture;
+    }
+    if (useBloom) {
+      downB.uniforms.t.value = sceneRT.texture; downB.uniforms.px.value.set(1 / sceneRT.width, 1 / sceneRT.height); pass(downB, bloomA);
+      blur2(bloomA, bloomB, 3);
+      comp.uniforms.tBloom.value = bloomA.texture;
+    }
+    const u = comp.uniforms;
+    u.cNear.value = camera.near; u.cFar.value = camera.far; u.focus.value = Math.max(1, focusDist);
+    u.pScale.value = size.y / (2 * Math.tan(camera.fov * DEG / 2));
+    pass(comp, null);
+  }
+  return { render };
+})();
+
+// 화면 가장자리를 살짝 어둡게(따뜻한 색감에 포함)
+const vig = document.createElement('div');
+vig.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(40,20,10,.28) 100%);transition:opacity .3s';
+canvas.after(vig);
+
+function applyFx() {
+  charTex(fx.tex);
+  vig.style.opacity = fx.grade ? 1 : 0;
+}
+applyFx();
+
+// 화면 속도 재기: 무거운 효과를 켠 채 너무 느리면 하나씩 꺼요(직접 고른 설정은 그대로 둬요)
+const fps = { n: 0, t: 0, v: 60, slow: 0 };
+function measureFps(rdt) {
+  fps.n++; fps.t += rdt;
+  if (fps.t < 2) return;
+  fps.v = fps.n / fps.t; fps.n = 0; fps.t = 0;
+  if ($('#fxPanel') && !$('#fxPanel').hidden) $('#fxFps').textContent = Math.round(fps.v);
+  if (FXQ != null || save.fxManual || paused || $('#hud').hidden) { fps.slow = 0; return; }
+  fps.slow = fps.v < 26 ? fps.slow + 1 : 0;
+  if (fps.slow >= 2) { // 2초씩 두 번 연달아 느릴 때만
+    fps.slow = 0;
+    const off = ['dof', 'ao', 'bloom', 'tex'].find((k) => fx[k]);
+    if (off) {
+      fx[off] = false; save.fx = { ...fx }; persist(); applyFx();
+      toast(`화면이 느려서 <b>${FX_LIST.find((x) => x[0] === off)[1]}</b> 효과를 껐어요`, '✨ 효과 버튼에서 다시 켤 수 있어요');
+    }
+  }
+}
+
+function openFx() {
+  paused = true;
+  const rows = FX_LIST.map(([k, n, d, heavy]) => `<label class="fxrow"><input type="checkbox" data-fx="${k}" ${fx[k] ? 'checked' : ''}><span><b>${n}</b>${heavy ? ' <small class="heavy">무거움</small>' : ''}<br><small>${d}</small></span></label>`).join('');
+  $('#fxSheet').innerHTML = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>✨ 화면 효과</h2>
+    <p>효과를 켜면 더 아늑하고 입체적으로 보이지만, 기기가 느려질 수 있어요. <b>무거움</b> 표시가 있는 효과부터 꺼 보세요.</p>
+    <div class="fxlist">${rows}</div>
+    <div class="note">지금 화면 속도: 1초에 약 <b id="fxFps">${Math.round(fps.v)}</b>장 (30장 이상이면 부드러워요)</div>
+    <div class="actions"><button class="btn" data-preset="all">모두 켜기</button><button class="btn" data-preset="light">가볍게</button><button class="btn" data-preset="none">모두 끄기</button></div>`;
+  $('#fxPanel').hidden = false;
+}
+function setFx(next) { Object.assign(fx, next); save.fx = { ...fx }; save.fxManual = true; persist(); applyFx(); }
+$('#fxPanel').addEventListener('change', (e) => { const k = e.target.dataset && e.target.dataset.fx; if (k) setFx({ [k]: e.target.checked }); });
+$('#fxPanel').addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (e.target === $('#fxPanel') || (t && t.hasAttribute('data-close'))) { $('#fxPanel').hidden = true; paused = false; canvas.focus({ preventScroll: true }); return; }
+  if (t && t.dataset.preset) {
+    const p = t.dataset.preset, all = (v) => Object.fromEntries(FX_LIST.map(([k]) => [k, v]));
+    setFx(p === 'all' ? all(true) : p === 'none' ? all(false) : { ...all(false), grade: true, haze: true, weather: true });
+    openFx();
+  }
+});
+$('#bFx').onclick = () => openFx();
 
 // ---------------------------------------------------------------- 시작
 camPos.copy(P).multiplyScalar(R + 60); camLook.copy(P).multiplyScalar(R); camUp.copy(F);
@@ -3202,7 +3459,7 @@ function startFromMyLocation(first) {
   }, () => fallback(first ? '위치를 쓰지 않아 포항에서 출발해요' : '위치 사용을 허용하지 않았어요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: first ? 600000 : 0 });
 }
 $('#bMyLoc').onclick = () => startFromMyLocation(false);
-window.__game = { player, face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
