@@ -102,6 +102,12 @@ body.touch.playing #joy{display:block}
 .quiz .opts button.wrong{background:#ffd9d2;border-color:#e0806a}
 .quiz .fb{margin-top:8px;font-size:14.5px;line-height:1.55}
 .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.modal #fxSheet{width:min(760px,100%)}
+.fxlist{display:grid;gap:6px;margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.fxrow{display:flex;gap:10px;align-items:flex-start;background:#fff8ec;border:2px solid var(--line);border-radius:14px;padding:6px 10px;cursor:pointer;line-height:1.45}
+.fxrow input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#e0663a}
+.fxrow small{color:#7a6656;font-size:13.5px}
+.fxrow small.heavy{background:#ffe1d2;color:#a24a22;border-radius:6px;padding:0 6px;font-size:12px}
 .tabs{display:flex;gap:6px;margin:12px 0 10px;flex-wrap:wrap}
 .tabs button{font-size:15px}
 .ggroup{margin:10px 0 4px;font:17px var(--display)}
@@ -205,6 +211,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <button class="btn" id="bGlobe" title="지구본 보기 (M)">🌍<span class="lbl"> 지구본</span></button>
       <button class="btn" id="bBalloon" title="열기구 (B)">🎈<span class="lbl"> 열기구</span></button>
       <button class="btn" id="bMyLoc" title="내 위치로 이동">📍<span class="lbl"> 내 위치</span></button>
+      <button class="btn" id="bFx" title="화면 효과">✨<span class="lbl"> 효과</span></button>
       <button class="btn" id="bSound" title="소리">🔊</button>
     </div>
   </div>
@@ -221,6 +228,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 <div id="joy" aria-hidden="true"><div id="knob"></div></div>
 <div id="wx" aria-hidden="true"></div>
 
+<div id="fxPanel" class="modal" hidden role="dialog" aria-modal="true" aria-label="화면 효과 설정"><div class="sheet" id="fxSheet"></div></div>
 <div id="book" class="modal" hidden role="dialog" aria-modal="true" aria-label="탐험 도감"><div class="sheet" id="bookSheet"></div></div>
 
 <div id="start" hidden>
