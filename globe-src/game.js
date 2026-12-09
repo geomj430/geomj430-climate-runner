@@ -2486,20 +2486,66 @@ function updateArrow() {
   $('#mDist').textContent = `목표까지 ${kmStr(km)}`;
 }
 
+// ---------------------------------------------------------------- 기후 그래프
+// 교과서식 기후 그래프: 월 강수량 막대(오른쪽 축, mm) + 월평균 기온 꺾은선(왼쪽 축, ℃)
+function climoSVG(cl) {
+  const W = 560, H = 300, L = 46, R = 52, T = 22, B = 34, pw = W - L - R, ph = H - T - B;
+  const tMin = Math.min(-10, Math.floor(Math.min(...cl.t) / 10) * 10), tMax = Math.max(30, Math.ceil(Math.max(...cl.t) / 10) * 10);
+  const n = (tMax - tMin) / 10, pMax = Math.max(100, Math.ceil(Math.max(...cl.p) / 50) * 50); // 강수량 축은 50mm 간격
+  const yT = (v) => T + ph * (1 - (v - tMin) / (tMax - tMin)), yP = (v) => T + ph * (1 - v / pMax);
+  const bw = pw / 12, xC = (i) => L + bw * (i + 0.5);
+  let g = '';
+  for (let k = 0; k <= n; k++) {
+    const y = T + (ph * k) / n, tv = tMax - 10 * k;
+    g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${tv === 0 ? '#b9a58c' : '#eadfca'}" stroke-width="${tv === 0 ? 1.4 : 1}"/>`;
+    g += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" fill="#c0392b">${tv}</text>`;
+  }
+  for (let pv = 0; pv <= pMax; pv += 50) { const y = yP(pv); g += `<line x1="${W - R}" x2="${W - R + 4}" y1="${y}" y2="${y}" stroke="#2f6fae"/><text x="${W - R + 7}" y="${y + 4}" fill="#2f6fae">${pv}</text>`; }
+  cl.p.forEach((v, i) => { const y = yP(v); g += `<rect x="${xC(i) - bw * 0.34}" y="${y}" width="${bw * 0.68}" height="${T + ph - y}" fill="#6aa7dc" rx="2"><title>${i + 1}월 강수량 ${v.toFixed(1)}mm</title></rect>`; });
+  g += `<polyline points="${cl.t.map((v, i) => `${xC(i)},${yT(v)}`).join(' ')}" fill="none" stroke="#e0483c" stroke-width="2.6" stroke-linejoin="round"/>`;
+  cl.t.forEach((v, i) => { g += `<circle cx="${xC(i)}" cy="${yT(v)}" r="3.6" fill="#fff" stroke="#e0483c" stroke-width="2"><title>${i + 1}월 평균 기온 ${v.toFixed(1)}℃</title></circle>`; });
+  for (let i = 0; i < 12; i++) g += `<text x="${xC(i)}" y="${T + ph + 18}" text-anchor="middle">${i + 1}</text>`;
+  g += `<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="none" stroke="#b9a58c"/>`;
+  g += `<text x="${L - 6}" y="${T - 8}" text-anchor="end" fill="#c0392b">(℃)</text><text x="${W - R + 6}" y="${T - 8}" fill="#2f6fae">(mm)</text><text x="${W - R}" y="${H - 4}" text-anchor="end">(월)</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="월평균 기온과 월 강수량 기후 그래프" font-size="12.5" fill="#5b4636">${g}</svg>`;
+}
+function climoStats(cl) {
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const mean = r1(cl.t.reduce((a, b) => a + b, 0) / 12), sum = Math.round(cl.p.reduce((a, b) => a + b, 0));
+  const hi = Math.max(...cl.t), lo = Math.min(...cl.t), mH = cl.t.indexOf(hi) + 1, mL = cl.t.indexOf(lo) + 1;
+  return { mean, sum, hi, lo, mH, mL, range: r1(hi - lo) };
+}
+function cardGraphHTML(c) {
+  const cl = c.clim, st = climoStats(cl), clk = CLIMATE[c.id];
+  const f1 = (v) => v.toFixed(1), row = (a) => a.map((v) => `<td>${f1(v)}</td>`).join('');
+  return `<div class="cgraph">
+    <div class="lmhead"><div class="cart" style="${kChip(c.id)}">${GROUP_INFO[climateGroup(c.id)].emoji}<b>${c.id}</b></div>
+      <div><b class="gt">${esc(c.city)}의 기후 그래프</b><div class="ct">${esc(clk.ko)} · ${esc(c.country)}</div></div></div>
+    <div class="facts"><span>🌡️ 연평균 ${f1(st.mean)}℃</span><span>☔ 연 강수량 ${st.sum.toLocaleString()}mm</span><span>🔺 최난월 ${st.mH}월 ${f1(st.hi)}℃</span><span>🔻 최한월 ${st.mL}월 ${f1(st.lo)}℃</span><span>↕️ 기온 연교차 ${f1(st.range)}℃</span></div>
+    <div class="climo">${climoSVG(cl)}<div class="cap"><span class="lg t">━●━ 월평균 기온(왼쪽 ℃)</span> <span class="lg p">▮ 월 강수량(오른쪽 mm)</span></div></div>
+    <table class="ctable"><tr><th>월</th>${[...Array(12)].map((_, i) => `<th>${i + 1}</th>`).join('')}</tr>
+      <tr><th>기온(℃)</th>${row(cl.t)}</tr><tr><th>강수(mm)</th>${row(cl.p)}</tr></table>
+    <p class="src">📍 관측 지점: ${esc(cl.st)} (해발 ${cl.alt.toLocaleString()}m)<br>📚 자료: ${esc(CLIM_SRC[cl.src])}<br>기간: 1991~2020년 30년 평균(평년값)</p>
+    <div class="actions"><button class="btn" data-back>← 기후 카드 목록</button></div></div>`;
+}
+
 // ---------------------------------------------------------------- 도감
-let bookTab = 'c';
+let bookTab = 'c', bookCard = null;
 function openBook(tab) {
-  if (tab) bookTab = tab; paused = true;
+  if (tab) { bookTab = tab; bookCard = null; } paused = true;
   const tabs = [['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
-  if (bookTab === 'c') {
+  const gc = bookTab === 'c' && bookCard && save.cards[bookCard] && CLIMATE_CARDS.find((c) => c.id === bookCard);
+  if (gc) {
+    html += cardGraphHTML(gc);
+  } else if (bookTab === 'c') {
     const n = Object.keys(save.cards).length;
     html += `<p>기후마다 대표 도시 한 곳에 <b>기후 카드</b>가 떠 있어요. 빛기둥을 따라 가까이 가면 카드를 얻어요. 지금까지 <b>${n}/${CLIMATE_CARDS.length}장</b>을 모았어요.</p><div class="cards">`;
     for (const c of CLIMATE_CARDS) {
       const got = save.cards[c.id], cl = CLIMATE[c.id];
-      html += got ? `<div class="ccard got"><div class="cart" style="${kChip(c.id)}">${GROUP_INFO[climateGroup(c.id)].emoji}<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span>${esc(c.fact)}</span><small>${got} 발견</small></div></div>`
-        : `<div class="ccard"><div class="cart">❔<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span class="muted">아직 찾지 못했어요.</span></div></div>`;
+      html += got ? `<div class="ccard got"><div class="cart" style="${kChip(c.id)}">${GROUP_INFO[climateGroup(c.id)].emoji}<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span>${esc(c.fact)}</span><small>${got} 발견</small><button class="btn gbtn" data-graph="${c.id}">📊 기후 그래프 보기</button></div></div>`
+        : `<div class="ccard"><div class="cart">❔<b>${c.id}</b></div><div class="cbody"><b>${esc(cl.ko)}</b><span class="where">📍 ${esc(c.city)} · ${esc(c.country)}</span><span class="muted">아직 찾지 못했어요. 카드를 얻으면 기후 그래프를 볼 수 있어요.</span></div></div>`;
     }
     html += `</div>`;
   } else if (bookTab === 'l') {
@@ -2515,7 +2561,7 @@ function openBook(tab) {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
       <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
-      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:50m(world-atlas, ISC) · 하천: Natural Earth 1:50m·1:10m 하천 자료(공공 저작물) · 3D 엔진: three.js(MIT). 기후 설명은 학습용으로 단순화했어요.</p>
+      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:50m(world-atlas, ISC) · 하천: Natural Earth 1:50m·1:10m 하천 자료(공공 저작물) · 기후 그래프: 일본 기상청 세계 기후 자료(ClimatView)·세계기상기구(WMO)의 1991~2020 평년값(하노이는 WMO·베트남 건축과학기술원) · 3D 엔진: three.js(MIT). 기후 설명은 학습용으로 단순화했어요.</p>
       <div class="actions"><button class="btn" data-resetall>저장 기록 지우기</button></div>`;
   }
   $('#bookSheet').innerHTML = html;
@@ -2526,6 +2572,8 @@ $('#book').addEventListener('click', (e) => {
   if (e.target === $('#book') || (t && t.hasAttribute('data-close'))) { $('#book').hidden = true; paused = false; canvas.focus({ preventScroll: true }); return; }
   if (!t) return;
   if (t.dataset.tab) openBook(t.dataset.tab);
+  if (t.dataset.graph) { bookCard = t.dataset.graph; openBook(); $('#bookSheet').scrollTop = 0; }
+  if (t.hasAttribute('data-back')) { const id = bookCard; bookCard = null; openBook(); $(`#bookSheet [data-graph="${id}"]`)?.scrollIntoView({ block: 'center' }); }
   if (t.hasAttribute('data-resetall') && confirm('저장된 위치와 설정을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
 });
 
