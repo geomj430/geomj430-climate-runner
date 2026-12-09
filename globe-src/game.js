@@ -2202,6 +2202,51 @@ const marker = new THREE.Group(); marker.visible = false; scene.add(marker);
 { const m = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.35, 8, 32), new THREE.MeshBasicMaterial({ color: '#ffcf5a' })); m.rotation.x = Math.PI / 2; marker.add(m);
   const c = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.4, 12), new THREE.MeshBasicMaterial({ color: '#ff6b6b' })); c.rotation.x = Math.PI; c.position.y = 3.2; marker.add(c); }
 
+// 지구본 보기에서 발견한 랜드마크(실루엣 핀)와 모은 기후 카드(작은 카드)를 지구 위에 보여 줘요. 못 찾은 곳은 보이지 않아요
+function lmPinCanvas(id) {
+  const cv = document.createElement('canvas'); cv.width = 112; cv.height = 136; const g = cv.getContext('2d');
+  g.fillStyle = '#eef6ff'; g.strokeStyle = '#2f4f7a'; g.lineWidth = 7;
+  g.beginPath(); g.arc(56, 54, 48, Math.PI * 0.68, Math.PI * 2.32); g.lineTo(56, 132); g.closePath(); g.fill(); g.stroke();
+  g.drawImage(lmIconCanvas(id, 64, '#2f4f7a'), 24, 22);
+  return cv;
+}
+function cardPinCanvas(c) {
+  const cv = document.createElement('canvas'); cv.width = 96; cv.height = 136; const g = cv.getContext('2d');
+  g.fillStyle = '#5b4636'; g.beginPath(); g.moveTo(36, 110); g.lineTo(60, 110); g.lineTo(48, 134); g.closePath(); g.fill();
+  g.fillStyle = '#fff8e7'; g.strokeStyle = '#5b4636'; g.lineWidth = 6; g.beginPath(); g.roundRect(5, 5, 86, 110, 14); g.fill(); g.stroke();
+  g.fillStyle = CLIMATE[c.id].color; g.beginPath(); g.roundRect(14, 14, 68, 56, 8); g.fill();
+  g.font = '34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(GROUP_INFO[climateGroup(c.id)].emoji, 48, 44);
+  g.fillStyle = '#5b4636'; g.font = `${c.id.length > 2 ? 26 : 30}px Jua, "Gowun Dodum", sans-serif`; g.fillText(c.id, 48, 92);
+  return cv;
+}
+const globePins = [];
+function addGlobePin(kind, item, makeCanvas, h) {
+  const mat = new THREE.SpriteMaterial({ depthWrite: false, depthTest: false, sizeAttenuation: false }) // 산·구름에 가리지 않게 늘 위에 그리고, 지구 뒤쪽은 아래에서 숨겨요;
+  const sp = new THREE.Sprite(mat); sp.center.set(0.5, 0); sp.visible = false; sp.renderOrder = 6; sp.layers.set(1);
+  const dir = llDir(item.lat, item.lon, new THREE.Vector3());
+  sp.position.copy(dir).multiplyScalar(R + Math.max(0, hDir(dir)) + 0.6);
+  sp.userData = { kind, item, dir, h, makeCanvas };
+  scene.add(sp); globePins.push(sp);
+}
+for (const lm of HUMAN_LANDMARKS) addGlobePin('lm', lm, () => lmPinCanvas(lm.id), 0.064);
+for (const c of CLIMATE_CARDS) addGlobePin('card', c, () => cardPinCanvas(c), 0.07);
+function updateGlobePins() {
+  for (const sp of globePins) {
+    const u = sp.userData, got = u.kind === 'lm' ? save.lms[u.item.id] : save.cards[u.item.id];
+    sp.visible = globeView && !!got && sp.position.dot(camera.position) > R * R * 1.02;
+    if (!sp.visible) continue;
+    if (!sp.material.map) { const cv = u.makeCanvas(), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; sp.material.map = t; sp.material.needsUpdate = true; u.aspect = cv.width / cv.height; }
+    sp.scale.set(u.h * u.aspect, u.h, 1);
+  }
+}
+// 지구본 보기에서 누른 곳에 핀이 있으면 그 핀을 골라요(지구 뒤쪽 핀은 빼요)
+function globePinAt(x, y) {
+  const r = new THREE.Raycaster(); r.layers.enableAll();
+  r.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const hits = r.intersectObjects(globePins.filter((s) => s.visible));
+  return hits.length ? hits[0].object : null;
+}
+
 // ---------------------------------------------------------------- 날씨 입자
 const WEATHER_N = LOW ? 900 : 1600;
 const weather = new THREE.Group(); scene.add(weather);
@@ -2529,8 +2574,15 @@ const ray = new THREE.Raycaster();
 function globeClick(x, y) {
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
   const o = ray.ray.origin, d = ray.ray.direction, b = o.dot(d), c = o.dot(o) - R * R, disc = b * b - c;
+  const gp = globePinAt(x, y);
+  if (gp) {
+    const it = gp.userData.item, nm = gp.userData.kind === 'lm' ? it.name : `${it.city} (${it.id} ${kname(it.id)})`;
+    setWaypoint(gp.userData.dir.clone(), nm);
+    toast(`📍 목적지를 정했어요: ${gp.userData.kind === 'lm' ? lmIconHTML(it.id) + ' ' : '🃏 '}${esc(nm)}`, '🌍 버튼을 눌러 다시 걸어가요');
+    return;
+  }
   if (disc < 0) return;
-  const hit = o.clone().addScaledVector(d, -b - Math.sqrt(disc)).normalize();
+  const hit =o.clone().addScaledVector(d, -b - Math.sqrt(disc)).normalize();
   const lat = dirLat(hit), lon = dirLon(hit), k = KC[cell(lat, lon)];
   setWaypoint(hit, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
   toast(`📍 목적지를 정했어요: ${esc(waypoint.name)}`, '🌍 버튼을 눌러 다시 걸어가요');
@@ -2707,7 +2759,8 @@ function updateWorld(dt) {
   waterU.value = tick;
   clouds.rotation.y += dt * 0.004;
   for (const f of anims) f(tick);
-  updateCards(tick); updateBursts(dt);
+  for (const g of cardObjs) g.visible = !globeView && !save.cards[g.userData.c.id]; // 지구본 보기에선 못 찾은 카드의 빛기둥을 숨겨요
+  updateCards(tick); updateBursts(dt); updateGlobePins();
   const camDistC = camera.position.length();
   const farView = globeView || camDistC > R + 45;
   // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
