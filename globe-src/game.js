@@ -989,7 +989,7 @@ const boat = new THREE.Group(); boat.visible = false; player.add(boat);
   part(boat, G.ball(0.045, 0), '#9c5b34', 0, 0.57, 1.14);
   part(boat, G.box(0.04, 0.34, 0.16), '#9c5b34', 0, 0.02, -0.99);
   part(boat, G.box(0.03, 0.03, 0.32), '#6b4f3a', 0, 0.38, -0.84, { r: [-0.35, 0, 0] });
-  // 돛대(캐릭터 바로 뒤), 붐, 삼각 돛, 앞 버팀줄, 꼭대기 깃발
+  // 돛대(캐릭터 바로 뒤), 붐, 삼각 돛, 꼭대기 깃발
   // 돛과 붐은 바람을 받아 한쪽으로 비스듬히 펼쳐져 있어, 뒤에서 봐도 돛 면이 보여요
   const MZ = -0.42, MH = 2.15, rig = new THREE.Group(); rig.position.z = MZ; rig.rotation.y = 0.8; boat.add(rig);
   part(boat, G.cyl(0.035, 0.045, MH - DECK, 6), '#7a5a3c', 0, (MH + DECK) / 2, MZ);
@@ -1010,11 +1010,6 @@ const boat = new THREE.Group(); boat.visible = false; player.add(boat);
     // 돛의 색 띠
     const s = []; for (let c = 0; c < 4; c++) { const a = P(c / 4, 0.0), b = P((c + 1) / 4, 0.0), a2 = P(c / 4, 0.12 * 1), b2 = P((c + 1) / 4, 0.12); s.push(...[a[0] + 0.004, a[1], a[2]], ...[b[0] + 0.004, b[1], b[2]], ...[b2[0] + 0.004, b2[1], b2[2]], ...[a[0] + 0.004, a[1], a[2]], ...[b2[0] + 0.004, b2[1], b2[2]], ...[a2[0] + 0.004, a2[1], a2[2]]); }
     rig.add(addMesh(s, '#ee6c92'));
-  }
-  { // 앞 버팀줄: 돛대 꼭대기 → 이물
-    const a = new THREE.Vector3(0, MH - 0.05, MZ), b = new THREE.Vector3(0, 0.55, 1.12), d = b.clone().sub(a);
-    const m = part(boat, G.cyl(0.008, 0.008, d.length(), 4), '#6b4f3a', (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = false;
   }
   part(boat, T(new THREE.ConeGeometry(0.11, 0.34, 3), 0, -0.17, 0, 0.15, 1, 1, 0, 0, 0), '#f7dc5c', 0, MH + 0.02, MZ - 0.02, { r: [Math.PI / 2, 0, 0] });
   // 뱃전에 건 구명 튜브(양옆)
