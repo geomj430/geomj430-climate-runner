@@ -1513,13 +1513,89 @@ const hairBack = new THREE.Group(); hairBack.position.set(0, 0.02, -0.02); hair.
   for (const u of [0, 1]) { const e = []; for (let k = 0; k <= 6; k++) { const q = k < 6 ? pt(u, 0.06 + k * 0.17) : ptc(u, 0.5); e.push([q[0] * 0.98, q[1], q[2], 0.026 + 0.008 * Math.sin(k / 6 * Math.PI)]); } cp(hairBack, ttube(e, 0.75), HAIR); }
   // 얼굴 옆으로 흘러내려 어깨에 닿는 옆머리 다발(끝이 앞쪽으로 살짝 말림)
   for (const s of [1, -1]) cp(hairBack, ttube([[0.255 * s, -0.04, 0.09, 0.045], [0.285 * s, -0.2, 0.06, 0.05], [0.3 * s, -0.33, 0.04, 0.042], [0.29 * s, -0.4, 0.07, 0.022], [0.27 * s, -0.4, 0.1, 0.006]], 0.6), HAIR); }
-// 배
+// 배: 뾰족한 뱃머리와 둥근 선체의 작은 돛단배(빨간 아랫배·흰 뱃전·나무 갑판·삼각 돛·깃발·구명 튜브)
 const boat = new THREE.Group(); boat.visible = false; player.add(boat);
-part(boat, T(G.cyl(0.55, 0.38, 0.3, 4), 0, 0, 0, 1, 1, 1.9, Math.PI / 4), '#9c5b34', 0, 0.02, 0);
-part(boat, G.box(0.62, 0.05, 1.3), '#d9a66b', 0, 0.16, 0, { outline: false });
-part(boat, G.cyl(0.03, 0.03, 1.4, 6), '#6b4f3a', 0, 0.85, -0.25, { thin: true });
-part(boat, T(new THREE.ConeGeometry(0.5, 1.1, 3), 0, 0, 0, 0.12, 1, 1), '#fffaf0', 0, 0.95, -0.15, { thin: true });
-part(boat, G.box(0.3, 0.18, 0.02), '#e0663a', 0, 1.5, -0.25, { thin: true });
+{
+  const side2 = (color) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide });
+  const addMesh = (tris, color) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tris, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, side2(color)); m.castShadow = true; m.receiveShadow = true; boat.add(m); return m;
+  };
+  // 선체 단면: [z(앞이 +), 반폭, 뱃전 높이, 용골 깊이] — 고물(뒤)은 평평한 판, 이물(앞)은 한 점으로 모여 위로 솟아요
+  const ST = [[-0.92, 0.4, 0.34, -0.06], [-0.6, 0.5, 0.32, -0.15], [-0.15, 0.54, 0.31, -0.19], [0.3, 0.5, 0.33, -0.18], [0.68, 0.36, 0.39, -0.13], [0.95, 0.17, 0.46, -0.05], [1.14, 0, 0.55, 0.1]];
+  const KX = [1, 0.97, 0.78, 0.42, 0], KY = [0, 0.34, 0.72, 0.94, 1]; // 뱃전 → 용골 단면(둥근 배 바닥)
+  const DECK = 0.15, TH = 0.05;
+  const ring = ST.map(([z, w, top, keel]) => {
+    const o = []; for (let k = 0; k < KX.length; k++) o.push([w * KX[k], top + (keel - top) * KY[k], z]);
+    const iw = Math.max(0, w - TH);
+    return { o, i0: [iw, top, z], i1: [iw * 0.96, DECK, z], z, w };
+  });
+  const mx = (p, s) => [p[0] * s, p[1], p[2]];
+  const quad = (arr, a, b, c, d) => arr.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const red = [], white = [], wood = [], deck = [];
+  for (let n = 0; n < ring.length - 1; n++) {
+    const A = ring[n], B = ring[n + 1];
+    for (const s of [1, -1]) {
+      for (let k = 0; k < KX.length - 1; k++) quad(k === 0 ? white : red, mx(A.o[k], s), mx(B.o[k], s), mx(B.o[k + 1], s), mx(A.o[k + 1], s));
+      quad(wood, mx(A.o[0], s), mx(B.o[0], s), mx(B.i0, s), mx(A.i0, s));   // 뱃전 윗면
+      quad(white, mx(A.i0, s), mx(B.i0, s), mx(B.i1, s), mx(A.i1, s));      // 안쪽 벽
+    }
+    quad(deck, mx(A.i1, 1), mx(B.i1, 1), mx(B.i1, -1), mx(A.i1, -1));       // 갑판
+  }
+  // 위 띠(k=0)는 흰색, 그 아래는 빨간색으로 칠해요
+  // 고물 판(평평한 뒷면): U자 모양 다각형을 삼각형으로 나눠요
+  {
+    const R0 = ring[0], pts = [mx(R0.i1, -1), mx(R0.i0, -1)];
+    for (let k = 0; k < KX.length; k++) pts.push(mx(R0.o[k], -1));
+    for (let k = KX.length - 2; k >= 0; k--) pts.push(mx(R0.o[k], 1));
+    pts.push(mx(R0.i0, 1), mx(R0.i1, 1));
+    const v2 = pts.map((p) => new THREE.Vector2(p[0], p[1]));
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(v2, [])) wood.push(...pts[a], ...pts[b], ...pts[c]);
+  }
+  addMesh(red, '#d6503e'); addMesh(white, '#fbf3e4'); addMesh(wood, '#9c5b34'); addMesh(deck, '#d9a66b');
+  // 갑판 널빤지 줄눈
+  for (const x of [-0.24, 0, 0.24]) part(boat, G.box(0.012, 0.004, 1.55), '#b98552', x, DECK + 0.003, 0.02);
+  // 이물 끝의 둥근 손잡이와 고물의 작은 키(방향타)
+  part(boat, G.ball(0.045, 0), '#9c5b34', 0, 0.57, 1.14);
+  part(boat, G.box(0.04, 0.34, 0.16), '#9c5b34', 0, 0.02, -0.99);
+  part(boat, G.box(0.03, 0.03, 0.32), '#6b4f3a', 0, 0.38, -0.84, { r: [-0.35, 0, 0] });
+  // 돛대(캐릭터 바로 뒤), 붐, 삼각 돛, 앞 버팀줄, 꼭대기 깃발
+  // 돛과 붐은 바람을 받아 한쪽으로 비스듬히 펼쳐져 있어, 뒤에서 봐도 돛 면이 보여요
+  const MZ = -0.42, MH = 2.15, rig = new THREE.Group(); rig.position.z = MZ; rig.rotation.y = 0.8; boat.add(rig);
+  part(boat, G.cyl(0.035, 0.045, MH - DECK, 6), '#7a5a3c', 0, (MH + DECK) / 2, MZ);
+  part(rig, G.cyl(0.03, 0.03, 0.72, 6), '#7a5a3c', 0, 0.72, -0.36, { r: [Math.PI / 2, 0, 0] });
+  {
+    // 바람을 받아 살짝 부푼 삼각 돛(가운데 줄이 옆으로 볼록)
+    const H0 = 0.76, H1 = MH - 0.08, L = 0.68, rows = 4, t = [];
+    const P = (u, v) => { const y = H0 + (H1 - H0) * v, z = -0.04 - L * u * (1 - v); return [0.12 * Math.sin(Math.PI * u) * (1 - v) * 1.0, y, z]; };
+    for (let r = 0; r < rows; r++) {
+      const v0 = r / rows, v1 = (r + 1) / rows, n0 = rows - r, n1 = rows - r - 1;
+      for (let c = 0; c < n0; c++) {
+        const a = P(c / n0, v0), b = P((c + 1) / n0, v0), d = n1 > 0 ? P(Math.min(c, n1) / Math.max(n1, 1), v1) : P(0, 1);
+        t.push(...a, ...b, ...d);
+        if (c < n1) { const e = P((c + 1) / n1, v1); t.push(...b, ...e, ...d); }
+      }
+    }
+    rig.add(addMesh(t, '#fffaf0'));
+    // 돛의 색 띠
+    const s = []; for (let c = 0; c < 4; c++) { const a = P(c / 4, 0.0), b = P((c + 1) / 4, 0.0), a2 = P(c / 4, 0.12 * 1), b2 = P((c + 1) / 4, 0.12); s.push(...[a[0] + 0.004, a[1], a[2]], ...[b[0] + 0.004, b[1], b[2]], ...[b2[0] + 0.004, b2[1], b2[2]], ...[a[0] + 0.004, a[1], a[2]], ...[b2[0] + 0.004, b2[1], b2[2]], ...[a2[0] + 0.004, a2[1], a2[2]]); }
+    rig.add(addMesh(s, '#ee6c92'));
+  }
+  { // 앞 버팀줄: 돛대 꼭대기 → 이물
+    const a = new THREE.Vector3(0, MH - 0.05, MZ), b = new THREE.Vector3(0, 0.55, 1.12), d = b.clone().sub(a);
+    const m = part(boat, G.cyl(0.008, 0.008, d.length(), 4), '#6b4f3a', (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = false;
+  }
+  part(boat, T(new THREE.ConeGeometry(0.11, 0.34, 3), 0, -0.17, 0, 0.15, 1, 1, 0, 0, 0), '#f7dc5c', 0, MH + 0.02, MZ - 0.02, { r: [Math.PI / 2, 0, 0] });
+  // 뱃전에 건 구명 튜브(양옆)
+  for (const s of [1, -1]) {
+    const ringG = new THREE.Group(); ringG.position.set(0.545 * s, 0.2, -0.45); ringG.rotation.set(0, Math.PI / 2, 0.12 * s);
+    const tor = new THREE.TorusGeometry(0.11, 0.035, 6, 12);
+    const tm = new THREE.Mesh(tor, toon('#fbf3e4')); ringG.add(tm);
+    for (let k = 0; k < 4; k++) { const seg = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.037, 6, 3, Math.PI / 6), toon('#e04848')); seg.rotation.z = k * Math.PI / 2 - Math.PI / 12; ringG.add(seg); }
+    boat.add(ringG);
+  }
+}
 // 열기구
 const balloon = new THREE.Group(); balloon.visible = false; player.add(balloon);
 {
