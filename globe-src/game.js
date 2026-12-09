@@ -1462,14 +1462,85 @@ const LMB = (() => {
       const jm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(jet), 14, 0.035, 6), new THREE.MeshStandardMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.8, emissive: '#bfe6ff', emissiveIntensity: 0.3 })); ml.add(jm);
     },
     hagiasophia(g) {
-      // 분홍빛 벽돌 몸체, 창이 둘린 넓은 중앙 돔과 양쪽 반돔, 버팀벽, 연필처럼 뾰족한 네 첨탑
-      const c = '#d99f86', lead = '#8f939c';
-      P(g, box(1.9, 0.62, 1.55), c, 0, 0.31, 0);
-      for (const x of [-0.6, 0.6]) for (const z of [-0.82, 0.82]) P(g, box(0.28, 0.85, 0.2), '#cf9278', x, 0.43, z);
-      P(g, cyl(0.58, 0.6, 0.26, 20), c, 0, 0.75, 0); for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; P(g, box(0.05, 0.12, 0.02), '#4a4038', Math.cos(a) * 0.6, 0.76, Math.sin(a) * 0.6, { r: [0, -a + Math.PI / 2, 0] }); }
-      P(g, dome(0.62, 20), lead, 0, 0.87, 0, { s: [1, 0.55, 1] });
-      for (const x of [-0.62, 0.62]) P(g, new THREE.SphereGeometry(0.5, 14, 8, x > 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI, 0, Math.PI / 2), lead, x, 0.62, 0, { s: [1, 0.6, 1] });
-      for (const [x, z] of [[1.15, 1.0], [-1.15, 1.0], [1.15, -1.0], [-1.15, -1.0]]) { P(g, cyl(0.07, 0.085, 1.8, 10), W, x, 0.9, z); P(g, cyl(0.1, 0.1, 0.04, 10), W, x, 1.35, z); P(g, cone(0.075, 0.4, 10), lead, x, 2.0, z); }
+      // 아야 소피아: 분홍·주황빛 벽, 창 40개가 둘린 납빛 중앙 돔(꼭대기 초승달 장식), 동서 양쪽 큰 반돔과 그 옆 작은 반돔들,
+      // 남북 면의 커다란 아치 벽(팀파눔)과 창 격자, 그 양옆 육중한 버팀벽 탑, 돔 네 귀퉁이의 작은 탑,
+      // 서쪽 현관(나르텍스), 동쪽 둥근 앱스, 네 모서리의 연필처럼 뾰족한 미너렛(남동쪽 하나는 붉은 벽돌),
+      // 남동쪽 마당의 돔 지붕 무덤(튀르베)과 남서쪽 앞마당의 세정 샘(샤드르반)
+      const C = '#e0a07a', CD = '#c98463', CL = '#f1dcc4', LEAD = '#8e949d', LEADL = '#a3a8b0', WIN = '#4a3a33', ST = '#ece5d6';
+      const HP = Math.PI / 2;
+      const archGeo = (w) => new THREE.CylinderGeometry(w / 2, w / 2, 0.02, 10, 1, false, HP, Math.PI).rotateX(HP);
+      // 아치 창: 네모 아래에 반원 머리
+      const win = (x, y, z, ry, w = 0.07, h = 0.1, col = WIN) => { P(g, box(w, h, 0.02), col, x, y, z, { r: [0, ry, 0] }); P(g, archGeo(w), col, x, y + h / 2, z, { r: [0, ry, 0] }); };
+      // 바깥(각도 psi, x→z 방향)을 향한 4분의 1 구(반돔)와 그 밑의 반원통 벽
+      const semi = (r, x, y, z, psi, sy = 0.62, col = LEAD) => P(g, new THREE.SphereGeometry(r, 16, 6, HP - psi, Math.PI, 0, HP), col, x, y, z, { s: [1, sy, 1] });
+      const apse = (r, h, x, y, z, psi, col = C) => P(g, new THREE.CylinderGeometry(r, r, h, 14, 1, false, -psi, Math.PI), col, x, y + h / 2, z);
+      // 바닥 돌마당
+      P(g, cyl(1.78, 1.78, 0.04, 28), '#d9cfbd', 0, 0.02, 0);
+      // 아래층 몸체(측랑과 2층 회랑): 창 두 줄, 위 돌림띠, 얕은 납 지붕
+      P(g, box(2.0, 0.62, 1.9), C, 0, 0.35, 0); P(g, box(2.04, 0.04, 1.94), CL, 0, 0.66, 0); P(g, box(1.96, 0.03, 1.86), LEAD, 0, 0.69, 0);
+      P(g, box(2.03, 0.03, 1.93), CL, 0, 0.4, 0);
+      for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = -0.84 + i * 0.21; if (Math.abs(x) > 0.36 && Math.abs(x) < 0.56) continue; win(x, 0.2, s * 0.955, 0); win(x, 0.5, s * 0.955, 0, 0.06, 0.08); }
+      // 서쪽 현관(나르텍스 두 겹): 납 지붕, 서쪽 면 창과 가운데 큰 문
+      P(g, box(0.34, 0.52, 1.9), C, -1.17, 0.3, 0); P(g, box(0.38, 0.04, 1.94), LEAD, -1.17, 0.58, 0);
+      P(g, box(0.22, 0.34, 1.7), CD, -1.45, 0.21, 0); P(g, box(0.26, 0.04, 1.74), LEAD, -1.45, 0.4, 0, { r: [0.0, 0, 0.25] });
+      for (let i = 0; i < 7; i++) { const z = -0.72 + i * 0.24; if (i !== 3) win(-1.565, 0.16, z, HP, 0.07, 0.1); win(-1.345, 0.46, z, HP, 0.06, 0.07); }
+      win(-1.565, 0.18, 0, HP, 0.13, 0.16, '#5a3b2a');
+      // 동쪽 둥근 앱스(작은 반돔)
+      apse(0.3, 0.62, 1.0, 0.04, 0, 0); semi(0.3, 1.0, 0.66, 0, 0, 0.7); for (const a of [-0.8, 0, 0.8]) win(1.0 + Math.cos(a) * 0.305, 0.4, Math.sin(a) * 0.305, HP - a, 0.06, 0.12);
+      // 동서 큰 반돔과 그 양옆 작은 반돔(엑세드라)
+      for (const s of [-1, 1]) {
+        const psi = s > 0 ? 0 : Math.PI, x0 = s * 0.46;
+        apse(0.56, 0.3, x0, 0.69, 0, psi); P(g, new THREE.CylinderGeometry(0.575, 0.575, 0.03, 14, 1, false, -psi, Math.PI), CL, x0, 1.0, 0);
+        for (let k = 0; k < 5; k++) { const a = -1.1 + k * 0.55, ang = psi + a; win(x0 + Math.cos(ang) * 0.565, 0.82, Math.sin(ang) * 0.565, HP - ang, 0.05, 0.09); }
+        semi(0.56, x0, 1.0, 0, psi, 0.62);
+        for (const t of [-1, 1]) { const ang = psi + t * 0.85 * s, ex = x0 + s * 0.42, ez = t * 0.4; apse(0.2, 0.2, ex, 0.69, ez, ang); semi(0.2, ex, 0.89, ez, ang, 0.75); win(ex + Math.cos(ang) * 0.205, 0.78, ez + Math.sin(ang) * 0.205, HP - ang, 0.045, 0.06); }
+      }
+      // 남북 큰 아치 벽(팀파눔): 창 격자와 아치 테두리
+      for (const s of [-1, 1]) {
+        const z = s * 0.52;
+        P(g, box(0.96, 0.08, 0.08), C, 0, 0.73, z); P(g, new THREE.CylinderGeometry(0.48, 0.48, 0.08, 20, 1, false, HP, Math.PI).rotateX(HP), C, 0, 0.77, z);
+        P(g, new THREE.TorusGeometry(0.49, 0.025, 4, 20, Math.PI), CL, 0, 0.77, z);
+        for (let i = 0; i < 7; i++) win(-0.33 + i * 0.11, 0.8, z + s * 0.045, 0, 0.06, 0.08);
+        for (let i = 0; i < 5; i++) win(-0.22 + i * 0.11, 0.97, z + s * 0.045, 0, 0.06, 0.07);
+        for (let i = 0; i < 3; i++) win(-0.11 + i * 0.11, 1.1, z + s * 0.045, 0, 0.05, 0.05);
+        // 양옆 버팀벽 탑: 아래로 비스듬히 내려오는 받침과 피라미드형 납 지붕
+        for (const t of [-1, 1]) {
+          const bx = t * 0.6, bz = s * 0.72;
+          P(g, box(0.26, 1.06, 0.5), CD, bx, 0.55, bz); P(g, box(0.3, 0.04, 0.54), CL, bx, 1.08, bz);
+          P(g, cone(0.2, 0.11, 4), LEAD, bx, 1.155, bz, { r: [0, Math.PI / 4, 0], s: [0.75, 1, 1.3] });
+          P(g, box(0.22, 0.62, 0.2), CD, bx, 0.31, bz + s * 0.32); P(g, box(0.25, 0.03, 0.23), CL, bx, 0.635, bz + s * 0.32); P(g, box(0.2, 0.3, 0.14), CD, bx, 0.15, bz + s * 0.47);
+          for (const y of [0.35, 0.75]) win(bx, y, bz + s * 0.255, 0, 0.05, 0.08);
+        }
+      }
+      // 돔 네 귀퉁이 작은 탑
+      for (const [x, z] of [[0.46, 0.46], [-0.46, 0.46], [0.46, -0.46], [-0.46, -0.46]]) { P(g, box(0.17, 0.3, 0.17), C, x, 1.1, z); P(g, cone(0.14, 0.14, 4), LEAD, x, 1.32, z, { r: [0, Math.PI / 4, 0] }); }
+      // 중앙 돔: 창 40개와 그 사이 작은 버팀벽이 둘린 낮은 띠, 납빛 돔, 꼭대기 금빛 초승달 장식(알렘)
+      const DY = 1.18, DR = 0.58;
+      P(g, cyl(DR, DR + 0.02, 0.16, 40), C, 0, DY, 0); P(g, cyl(DR + 0.03, DR + 0.03, 0.025, 40), CL, 0, DY + 0.08, 0);
+      for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2; P(g, box(0.045, 0.09, 0.02), WIN, Math.cos(a) * (DR + 0.008), DY - 0.005, Math.sin(a) * (DR + 0.008), { r: [0, HP - a, 0] }); const b = a + Math.PI / 40; P(g, box(0.035, 0.15, 0.07), CD, Math.cos(b) * (DR + 0.02), DY - 0.01, Math.sin(b) * (DR + 0.02), { r: [0, HP - b, 0] }); }
+      P(g, dome(DR + 0.01, 40), LEAD, 0, DY + 0.08, 0, { s: [1, 0.48, 1] });
+      for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; P(g, new THREE.TorusGeometry(DR + 0.012, 0.007, 3, 12, HP * 0.92), LEADL, 0, DY + 0.08, 0, { r: [0, a, 0], s: [1, 0.48, 1] }); }
+      const top = DY + 0.08 + (DR + 0.01) * 0.48;
+      P(g, cyl(0.012, 0.02, 0.12, 6), GOLD, 0, top + 0.05, 0); P(g, sph(0.03, 8, 6), GOLD, 0, top + 0.1, 0);
+      P(g, new THREE.TorusGeometry(0.045, 0.012, 4, 10, Math.PI * 1.3), GOLD, 0, top + 0.18, 0, { r: [0, 0, -Math.PI * 0.15 + HP] });
+      // 미너렛: 네모 받침, 가는 몸통, 발코니(셰레페), 납빛 연필 지붕, 금빛 끝장식
+      const minaret = (x, z, col, rr, h, balc) => {
+        P(g, box(rr * 3.2, 0.32, rr * 3.2), col, x, 0.16, z); P(g, cyl(rr * 1.3, rr * 1.6, 0.12, 12), col, x, 0.38, z);
+        P(g, cyl(rr, rr * 1.15, h - 0.44, 12), col, x, 0.44 + (h - 0.44) / 2, z);
+        for (const by of balc) { P(g, cone(rr * 1.9, 0.1, 12), col, x, by - 0.05, z, { r: [Math.PI, 0, 0] }); P(g, cyl(rr * 1.9, rr * 1.9, 0.03, 12), CL, x, by, z); P(g, cyl(rr * 1.85, rr * 1.85, 0.06, 12, 1, true), CL, x, by + 0.045, z); }
+        P(g, cyl(rr * 1.15, rr * 1.15, 0.03, 12), CL, x, h, z); P(g, cone(rr * 1.15, rr * 6.5, 12), LEAD, x, h + rr * 3.25 + 0.015, z);
+        P(g, cyl(0.007, 0.007, 0.1, 4), GOLD, x, h + rr * 6.5 + 0.06, z); P(g, sph(0.018, 6, 5), GOLD, x, h + rr * 6.5 + 0.06, z);
+      };
+      minaret(-1.3, 1.18, ST, 0.065, 2.05, [1.35, 1.78]);
+      minaret(-1.3, -1.18, ST, 0.065, 2.05, [1.35, 1.78]);
+      minaret(1.24, -1.12, ST, 0.05, 1.9, [1.6]);
+      minaret(1.24, 1.12, '#b35b3f', 0.07, 1.6, [1.3]);
+      // 남동쪽 무덤(튀르베): 팔각 몸체와 납 돔
+      for (const [x, z, r] of [[0.92, 1.3, 0.16], [0.5, 1.45, 0.13]]) { P(g, cyl(r, r, 0.3, 8), ST, x, 0.19, z); P(g, cyl(r + 0.02, r + 0.02, 0.03, 8), CL, x, 0.35, z); P(g, dome(r * 0.9, 12), LEAD, x, 0.36, z); for (let k = 0; k < 4; k++) { const a = k * HP + Math.PI / 8; win(x + Math.cos(a) * (r * 0.93), 0.17, z + Math.sin(a) * (r * 0.93), HP - a, 0.05, 0.08); } }
+      // 남서쪽 앞마당 세정 샘(샤드르반): 팔각 정자와 넓게 내민 지붕
+      const fx = -0.72, fz = 1.38;
+      P(g, cyl(0.12, 0.13, 0.12, 8), CL, fx, 0.1, fz); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; P(g, cyl(0.012, 0.012, 0.2, 5), ST, fx + Math.cos(a) * 0.2, 0.14, fz + Math.sin(a) * 0.2); }
+      P(g, cone(0.3, 0.12, 8), LEAD, fx, 0.3, fz); P(g, dome(0.08, 10), LEAD, fx, 0.33, fz); P(g, cyl(0.006, 0.006, 0.08, 4), GOLD, fx, 0.44, fz);
     },
     eiffel(g) {
       // 아래는 네 다리가 안쪽으로 휘어 올라가 2층 전망대에서 만나고, 위는 가늘게 좁아지는 철탑이에요
