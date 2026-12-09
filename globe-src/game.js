@@ -1012,7 +1012,7 @@ const inGeo = (lat, lon, g) => (g.line ? inLine(lat, lon, g.line, g.w) : g.poly 
 const lakeAt = (lat, lon) => GEO_LAKES.find((g) => inGeo(lat, lon, g));
 // 지금 있는 곳의 지형 이름 (가까운 화산·최고봉 → 호수 → 사막 → 산맥 → 고원)
 function geoNameAt(lat, lon) {
-  for (const l of HUMAN_LANDMARKS) if (save.lms[l.id] && geoDist(lat, lon, l.lat, l.lon) < 0.35) return `${l.emoji} ${l.name}`; // 발견한 랜드마크만 이름을 보여 줘요
+  for (const l of HUMAN_LANDMARKS) if (save.lms[l.id] && geoDist(lat, lon, l.lat, l.lon) < 0.35) return { icon: l.id, text: l.name }; // 발견한 랜드마크만 이름을 보여 줘요
   for (const v of GEO_VOLCANOES) if (geoDist(lat, lon, v.lat, v.lon) < 0.45) return `🌋 ${v.name}(활화산)`;
   for (const p of GEO_PEAKS) if (geoDist(lat, lon, p.lat, p.lon) < 0.45) return `🚩 ${p.name} ${p.h.toLocaleString('ko-KR')}m(${p.of})`;
   const lk = lakeAt(lat, lon); if (lk) return `💧 ${lk.name}`;
@@ -1023,13 +1023,23 @@ function geoNameAt(lat, lon) {
   return '';
 }
 // 이름표
-function makeTag(text, bg = '#fff8e7', ink = '#5b4636') {
+// 랜드마크 아이콘(LM_ICONS)을 그린 캔버스: 'h' 층은 뚫어서 배경이 비쳐 보여요
+function lmIconCanvas(id, px, color) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = px; const g = cv.getContext('2d');
+  g.scale(px / 24, px / 24);
+  for (const [m, d] of LM_ICONS[id] || []) { g.globalCompositeOperation = m === 'h' ? 'destination-out' : 'source-over'; g.fillStyle = color; g.fill(new Path2D(d)); }
+  return cv;
+}
+const lmIconURLs = {};
+const lmIconHTML = (id, cls = 'lmi') => LM_ICONS[id] ? `<img class="${cls}" alt="" src="${lmIconURLs[id] || (lmIconURLs[id] = lmIconCanvas(id, 96, '#2f4f7a').toDataURL())}">` : '';
+function makeTag(text, bg = '#fff8e7', ink = '#5b4636', icon) {
   const cv = document.createElement('canvas'); const g = cv.getContext('2d');
-  const font = '40px Jua, "Gowun Dodum", sans-serif';
-  g.font = font; const w = Math.ceil(g.measureText(text).width) + 44; cv.width = w; cv.height = 76;
+  const font = '40px Jua, "Gowun Dodum", sans-serif', iw = icon ? 50 : 0;
+  g.font = font; const w = Math.ceil(g.measureText(text).width) + 44 + iw; cv.width = w; cv.height = 76;
   g.font = font; g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 4;
   g.beginPath(); g.roundRect(3, 4, w - 6, 66, 30); g.fill(); g.stroke();
-  g.fillStyle = ink; g.textBaseline = 'middle'; g.fillText(text, 22, 39);
+  if (icon) g.drawImage(lmIconCanvas(icon, 46, ink), 18, 15);
+  g.fillStyle = ink; g.textBaseline = 'middle'; g.fillText(text, 22 + iw, 39);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); sp.scale.set((w / 76) * 0.9, 0.9, 1); sp.renderOrder = 5; sp.layers.set(1); // 이름표는 화면 효과(흐림 등)를 받지 않게 따로 그려요
   return sp;
@@ -2098,7 +2108,7 @@ for (const lm of HUMAN_LANDMARKS) {
   const m = new THREE.Matrix4().makeBasis(east, d, new THREE.Vector3().crossVectors(east, d));
   g.quaternion.setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(UP, (lm.yaw || 0) * DEG));
   scene.add(g);
-  const tag = makeTag(`${lm.emoji} ${lm.name}`, '#eef6ff', '#2f4f7a'); tag.position.y = size.y + 0.9; g.add(tag); geoTags.push(tag);
+  const tag = makeTag(lm.name, '#eef6ff', '#2f4f7a', lm.id); tag.position.y = size.y + 0.9; g.add(tag); geoTags.push(tag);
   g.userData.lm = lm; g.userData.r = r; g.userData.h = size.y;
   lmGroups.push(g);
 }
@@ -2181,7 +2191,7 @@ function checkDiscover() {
     const up = g.position.clone().normalize();
     burst(g.position.clone().addScaledVector(up, g.userData.h * 0.6), up, new THREE.Color('#ffd257'));
     sfx.right();
-    toast(`✨ 새 랜드마크 발견! <b>${lm.emoji} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})`);
+    toast(`✨ 새 랜드마크 발견! <b>${lmIconHTML(lm.id)} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})`);
   }
 }
 
@@ -2328,7 +2338,7 @@ function updateHere() {
     $('#lKname').textContent = isLake ? '호수' : '해양';
     $('#lKdesc').textContent = isLake ? '큰 호수는 물이 천천히 데워지고 식어서 호숫가의 기온 변화를 조금 부드럽게 해 줘요.' : '바다는 땅보다 천천히 데워지고 천천히 식어서 둘레 기후를 부드럽게 해 줘요.';
   }
-  $('#lTerrain').innerHTML = esc(onWater ? here.terrain : `해발 약 ${here.elev.toLocaleString('ko-KR')}m · ${here.terrain}`) + (here.geo ? ` · <b class="geo">${esc(here.geo)}</b>` : '');
+  $('#lTerrain').innerHTML = esc(onWater ? here.terrain : `해발 약 ${here.elev.toLocaleString('ko-KR')}m · ${here.terrain}`) + (here.geo ? ` · <b class="geo">${here.geo.icon ? lmIconHTML(here.geo.icon) + ' ' + esc(here.geo.text) : esc(here.geo)}</b>` : '');
   // 날씨
   const [kind, amt] = weatherFor(here.code);
   if (kind !== wKind) { if (wAmt < 0.05) { wKind = kind; const p = WX[kind]; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(p.color); wMat.size = p.size; wMat.needsUpdate = true; $('#wx').style.background = p.tint; wTarget = amt; } else wTarget = 0; }
@@ -2381,7 +2391,7 @@ function openBook(tab) {
     html += `<p>세계 곳곳의 <b>랜드마크</b>에 처음 도착하면 도감에 기록돼요. 지금까지 <b>${n}/${HUMAN_LANDMARKS.length}곳</b>을 발견했어요.</p><div class="stamps">`;
     for (const lm of HUMAN_LANDMARKS) {
       const got = save.lms[lm.id];
-      html += got ? `<div class="stamp lmk got"><span class="em">${lm.emoji}</span><b>${esc(lm.name)}</b><br>${esc(lm.country)}<br><small>${got} 발견</small></div>`
+      html += got ? `<div class="stamp lmk got"><span class="em">${lmIconHTML(lm.id)}</span><b>${esc(lm.name)}</b><br>${esc(lm.country)}<br><small>${got} 발견</small></div>`
         : `<div class="stamp lmk"><span class="em">❔</span><b>???</b><br>${esc(lm.country)}</div>`;
     }
     html += `</div>`;

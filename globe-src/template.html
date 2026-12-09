@@ -66,6 +66,8 @@ button{font-family:var(--display);color:var(--ink);cursor:pointer}
 #toasts{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 74px);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(440px,calc(100vw - 24px))}
 .toast{background:#fffdf5;border:2px solid #e6c25a;border-bottom-width:4px;border-radius:14px;padding:8px 14px;font:16px var(--display);text-align:center;animation:pop .35s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .toast small{display:block;font:13px var(--body);color:var(--muted)}
+img.lmi{height:1.3em;width:1.3em;vertical-align:-.3em}
+.stamp.lmk .em img.lmi{height:40px;width:40px;vertical-align:0}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.4s}
 @keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
 #touch{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:none;gap:10px;align-items:flex-end}
