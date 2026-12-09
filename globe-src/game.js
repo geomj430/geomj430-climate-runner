@@ -2183,6 +2183,31 @@ for (const lm of HUMAN_LANDMARKS) {
   g.userData.lm = lm; g.userData.r = r; g.userData.h = size.y;
   lmGroups.push(g);
 }
+// 아직 못 찾은 랜드마크 자리에는 물음표만 떠 있어요(모양과 이름은 도착해야 보여요)
+function qMarkTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(91,70,54,.25)'; g.beginPath(); g.arc(64, 68, 54, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff8e7'; g.strokeStyle = '#5b4636'; g.lineWidth = 7; g.beginPath(); g.arc(64, 62, 52, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#e8a33d'; g.font = '84px Jua, "Gowun Dodum", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 68);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const qMarkMat = new THREE.SpriteMaterial({ depthWrite: false, fog: false, transparent: true });
+for (const g of lmGroups) {
+  const sp = new THREE.Sprite(qMarkMat); sp.renderOrder = 5; sp.layers.set(1); sp.visible = false;
+  const up = g.position.clone().normalize();
+  sp.userData = { base: g.position.clone().addScaledVector(up, Math.min(g.userData.h, 3) + 1.6), up, ph: Math.random() * 6 };
+  sp.position.copy(sp.userData.base); scene.add(sp); g.userData.q = sp;
+}
+function updateQMarks(t) {
+  if (!qMarkMat.map) { qMarkMat.map = qMarkTex(); qMarkMat.needsUpdate = true; } // 글꼴을 불러온 뒤 처음 쓸 때 그려요
+  for (const g of lmGroups) {
+    const q = g.userData.q, d = g.position.distanceTo(player.position);
+    q.visible = !globeView && !save.lms[g.userData.lm.id] && d < 90; // 약 25° 안쪽
+    if (!q.visible) continue;
+    q.position.copy(q.userData.base).addScaledVector(q.userData.up, Math.sin(t * 2 + q.userData.ph) * 0.25); // 둥실둥실
+    q.scale.setScalar(1.4 + Math.min(1, d / 60) * 2.2); // 멀리서도 눈에 띄게 조금 커져요
+  }
+}
 
 // ---------------------------------------------------------------- 기후 카드와 발견
 // 기후마다 대표 도시 한 곳에 카드가 떠 있어요. 가까이 가면 카드를 얻고 도감에 기록돼요.
@@ -2879,7 +2904,7 @@ function updateWorld(dt) {
   clouds.rotation.y += dt * 0.004;
   for (const f of anims) f(tick);
   for (const g of cardObjs) g.visible = !globeView && !save.cards[g.userData.c.id]; // 지구본 보기에선 못 찾은 카드의 빛기둥을 숨겨요
-  updateCards(tick); updateBursts(dt); updateGlobePins();
+  updateCards(tick); updateBursts(dt); updateGlobePins(); updateQMarks(tick);
   const camDistC = camera.position.length();
   const farView = globeView || camDistC > R + 45;
   // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
