@@ -464,7 +464,7 @@ const GEO_PEAKS = [
 
 // ---------------------------------------------------------------- 대륙별 인문 랜드마크 (모형과 이름표)
 // rr: 둘레에 나무·사구를 두지 않는 반지름(°), yaw: 모형 방향(°, 남쪽이 앞), water: 물 위에 놓는 모형(다리 등)
-// island: 섬에 있어 바다 위 섬 받침에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
+// island: 섬에 있어 바다 위 섬 받침에 세워요. quay: 모형이 매립지 바닥(둑·물가)을 직접 그려서 받침 없이 그 자리에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
 const HUMAN_LANDMARKS = [
   {id:"gyeongbok", name:"경복궁", country:"대한민국", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
   {id:"forbidden", name:"자금성", country:"중국", lat:39.9163, lon:116.3972, rr:0.55, yaw:0},
@@ -474,7 +474,7 @@ const HUMAN_LANDMARKS = [
   {id:"angkor", name:"앙코르와트", country:"캄보디아", lat:13.4125, lon:103.867, yaw:0},
   {id:"kaaba", name:"메카 카바 신전", country:"사우디아라비아", lat:21.4225, lon:39.8262, yaw:0},
   {id:"burj", name:"부르즈 할리파", country:"아랍에미리트", lat:25.1972, lon:55.2744, yaw:0},
-  {id:"mbs", name:"마리나 베이 샌즈와 머라이언", country:"싱가포르", lat:1.33, lon:103.86, yaw:0},
+  {id:"mbs", name:"마리나 베이 샌즈와 머라이언", country:"싱가포르", lat:1.33, lon:103.86, yaw:0, quay:1},
   {id:"hagiasophia", name:"아야 소피아", country:"튀르키예", lat:41.0086, lon:28.9802, yaw:0},
   {id:"eiffel", name:"에펠탑", country:"프랑스", lat:48.8584, lon:2.2945, yaw:0},
   {id:"bigben", name:"빅벤과 국회 의사당", country:"영국", lat:51.5007, lon:-0.1246, yaw:0},
@@ -1221,7 +1221,7 @@ const G = {
 // ---------------------------------------------------------------- 식생
 // 해안 도시 랜드마크가 바다 칸에 걸리면 가장 가까운 땅(그려진 땅 높이가 충분한 곳)으로 옮겨요
 for (const lm of HUMAN_LANDMARKS) {
-  if (lm.island || lm.water || (KC[cell(lm.lat, lm.lon)] && meshH(lm.lat, lm.lon) > 0.15)) continue;
+  if (lm.island || lm.water || lm.quay || (KC[cell(lm.lat, lm.lon)] && meshH(lm.lat, lm.lon) > 0.15)) continue;
   search: for (let rr = 0.05; rr <= 0.8; rr += 0.05) for (let k = 0; k < 24; k++) {
     const a = (k / 24) * Math.PI * 2, la = lm.lat + Math.sin(a) * rr, lo = lm.lon + (Math.cos(a) * rr) / Math.cos(lm.lat * DEG);
     if (KC[cell(la, lo)] && meshH(la, lo) > 0.15) { lm.lat = la; lm.lon = lo; break search; }
@@ -2017,24 +2017,35 @@ const LMB = (() => {
     },
     mbs(g) {
       // 마리나 베이 샌즈: 세 동의 호텔(각 동은 곧은 다리와 휘어 기대는 다리 두 개가 위에서 만나요), 세 동을 잇고 한쪽으로 길게
-      // 튀어나온 배 모양 스카이파크(나무와 수영장), 아래 쇼핑몰, 앞쪽 연꽃 모양 아트사이언스 박물관
-      const T1 = '#c9d2d9', T2 = '#b4bfc8', WIN = '#7d93a6';
-      P(g, box(2.8, 0.25, 1.0), '#cfd6dc', 0, 0.13, 0.55); for (let i = 0; i < 12; i++) P(g, box(0.18, 0.12, 0.01), '#8fb4cf', -1.3 + i * 0.235, 0.14, 1.055);
+      // 튀어나온 배 모양 스카이파크(나무와 수영장), 아래 쇼핑몰, 물가 오른쪽 끝의 연꽃 모양 아트사이언스 박물관.
+      // 바닥은 바다를 메워 만든 땅: 돌 둑으로 두른 매립지 앞쪽이 둥글게 파여 마리나 베이(진짜 바다 물)가 들어오고,
+      // 물가에는 밝은 산책로, 뒤쪽에는 잔디 공원(가든스 바이 더 베이)이 있어요
+      const T1 = '#c9d2d9', T2 = '#b4bfc8', WIN = '#7d93a6', RQ = 2.3;
+      const quayR = (th, inset) => { const c = Math.abs(th) < 0.78 ? Math.pow(Math.cos(th / 0.78 * Math.PI / 2), 2) : 0; return RQ - 1.35 * c - inset; };
+      const quayShape = (inset) => { const sh = new THREE.Shape(); for (let i = 0; i < 96; i++) { const th = -Math.PI + (i / 96) * Math.PI * 2, rq = quayR(th, inset), x = Math.sin(th) * rq, z = Math.cos(th) * rq; i ? sh.lineTo(x, -z) : sh.moveTo(x, -z); } return sh; };
+      const slab = (sh, y0, h, col) => P(g, new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 4 }).rotateX(-Math.PI / 2), col, 0, y0, 0);
+      slab(quayShape(0), -0.9, 0.97, '#b7b0a2'); // 돌 둑(물 아래까지 내려가요)
+      slab(quayShape(0.07), 0.07, 0.03, '#e4ddcc'); // 물가 산책로 바닥
+      const lawn = new THREE.Shape(); { const a0 = Math.acos(-0.95 / 2.05); lawn.moveTo(Math.sin(a0) * 2.05, 0.95); for (let i = 0; i <= 24; i++) { const th = a0 + (i / 24) * (Math.PI * 2 - 2 * a0); lawn.lineTo(Math.sin(th) * 2.05, -Math.cos(th) * 2.05); } }
+      slab(lawn, 0.08, 0.03, '#8fbf6a');
+      for (const [x, z, s] of [[-1.35, -1.35, 1], [-0.75, -1.7, 0.8], [0.1, -1.85, 1.1], [0.85, -1.65, 0.85], [1.45, -1.25, 1], [-1.75, -0.6, 0.8], [1.8, -0.55, 0.8]]) { P(g, cyl(0.025, 0.035, 0.2 * s, 5), '#7a5a3c', x, 0.1 + 0.1 * s, z); P(g, G.ball(0.14 * s, 0), '#5f9e4a', x, 0.1 + 0.26 * s, z); }
+      for (let i = 0; i < 9; i++) { const th = -0.95 + i * 0.2375; if (Math.abs(th) < 0.2) continue; const rq = quayR(th, 0.16); P(g, cyl(0.012, 0.012, 0.22, 4), '#6f7780', Math.sin(th) * rq, 0.21, Math.cos(th) * rq); P(g, G.ball(0.03, 0), '#fff3c4', Math.sin(th) * rq, 0.33, Math.cos(th) * rq); } // 물가 가로등
+      const zt = -0.55;
+      P(g, box(2.8, 0.25, 1.0), '#cfd6dc', 0, 0.13, 0); for (let i = 0; i < 12; i++) P(g, box(0.18, 0.12, 0.01), '#8fb4cf', -1.3 + i * 0.235, 0.14, 0.505);
       for (const x of [-0.85, 0, 0.85]) {
-        P(g, box(0.2, 1.95, 0.42), T1, x - 0.11, 0.98, 0); for (let r = 0; r < 14; r++) P(g, box(0.2, 0.012, 0.425), WIN, x - 0.11, 0.2 + r * 0.13, 0);
+        P(g, box(0.2, 1.95, 0.42), T1, x - 0.11, 0.98, zt); for (let r = 0; r < 14; r++) P(g, box(0.2, 0.012, 0.425), WIN, x - 0.11, 0.2 + r * 0.13, zt);
         const lean = []; for (let i = 0; i <= 10; i++) { const u = i / 10; lean.push([x + 0.06 + 0.22 * Math.pow(1 - u, 1.8), u * 1.95]); }
-        for (let i = 0; i < 10; i++) { const [x0, y0] = lean[i], [x1, y1] = lean[i + 1]; P(g, box(0.2, Math.hypot(x1 - x0, y1 - y0) + 0.01, 0.42), T2, (x0 + x1) / 2, (y0 + y1) / 2, 0, { r: [0, 0, -Math.atan2(x1 - x0, y1 - y0)] }); }
+        for (let i = 0; i < 10; i++) { const [x0, y0] = lean[i], [x1, y1] = lean[i + 1]; P(g, box(0.2, Math.hypot(x1 - x0, y1 - y0) + 0.01, 0.42), T2, (x0 + x1) / 2, (y0 + y1) / 2, zt, { r: [0, 0, -Math.atan2(x1 - x0, y1 - y0)] }); }
       }
       const sp = new THREE.Shape(); sp.moveTo(-1.35, -0.2); sp.lineTo(1.25, -0.2); sp.quadraticCurveTo(1.85, -0.12, 1.95, 0); sp.quadraticCurveTo(1.85, 0.12, 1.25, 0.2); sp.lineTo(-1.35, 0.2); sp.quadraticCurveTo(-1.45, 0, -1.35, -0.2);
-      P(g, new THREE.ExtrudeGeometry(sp, { depth: 0.1, bevelEnabled: false }).rotateX(-Math.PI / 2), W, 0, 1.98, 0);
-      P(g, box(1.2, 0.015, 0.12), '#4fb3e0', 0.7, 2.085, 0.06); for (let i = 0; i < 9; i++) P(g, G.ball(0.05, 0), '#5f9e4a', -1.1 + i * 0.22, 2.12, -0.08);
-      // 아트사이언스 박물관(연꽃)
-      const lx = 1.55, lz = 1.35; P(g, cyl(0.15, 0.2, 0.25, 10), '#e9ecef', lx, 0.13, lz); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; P(g, cone(0.12, 0.6, 6), '#f4f6f8', lx + Math.cos(a) * 0.2, 0.42, lz + Math.sin(a) * 0.2, { r: [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7] }); }
-      P(g, box(4.0, 0.02, 1.2), '#4ea3e4', 0, 0.01, 1.8);
-      // 머라이언: 사자 머리에 물고기 몸, 입에서 물을 뿜어요(마리나 베이 건너편 공원)
-      const ml = new THREE.Group(); ml.position.set(-1.75, 0, 1.15); ml.rotation.y = -0.6; g.add(ml);
+      P(g, new THREE.ExtrudeGeometry(sp, { depth: 0.1, bevelEnabled: false }).rotateX(-Math.PI / 2), W, 0, 1.98, zt);
+      P(g, box(1.2, 0.015, 0.12), '#4fb3e0', 0.7, 2.085, zt + 0.06); for (let i = 0; i < 9; i++) P(g, G.ball(0.05, 0), '#5f9e4a', -1.1 + i * 0.22, 2.12, zt - 0.08);
+      // 아트사이언스 박물관(연꽃): 물가 오른쪽 끝
+      const lx = 1.4, lz = 1.35; P(g, cyl(0.15, 0.2, 0.25, 10), '#e9ecef', lx, 0.2, lz); for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; P(g, cone(0.12, 0.6, 6), '#f4f6f8', lx + Math.cos(a) * 0.2, 0.49, lz + Math.sin(a) * 0.2, { r: [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7] }); }
+      // 머라이언: 사자 머리에 물고기 몸, 물가 왼쪽 끝에서 마리나 베이 쪽으로 물을 뿜어요
+      const ml = new THREE.Group(); ml.position.set(-1.4, 0.08, 1.45); ml.rotation.y = 1.05; g.add(ml);
       const MW = '#f1efe8';
-      P(ml, cyl(0.32, 0.36, 0.22, 12), '#c9c2b4', 0, 0.11, 0); P(ml, box(0.9, 0.06, 0.5), '#bdb6a8', 0.3, 0.03, 0.35);
+      P(ml, cyl(0.32, 0.36, 0.22, 12), '#c9c2b4', 0, 0.11, 0);
       const tail = []; for (let i = 0; i <= 10; i++) { const u = i / 10; tail.push(new THREE.Vector3(Math.sin(u * 2.6) * 0.18 - 0.05, 0.25 + u * 0.55, -Math.cos(u * 2.6) * 0.12 + 0.05)); }
       P(ml, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tail), 16, 0.11, 8), MW);
       for (let i = 0; i < 6; i++) P(ml, sph(0.05, 6, 4), '#e3e0d6', -0.02 + Math.sin(i) * 0.08, 0.3 + i * 0.08, 0.1, { s: [1, 0.5, 0.6] });
@@ -2852,7 +2863,8 @@ for (const lm of HUMAN_LANDMARKS) {
   let base;
   const ci0 = cell(lm.lat, lm.lon), isSea = !KC[ci0] && !lm.water;
   const lc = lcColor(ci0), groundCol = '#' + new THREE.Color(lc[0] / 255, lc[1] / 255, lc[2] / 255).getHexString();
-  if (isSea) {
+  if (lm.quay) base = 0.24; // 모형이 돌 둑으로 두른 매립지 바닥을 직접 갖고 있어요(작은 섬 지형이 바닥을 뚫고 나오지 않게 조금 높여요)
+  else if (isSea) {
     // 물 위: 작은 섬을 받쳐 놓아요
     base = 0.08;
     part(g, new THREE.CylinderGeometry(r * 1.05, r * 1.25, 0.8, 18), '#d9c99a', 0, -0.32, 0);
