@@ -2372,19 +2372,19 @@ function updateArrow() {
 
 // ---------------------------------------------------------------- 기후 그래프
 // 교과서식 기후 그래프: 월 강수량 막대(오른쪽 축, mm) + 월평균 기온 꺾은선(왼쪽 축, ℃)
-const niceStep = (v) => [5, 10, 20, 50, 100, 150, 200, 300, 400, 500].find((x) => x >= v) || Math.ceil(v / 100) * 100;
 function climoSVG(cl) {
   const W = 560, H = 300, L = 46, R = 52, T = 22, B = 34, pw = W - L - R, ph = H - T - B;
   const tMin = Math.min(-10, Math.floor(Math.min(...cl.t) / 10) * 10), tMax = Math.max(30, Math.ceil(Math.max(...cl.t) / 10) * 10);
-  const n = (tMax - tMin) / 10, pStep = niceStep(Math.max(...cl.p) / n), pMax = pStep * n;
+  const n = (tMax - tMin) / 10, pMax = Math.max(100, Math.ceil(Math.max(...cl.p) / 50) * 50); // 강수량 축은 50mm 간격
   const yT = (v) => T + ph * (1 - (v - tMin) / (tMax - tMin)), yP = (v) => T + ph * (1 - v / pMax);
   const bw = pw / 12, xC = (i) => L + bw * (i + 0.5);
   let g = '';
   for (let k = 0; k <= n; k++) {
-    const y = T + (ph * k) / n, tv = tMax - 10 * k, pv = pMax - pStep * k;
+    const y = T + (ph * k) / n, tv = tMax - 10 * k;
     g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="${tv === 0 ? '#b9a58c' : '#eadfca'}" stroke-width="${tv === 0 ? 1.4 : 1}"/>`;
-    g += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" fill="#c0392b">${tv}</text><text x="${W - R + 6}" y="${y + 4}" fill="#2f6fae">${pv}</text>`;
+    g += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" fill="#c0392b">${tv}</text>`;
   }
+  for (let pv = 0; pv <= pMax; pv += 50) { const y = yP(pv); g += `<line x1="${W - R}" x2="${W - R + 4}" y1="${y}" y2="${y}" stroke="#2f6fae"/><text x="${W - R + 7}" y="${y + 4}" fill="#2f6fae">${pv}</text>`; }
   cl.p.forEach((v, i) => { const y = yP(v); g += `<rect x="${xC(i) - bw * 0.34}" y="${y}" width="${bw * 0.68}" height="${T + ph - y}" fill="#6aa7dc" rx="2"><title>${i + 1}월 강수량 ${v.toFixed(1)}mm</title></rect>`; });
   g += `<polyline points="${cl.t.map((v, i) => `${xC(i)},${yT(v)}`).join(' ')}" fill="none" stroke="#e0483c" stroke-width="2.6" stroke-linejoin="round"/>`;
   cl.t.forEach((v, i) => { g += `<circle cx="${xC(i)}" cy="${yT(v)}" r="3.6" fill="#fff" stroke="#e0483c" stroke-width="2"><title>${i + 1}월 평균 기온 ${v.toFixed(1)}℃</title></circle>`; });
