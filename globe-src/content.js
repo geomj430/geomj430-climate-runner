@@ -169,7 +169,7 @@ const GEO_PEAKS = [
 
 // ---------------------------------------------------------------- 대륙별 인문 랜드마크 (모형과 이름표)
 // rr: 둘레에 나무·사구를 두지 않는 반지름(°), yaw: 모형 방향(°, 남쪽이 앞), water: 물 위에 놓는 모형(다리 등)
-// island: 섬에 있어 바다 위 섬 받침에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
+// island: 섬에 있어 바다 위 섬 받침에 세워요. quay: 모형이 매립지 바닥(둑·물가)을 직접 그려서 받침 없이 그 자리에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
 const HUMAN_LANDMARKS = [
   {id:"gyeongbok", name:"경복궁", country:"대한민국", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
   {id:"forbidden", name:"자금성", country:"중국", lat:39.9163, lon:116.3972, rr:0.55, yaw:0},
@@ -179,7 +179,7 @@ const HUMAN_LANDMARKS = [
   {id:"angkor", name:"앙코르와트", country:"캄보디아", lat:13.4125, lon:103.867, yaw:0},
   {id:"kaaba", name:"메카 카바 신전", country:"사우디아라비아", lat:21.4225, lon:39.8262, yaw:0},
   {id:"burj", name:"부르즈 할리파", country:"아랍에미리트", lat:25.1972, lon:55.2744, yaw:0},
-  {id:"mbs", name:"마리나 베이 샌즈와 머라이언", country:"싱가포르", lat:1.33, lon:103.86, yaw:0},
+  {id:"mbs", name:"마리나 베이 샌즈와 머라이언", country:"싱가포르", lat:1.33, lon:103.86, yaw:0, quay:1},
   {id:"hagiasophia", name:"아야 소피아", country:"튀르키예", lat:41.0086, lon:28.9802, yaw:0},
   {id:"eiffel", name:"에펠탑", country:"프랑스", lat:48.8584, lon:2.2945, yaw:0},
   {id:"bigben", name:"빅벤과 국회 의사당", country:"영국", lat:51.5007, lon:-0.1246, yaw:0},
