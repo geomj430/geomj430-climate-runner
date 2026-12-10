@@ -174,6 +174,15 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 @keyframes crownbob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-2px) rotate(6deg)}}
 @media (prefers-reduced-motion:reduce){.lb .crown{animation:none}}
 .lb b{font:18px var(--display);font-weight:400;font-variant-numeric:tabular-nums}
+.top10{background:#fff8e7;border:2px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.t10head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.t10mode{font:13px var(--body);color:var(--muted)}
+.t10st{margin:0;font-size:13px;color:var(--muted)}
+.t10st:empty{display:none}
+.lb.t10list{max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto);grid-auto-flow:column;gap:6px 10px}
+.t10list:empty{display:none}
+.lb.t10list li{padding:4px 10px}
+@media (max-width:560px){.lb.t10list{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-flow:row}}
 .sel{display:flex;gap:8px;align-items:center;font:15px var(--display)}
 .sel select{font:15px var(--body);padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:#fff;color:var(--ink)}
 .btn.small{font-size:16px;padding:7px 16px;border-bottom-width:4px}
@@ -224,6 +233,11 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
     <div class="row">
       <button id="startBtn" class="btn primary" type="button">전체 기후 일주 시작</button>
       <p class="best">최고 기록 <span id="bestTitle">0</span>점</p>
+    </div>
+    <div class="top10">
+      <div class="t10head"><p class="pick">실시간 순위 TOP 10 <span class="t10mode">· 전체 기후 일주</span></p><label class="sel" for="t10School">소속 <select id="t10School"></select></label></div>
+      <p class="t10st" id="t10Status">순위를 불러오는 중이에요…</p>
+      <ol class="lb t10list" id="t10List"></ol>
     </div>
     <p class="pick">기후 하나만 골라 달리기</p>
     <ol class="zones" id="zoneList"></ol>
@@ -2679,8 +2693,11 @@ function renderLB() {
   if (lbState === 'loading') { st.textContent = '순위표를 불러오는 중이에요…'; return; }
   if (lbState === 'err') { st.textContent = '순위표를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침을 눌러 주세요.'; list.replaceChildren(); return; }
   st.textContent = (lbState === 'local' ? '이 기기에 저장된 기록이에요. ' : '') + (lbOldServer ? '순위표 서버가 예전 버전이라 소속이 보이지 않아요. 관리자가 새 코드를 배포하면 소속별 순위가 나와요. ' : '') + (LB.length ? '' : (lbSchool ? `${lbSchool} 기록이 아직 없어요. 첫 기록의 주인공이 되어 보세요!` : '아직 기록이 없어요. 첫 기록의 주인공이 되어 보세요!'));
+  list.replaceChildren(...lbItems(LB));
+}
+function lbItems(rows) {
   const me = myNick().toLowerCase(), meS = mySchool();
-  list.replaceChildren(...LB.map((r, i) => {
+  return rows.map((r, i) => {
     const li = document.createElement('li'); if (me && String(r.nickname).toLowerCase() === me && (!meS || rowSchool(r) === meS)) li.className = 'me';
     const rk = document.createElement('span'); rk.className = 'rk'; rk.textContent = String(i + 1);
     const nm = document.createElement('span'); nm.className = 'nm';
@@ -2690,7 +2707,24 @@ function renderLB() {
     nm.append(tx);
     const sc = document.createElement('b'); sc.textContent = Number(r.score).toLocaleString();
     li.append(rk, nm, sc); return li;
-  }));
+  });
+}
+let t10School = '', t10At = 0, t10Key = '';
+async function loadTop10(force) { // title-screen top 10 for the full course
+  const key = t10School, st = $('t10Status'), list = $('t10List');
+  if (!force && key === t10Key && Date.now() - t10At < 20000) return;
+  t10Key = key; t10At = Date.now();
+  const pick = rows => rows.filter(r => !key || rowSchool(r) === key).slice(0, 10);
+  let rows;
+  if (!ONLINE) { rows = pick(localBoard().full || []); st.textContent = rows.length ? '이 기기에 저장된 기록이에요.' : '아직 기록이 없어요. 첫 기록의 주인공이 되어 보세요!'; }
+  else {
+    if (!list.children.length) st.textContent = '순위를 불러오는 중이에요…';
+    try { const d = await sheetFetch({}, '?mode=full' + (key ? '&school=' + encodeURIComponent(key) : '')); rows = pick(Array.isArray(d.rows) ? d.rows : []); }
+    catch (e) { if (key === t10School) { st.textContent = '순위를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; list.replaceChildren(); t10At = 0; } return; }
+    if (key !== t10School) return;
+    st.textContent = rows.length ? '' : (key ? `${key} 기록이 아직 없어요. 첫 기록의 주인공이 되어 보세요!` : '아직 기록이 없어요. 첫 기록의 주인공이 되어 보세요!');
+  }
+  list.replaceChildren(...lbItems(rows));
 }
 function prepareSubmit(mode, s) {
   lastRun = { mode, score: s }; submitted = false; const f = $('subForm'), el = $('oSubmit');
@@ -3092,7 +3126,7 @@ function drawIntro() {
   if (introT > 0.8) { const by2 = H - 60 - Math.abs(Math.sin(t * 3)) * 4; ctx.save(); rr(W / 2 - 150, by2, 300, 42, 21); shape('#fff8e7', 3, '#ead9b8');
     ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4); ctx.fillStyle = INK; ctx.font = F(19); ctx.textAlign = 'center'; ctx.fillText('화면을 누르면 시작해요', W / 2, by2 + 28); ctx.restore(); ctx.textAlign = 'left'; }
 }
-function toTitle() { PART.length = 0; hitStop = 0; slowT = 0; newGame(); G.banner.t = 99; state = 'title'; $('bestTitle').textContent = best.toLocaleString(); show('menu'); }
+function toTitle() { PART.length = 0; hitStop = 0; slowT = 0; newGame(); G.banner.t = 99; state = 'title'; $('bestTitle').textContent = best.toLocaleString(); show('menu'); loadTop10(); }
 function togglePause() {
   if (state === 'play') { state = 'paused'; const z = ZONES[G.zi]; $('pauseZone').textContent = `${z.code} · ${z.name} 기후`; $('pauseFact').textContent = `${z.place}. ${z.stats}. ${z.fact}`; show('pauseMenu'); $('pauseBtn').textContent = '계속'; }
   else if (state === 'paused') { state = 'play'; show(null); $('pauseBtn').textContent = '일시정지'; }
@@ -3201,7 +3235,7 @@ $('qA').addEventListener('click', () => answerQuiz('up')); $('qB').addEventListe
 function openDex(from) { returnTo = from; show('dexMenu'); renderDex(); }
 function openLB(from) { returnTo = from; $('lbStatus').classList.remove('rankmsg'); show('lbMenu'); return loadLB(); }
 /* Right after posting a score: open the leaderboard for that course, scroll to the player's row and say the rank. */
-async function showMyRank(mode, nick, school) {
+async function showMyRank(mode, nick, school) { t10At = 0;
   lbMode = mode; lbSchool = ''; $('lbModeSel').value = mode; $('lbSchoolSel').value = '';
   await openLB('overMenu');
   const me = nick.toLowerCase(), i = LB.findIndex(r => String(r.nickname).toLowerCase() === me && (lbOldServer || rowSchool(r) === school)), st = $('lbStatus');
@@ -3216,6 +3250,8 @@ $('lbModeSel').innerHTML = '<option value="full">전체 기후 일주</option>' 
 $('lbModeSel').addEventListener('change', e => { lbMode = e.target.value; $('lbStatus').classList.remove('rankmsg'); loadLB(); });
 $('schoolInput').insertAdjacentHTML('beforeend', SCHOOLS.map(v => `<option value="${v}">${v}</option>`).join(''));
 $('lbSchoolSel').innerHTML = '<option value="">전체</option>' + SCHOOLS.map(v => `<option value="${v}">${v}</option>`).join('');
+$('t10School').innerHTML = '<option value="">전체</option>' + SCHOOLS.map(v => `<option value="${v}">${v}</option>`).join('');
+$('t10School').addEventListener('change', e => { t10School = e.target.value; loadTop10(true); });
 $('lbSchoolSel').addEventListener('change', e => { lbSchool = e.target.value; loadLB(); });
 blurAfter('dexBtn', () => openDex('menu')); blurAfter('lbBtn', () => openLB('menu'));
 blurAfter('lbBtn2', () => { lbMode = lastOnly < 0 ? 'full' : ZONES[lastOnly].id; $('lbModeSel').value = lbMode; openLB('overMenu'); });
