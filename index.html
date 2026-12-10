@@ -2731,7 +2731,7 @@ async function loadTop10(force) { // title-screen top 10 for the full course
   list.replaceChildren(...lbItems(rows));
 }
 function prepareSubmit(mode, s) {
-  lastRun = { mode, score: s }; submitted = false; const f = $('subForm'), el = $('oSubmit');
+  lastRun = { mode, score: s, m: Math.floor(G.dist / 10) }; submitted = false; const f = $('subForm'), el = $('oSubmit');
   $('subBtn').textContent = ONLINE ? '순위표에 올리기' : '이 기기 순위표에 저장';
   f.hidden = s <= 0; $('nickInput').value = myNick(); $('schoolInput').value = mySchool(); $('subBtn').disabled = false; el.textContent = s > 0 ? (ONLINE ? '소속을 고르고 닉네임을 적어 순위표에 기록을 올려 보세요.' : '소속을 고르고 닉네임을 적어 이 기기 순위표에 기록을 남겨 보세요.') : '';
 }
@@ -2751,8 +2751,8 @@ async function submitScore(ev) {
   try { localStorage.setItem('climate-run-nick', nick); localStorage.setItem('climate-run-school', school); } catch (e) {}
   if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
   $('subBtn').disabled = true; el.textContent = '순위표에 올리는 중이에요…';
-  try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score), token: runToken || '' }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
-  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
+  try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score), m: lastRun.m || 0, token: runToken || '' }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
+  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
 }
 function drawCardArt(c, id, k, has) {
   const dpr = Math.min(2, window.devicePixelRatio || 1); c.width = Math.round(120 * dpr); c.height = Math.round(96 * dpr);

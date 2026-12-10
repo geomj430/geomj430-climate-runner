@@ -1,5 +1,5 @@
 /**
- * 기후 러너 순위표 (구글 시트 + Apps Script) · 소속별 순위 지원 · v3 점수 조작 방지
+ * 기후 러너 순위표 (구글 시트 + Apps Script) · 소속별 순위 지원 · v4 점수 조작 방지
  *
  * 처음 쓰는 법
  * 1. 새 구글 시트를 만들고, 메뉴 [확장 프로그램 → Apps Script]를 열어요.
@@ -18,6 +18,13 @@
  * v3 점수 조작 방지: 게임을 시작할 때 서버가 시작 시각이 담긴 표(token)를 주고,
  * 기록을 올릴 때 그 표를 함께 받아요. 실제로 흐른 시간에 비해 점수가 너무 높으면 받지 않아요.
  * 표의 서명 열쇠는 처음 쓸 때 [프로젝트 설정 → 스크립트 속성]에 RUN_SECRET으로 저절로 만들어져요. 지우지 마세요.
+ *
+ * v4 플레이 요약 검사: 이동 거리(m)도 함께 받아서
+ *   - 흐른 시간에 비해 너무 멀리 갔거나(1초에 80m 초과)
+ *   - 이동 거리에 비해 점수가 너무 높으면(1m당 15점 + 여유 5,000점 초과) 받지 않아요.
+ *   - 시작 표 하나로는 기록을 5번까지만 올릴 수 있어요(회차마다 따로 올리기 때문).
+ * scores 탭에는 플레이(분), 초당 점수, 이동 거리(m)가 함께 남아요. 초당 점수가 유난히 높은 기록을 살펴보세요.
+ * 받지 않은 기록은 "rejected" 탭에 이유와 함께 남아요(최대 2,000줄).
  */
 const MODES = ['full', 'af', 'aw', 'bw', 'bs', 'cs', 'cfb', 'df', 'et'];
 const SCHOOLS = ['강북고', '경주여고', '매전중', '포은고', '포항고', '기타'];
@@ -25,7 +32,12 @@ const MAX_SCORE = 300000;
 const TOP = 30;
 const RATE = 600;          // 1초에 얻을 수 있는 점수 상한(피버·콤보를 모두 고려한 넉넉한 값)
 const SLACK = 2000;        // 시작 직후 여유 점수
-const TOKEN_MAX_H = 8;     // 표는 8시간 동안 유효해요
+const TOKEN_MAX_H = 6;     // 표는 6시간 동안 유효해요
+const SPEED_M = 80;        // 1초에 갈 수 있는 최대 거리(m)
+const PER_M = 15;          // 이동 거리 1m당 얻을 수 있는 점수 상한(콤보 ×5·피버 ×2가 계속돼도 넘기 어려운 값)
+const DIST_SLACK = 5000;   // 거리 검사 여유 점수
+const MAX_USES = 5;        // 시작 표 하나로 올릴 수 있는 횟수
+const HEAD = ['시간', '닉네임', '모드', '점수', '소속', '플레이(분)', '초당 점수', '이동 거리(m)'];
 
 function secret_() {
   const props = PropertiesService.getScriptProperties();
@@ -56,12 +68,24 @@ function sheet_() {
   let sh = ss.getSheetByName('scores');
   if (!sh) {
     sh = ss.insertSheet('scores');
-    sh.appendRow(['시간', '닉네임', '모드', '점수', '소속']);
+    sh.appendRow(HEAD);
     sh.setFrozenRows(1);
-  } else if (sh.getRange(1, 5).getValue() === '') {
-    sh.getRange(1, 5).setValue('소속');
+  } else if (sh.getRange(1, 8).getValue() === '') {
+    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]);
   }
   return sh;
+}
+
+/** 받지 않은 기록을 "rejected" 탭에 남겨요. */
+function reject_(why, nick, mode, score, sc, sec, m) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sh = ss.getSheetByName('rejected');
+    if (!sh) { sh = ss.insertSheet('rejected'); sh.appendRow(['시간', '이유', '닉네임', '모드', '점수', '소속', '플레이(분)', '이동 거리(m)']); sh.setFrozenRows(1); }
+    if (sh.getLastRow() > 2000) return;
+    const label = { token: '시작 표 없음/위조', time: '시간에 비해 점수 과다', dist: '거리에 비해 점수·거리 과다', used: '같은 표로 너무 많이 올림' }[why] || why;
+    sh.appendRow([new Date(), label, nick, mode, score, sc, sec >= 0 ? Math.round(sec / 6) / 10 : '', isFinite(m) ? m : '']);
+  } catch (err) {}
 }
 
 function json_(obj) {
@@ -80,7 +104,7 @@ function school_(v) {
 /** 순위표 읽기: ?mode=full&school=포은고 (school을 빼면 전체 순위) */
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.start) return json_({ ok: true, v: 3, token: newToken_() }); // 게임 시작: 시작 시각이 담긴 표
+  if (p.start) return json_({ ok: true, v: 4, token: newToken_() }); // 게임 시작: 시작 시각이 담긴 표
   const mode = String(p.mode || 'full'), want = String(p.school || '');
   if (MODES.indexOf(mode) < 0) return json_({ ok: false, error: 'mode' });
   if (want && SCHOOLS.indexOf(want) < 0) return json_({ ok: false, error: 'school' });
@@ -98,23 +122,30 @@ function doGet(e) {
   });
   const list = Object.keys(best).map(function (k) { return best[k]; })
     .sort(function (a, b) { return b.score - a.score; }).slice(0, TOP);
-  const out = JSON.stringify({ ok: true, v: 3, rows: list });
+  const out = JSON.stringify({ ok: true, v: 4, rows: list });
   cache.put(key, out, 20);
   return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** 기록 올리기: 본문 {"nickname":"...","school":"포은고","mode":"full","score":1234,"token":"..."} */
+/** 기록 올리기: 본문 {"nickname":"...","school":"포은고","mode":"full","score":1234,"m":5678,"token":"..."} */
 function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'json' }); }
   const nick = cleanNick_(d.nickname), mode = String(d.mode), score = Math.round(Number(d.score)), sc = school_(d.school);
   if (!nick || MODES.indexOf(mode) < 0 || !(score > 0 && score <= MAX_SCORE)) return json_({ ok: false, error: 'invalid' });
-  const sec = elapsed_(d.token);
-  if (sec < 0) return json_({ ok: false, error: 'token' });
-  if (score > SLACK + RATE * sec) return json_({ ok: false, error: 'time' });
+  const sec = elapsed_(d.token), m = Math.round(Number(d.m));
+  const why = sec < 0 ? 'token'
+    : score > SLACK + RATE * sec ? 'time'
+    : !(m >= 0) || m > 300 + SPEED_M * sec ? 'dist'
+    : score > DIST_SLACK + PER_M * m ? 'dist'
+    : '';
+  if (why) { reject_(why, nick, mode, score, sc, sec, m); return json_({ ok: false, error: why }); }
+  const cache = CacheService.getScriptCache(), useKey = 'tk_' + String(d.token).split('.')[1], uses = Number(cache.get(useKey) || 0);
+  if (uses >= MAX_USES) { reject_('used', nick, mode, score, sc, sec, m); return json_({ ok: false, error: 'used' }); }
+  cache.put(useKey, String(uses + 1), 21600);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
-  try { sheet_().appendRow([new Date(), nick, mode, score, sc]); } finally { lock.releaseLock(); }
+  try { sheet_().appendRow([new Date(), nick, mode, score, sc, Math.round(sec / 6) / 10, Math.round(score / Math.max(1, sec)), m]); } finally { lock.releaseLock(); }
   CacheService.getScriptCache().removeAll(['lb2_' + mode + '_all', 'lb2_' + mode + '_' + sc, 'lb_' + mode]);
   return json_({ ok: true });
 }
