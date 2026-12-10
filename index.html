@@ -69,6 +69,14 @@ body.intro #controls button{visibility:hidden}
   #controls #throwBtn{flex:none;height:56px;font-size:15px}
 }
 .rotate{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(207,232,213,.97);padding:24px}
+.closed{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:#cfe8d5;padding:16px;overflow:auto}
+.closed[hidden]{display:none}
+.closed-card{max-width:380px;gap:8px}
+.closed-card canvas{width:120px;height:auto}
+.closed-name{margin:0;font:22px var(--display);color:var(--muted)}
+.closed-main{margin:0;font:30px var(--display);line-height:1.25;color:var(--ink)}
+.closed-dday{margin:4px 0;padding:6px 18px;border-radius:999px;background:#e4573d;color:#fff;font:20px var(--display)}
+.closed-dday:empty{display:none}
 .rot-card{background:var(--panel);border:4px solid var(--line);border-radius:28px;padding:28px 24px;max-width:340px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
 .rot-phone{width:46px;height:80px;border:5px solid var(--ink);border-radius:12px;background:#fff;position:relative;animation:rotphone 2.2s ease-in-out infinite}
 .rot-phone::after{content:"";position:absolute;left:50%;bottom:6px;width:10px;height:4px;margin-left:-5px;border-radius:2px;background:var(--ink)}
@@ -216,6 +224,16 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
   <div id="controls" hidden>
     <div class="cl"><button id="slideBtn" type="button">슬라이드</button></div>
     <div class="cr"><button id="throwBtn" type="button">던지기</button><button id="jumpBtn" type="button">점프</button></div>
+  </div>
+</div>
+
+<div id="closedScreen" class="closed" hidden>
+  <div class="rot-card closed-card">
+    <canvas id="closedKid" width="180" height="200" aria-hidden="true"></canvas>
+    <p class="closed-name">기후 러너</p>
+    <p class="closed-main">12월 18일(금)에<br>재오픈합니다!</p>
+    <p class="closed-dday" id="closedDday"></p>
+    <p class="rot-sub">포항고 축제 사전 이벤트<br>12월 18일(금) ~ 12월 23일(수)</p>
   </div>
 </div>
 
@@ -2752,7 +2770,7 @@ async function submitScore(ev) {
   if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
   $('subBtn').disabled = true; el.textContent = '순위표에 올리는 중이에요…';
   try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score), m: lastRun.m || 0, token: runToken || '' }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
-  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
+  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'closed' ? '이벤트는 12월 18일(금)부터 기록을 받아요.' : e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
 }
 function drawCardArt(c, id, k, has) {
   const dpr = Math.min(2, window.devicePixelRatio || 1); c.width = Math.round(120 * dpr); c.height = Math.round(96 * dpr);
@@ -3110,6 +3128,7 @@ let lastOnly = -1;
 const bestKey = only => only < 0 ? 'climate-run-best-v2' : 'climate-run-best-v2-' + ZONES[only].id;
 function readBest(only) { if (only < 0) return best; try { return +localStorage.getItem(bestKey(only)) || 0; } catch (e) { return 0; } }
 function startGame(only = -1) {
+  if (GATED) return;
   goLandscape(); initAudio(); PART.length = 0; hitStop = 0; slowT = 0; lastOnly = only; newGame(); G.only = only; const zi = only >= 0 ? only : 0;
   enterZone(zi, false); G.prevZi = -1; G.fade = 1; G.visited = [zi];
   state = 'play'; jumpQueued = false; keys.down = false; show(null); $('pauseBtn').textContent = '일시정지';
@@ -3299,7 +3318,22 @@ function fit() {
   const st = $('stage'); st.style.width = w + 'px'; st.style.height = h + 'px';
   const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1) * RSCALE[rsStep]); cv.width = Math.round((w - B) * dpr); cv.height = Math.round((h - B) * dpr); K = cv.width / W;
 }
+const OPEN_AT = Date.parse('2026-12-18T00:00:00+09:00'); // the game is closed until the festival event opens (Korea time)
+const GATED = Date.now() < OPEN_AT && !/[?&]preview=1\b/.test(location.search);
+function showClosed() {
+  document.body.classList.add('intro'); $('closedScreen').hidden = false; $('controls').hidden = true;
+  const c = $('closedKid'), c2 = c.getContext('2d'), saved = ctx; ctx = c2;
+  try { c2.translate(86, 194); c2.scale(2.6, 2.6); drawKid(OUTFIT.af, 0, 1.2); } catch (e) {} ctx = saved;
+  const tick = () => {
+    const left = OPEN_AT - Date.now();
+    if (left <= 0) { location.reload(); return; }
+    const mins = Math.ceil(left / 6e4), d = Math.floor(mins / 1440), h = Math.floor(mins / 60) % 24, m = mins % 60;
+    $('closedDday').textContent = '오픈까지 ' + (d ? `${d}일 ` : '') + (d || h ? `${h}시간 ` : '') + `${m}분`;
+  };
+  tick(); setInterval(tick, 20000);
+}
 function boot(data) {
+  if (GATED) { showClosed(); return; }
   if (data && data.best) best = Math.max(best, data.best);
   $('controls').hidden = !matchMedia('(pointer: coarse)').matches;
   fit(); addEventListener('resize', () => { fit(); checkOrient(); });
