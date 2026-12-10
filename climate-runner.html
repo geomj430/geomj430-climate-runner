@@ -1697,7 +1697,7 @@ function addScore(base, x, y, combo = true, color = '#f0a91a', label) {
   G.pops.push({ text: label || `+${pts}`, x, y, t: 0, c: color });
   return pts;
 }
-const score = () => Math.floor(G.dist / 10) + G.bonus - (G.base || 0); // G.base: points banked by earlier laps
+const score = () => Math.floor((G.dist - (G.bossDist || 0)) / 10) + G.bonus - (G.base || 0); // G.base: points banked by earlier laps
 const MAXH = 4; // start with 3 hearts; picking up hearts can raise it to 4
 let jumpQueued = false; const keys = { down: false };
 
@@ -1893,7 +1893,10 @@ function update(dt, attract) {
   if (!attract && g.fever > 0 && !g.boss && !g.fest) g.speed *= 1.08;
   const dx = g.speed * dt; scroll += dx;
   if (!attract) g.dist += dx;
-  if (!attract && g.fever > 0) { g.feverAcc += dx / 10; const add = Math.floor(g.feverAcc); g.bonus += add; g.feverAcc -= add; g.fever -= dt; if (g.fever <= 0) endFever(false);
+  // During a boss fight running earns no points (distance still counts in m), so a quick win beats stalling.
+  const bossOn = !attract && g.boss && !g.boss.dead;
+  if (bossOn) g.bossDist = (g.bossDist || 0) + dx;
+  if (!attract && g.fever > 0) { if (!bossOn) g.feverAcc += dx / 10; const add = Math.floor(g.feverAcc); g.bonus += add; g.feverAcc -= add; g.fever -= dt; if (g.fever <= 0) endFever(false);
     if (Math.random() < dt * 30) emit(1, { x: player.x + 4, y: player.y - 20 - Math.random() * 30, shape: 'star', c: ['#ff8fb1', '#ffd75a', '#9fe0a0', '#7cc4f0', '#b9a0e8'], g: 0, sp: 40, vx: -g.speed * 0.6, max: 0.5, s: 3.5 }); }
   // Stage progress follows time at the starting pace (not distance), so every climate lasts about as long even as the run speeds up.
   const zdx = dx * Math.min(1, 360 / Math.max(1, g.speed));
