@@ -1914,7 +1914,7 @@ function update(dt, attract) {
   // During a boss fight running earns no points (distance still counts in m), so a quick win beats stalling.
   const bossOn = !attract && g.boss && !g.boss.dead;
   if (bossOn) g.bossDist = (g.bossDist || 0) + dx;
-  if (!attract && g.fever > 0) { if (!bossOn) g.feverAcc += dx / 10; const add = Math.floor(g.feverAcc); g.bonus += add; g.feverAcc -= add; if (!(g.fest || (g.boss && g.boss.dead))) g.fever -= dt; // fever time holds while the stage changes over if (g.fever <= 0) endFever(false);
+  if (!attract && g.fever > 0) { if (!bossOn) g.feverAcc += dx / 10; const add = Math.floor(g.feverAcc); g.bonus += add; g.feverAcc -= add; if (!(g.fest || (g.boss && g.boss.dead) || g.banner.t <= CARD_T)) g.fever -= dt; // fever time holds while the stage changes over and while the climate card is up if (g.fever <= 0) endFever(false);
     if (Math.random() < dt * 30) emit(1, { x: player.x + 4, y: player.y - 20 - Math.random() * 30, shape: 'star', c: ['#ff8fb1', '#ffd75a', '#9fe0a0', '#7cc4f0', '#b9a0e8'], g: 0, sp: 40, vx: -g.speed * 0.6, max: 0.5, s: 3.5 }); }
   // Stage progress follows time at the starting pace (not distance), so every climate lasts about as long even as the run speeds up.
   const zdx = dx * Math.min(1, 360 / Math.max(1, g.speed));
