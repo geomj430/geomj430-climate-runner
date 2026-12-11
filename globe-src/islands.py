@@ -10,9 +10,10 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 # 바레인·몰타는 나라·기후 이름이 나오도록 칸만 표시하고, 모양은 게임(game.js SMALL_ISLES)에서 작은 섬으로 따로 그려요.
 # 독도는 울릉도보다 훨씬 작아서 땅 칸으로 그리지 않고, 게임(game.js)에서 바다에서 솟은 작은 바위섬 모형으로만 그려요.
-# 이름, 중심 위도, 경도, 남북 반지름(°), 동서 반지름(°), 가장 높은 곳(m), 쾨펜 기후, 나라 이름
+# 이름, 중심 위도, 경도, 남북 반지름(°), 동서 반지름(°), 가장 높은 곳(m), 쾨펜 기후, 나라 이름[, 기울기(°, 반시계)]
+# 제주도는 game.js JEJU(섬 모형)와 크기·기울기를 맞춰요
 ISLANDS = [
-    ("제주도", 33.37, 126.55, 0.34, 0.62, 1950, "Cfa", "South Korea"),
+    ("제주도", 33.37, 126.55, 0.4, 0.74, 1950, "Cfa", "South Korea", 14),
     ("울릉도", 37.50, 130.875, 0.42, 0.42, 984, "Cfa", "South Korea"),
     ("바레인", 26.03, 50.55, 0.22, 0.14, 134, "BWh", "Bahrain"),
     ("몰타", 35.92, 14.42, 0.13, 0.13, 253, "Csa", "Malta"),
@@ -58,14 +59,17 @@ def main():
     path = os.path.join(HERE, 'world.png')
     a = np.array(Image.open(path).convert('RGB'))
     H, W = a.shape[:2]
-    for name, la, lo, rla, rlo, peak, kc, cty in ISLANDS:
+    for name, la, lo, rla, rlo, peak, kc, cty, *rot in ISLANDS:
+        rot = math.radians(rot[0]) if rot else 0.0
+        ck = math.cos(math.radians(la))
         k = meta['classes'].index(kc) + 1
         c = meta['countries'].index(cty) + 1
         n = 0
-        for y in range(int((90 - la - rla) * 4) - 1, int((90 - la + rla) * 4) + 2):
+        for y in range(int((90 - la - rla) * 4) - 3, int((90 - la + rla) * 4) + 4):
             for x in range(int((lo - rlo + 180) * 4) - 1, int((lo + rlo + 180) * 4) + 2):
                 cla, clo = 90 - (y + 0.5) / 4, (x + 0.5) / 4 - 180
-                d = math.hypot((cla - la) / rla, (clo - lo) / rlo)
+                ex, ez = (clo - lo) * ck, cla - la
+                d = math.hypot((ex * math.cos(rot) + ez * math.sin(rot)) / (rlo * ck), (-ex * math.sin(rot) + ez * math.cos(rot)) / rla)
                 if d > 1: continue
                 e = int(round(peak * (1 - d ** 1.6) / 25)) + 1
                 a[y, x] = (max(int(a[y, x, 0]), e), k, c)
