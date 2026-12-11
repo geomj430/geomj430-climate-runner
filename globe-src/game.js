@@ -2177,17 +2177,17 @@ const LMB = (() => {
       const bump = (x, z, cx, cz, rad, H) => { const d = Math.hypot(x - cx, z - cz); return d >= rad ? 0 : H * (Math.cos(d / rad * Math.PI) + 1) / 2; };
       // 평평하게 다진 아후 자리(가운데·방향·반길이·반폭·높이)
       const SOUTH = new THREE.Vector2(4.95, -2.1).normalize(), NORTH_IN = new THREE.Vector2(-0.285, 0.958).normalize();
-      const MS = 1.5; // 석상·아후 크기 배율(섬에 비해 눈에 띄게 크게)
-      const TONG = { c: [1.36, 0.28], u: [-SOUTH.x, -SOUTH.y], L: 1.3, W: 0.4, h: 0.17 };
-      const NAU = { c: [0.1, -1.14], u: [NORTH_IN.y, -NORTH_IN.x], L: 0.62, W: 0.32, h: 0.15 };
+      const MS = 1.8; // 석상·아후 크기 배율(섬에 비해 눈에 띄게 크게)
+      const TONG = { c: [1.36, 0.28], u: [-SOUTH.x, -SOUTH.y], L: 1.55, W: 0.46, h: 0.17 };
+      const NAU = { c: [-0.2, -1.23], u: [NORTH_IN.y, -NORTH_IN.x], L: 0.75, W: 0.38, h: 0.15 };
       const padMask = (x, z, p) => { const dx = x - p.c[0], dz = z - p.c[1], a = Math.abs(dx * p.u[0] + dz * p.u[1]), b = Math.abs(-dx * p.u[1] + dz * p.u[0]); return (1 - sstep(p.L, p.L + 0.3, a)) * (1 - sstep(p.W, p.W + 0.25, b)); };
-      const BEACH = [0.2, -1.55];
-      const KAU = [-1.35, 1.42], RARAKU = [0.72, -0.42];
+      const BEACH = [-0.08, -1.64];
+      const KAU = [-1.35, 1.42], RARAKU = [0.6, -0.55];
       const crater = (x, z, h, c, rc, floor) => { const d = Math.hypot(x - c[0], z - c[1]); if (d >= rc) return h; const f = Math.pow(d / rc, 3); return floor + (h - floor) * f; };
       // t: 섬 가운데(0)에서 해안(1)까지
       const hAt = (x, z, t) => {
         let h = 0.13 + 0.07 * sstep(1, 0.45, t);
-        h += bump(x, z, -1.0, -1.25, 1.3, 0.78) + bump(x, z, -0.3, -0.45, 0.9, 0.1); // 테레바카(가장 높은 화산)
+        h += bump(x, z, -1.15, -1.3, 1.15, 0.78) + bump(x, z, -0.3, -0.45, 0.9, 0.1); // 테레바카(가장 높은 화산)
         h += bump(x, z, 2.62, -0.28, 0.82, 0.42); // 포이케
         h += bump(x, z, KAU[0], KAU[1], 0.9, 0.46); // 라노 카우
         h += bump(x, z, RARAKU[0], RARAKU[1], 0.5, 0.26); // 라노 라라쿠
@@ -2300,7 +2300,7 @@ const LMB = (() => {
       }
       VC(merge(allMoai));
       // 아나케나의 야자나무
-      for (const [x, z, lean] of [[0.5, -1.62, 0.25], [0.63, -1.45, -0.2], [-0.1, -1.66, 0.18], [0.42, -1.3, 0.1], [-0.27, -1.5, -0.15], [0.7, -1.25, 0.12]]) {
+      for (const [x, z, lean] of [[0.3, -1.66, 0.25], [0.5, -1.5, -0.2], [-0.4, -1.76, 0.18], [0.6, -1.3, 0.1], [-0.7, -1.6, -0.15], [0.12, -1.8, 0.12]]) {
         const hh = 0.3 + ((x * 10) % 1) * 0.06, P0 = new THREE.Group(); P0.position.set(x, hAt(x, z, tOf(x, z)) - 0.01, z); P0.rotation.set(lean, x * 3, 0); g.add(P0);
         P(P0, cyl(0.014, 0.022, hh, 5), '#a9865a', 0, hh / 2, 0);
         for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; P(P0, box(0.17, 0.007, 0.045), k % 2 ? '#5cae54' : '#4c9a48', Math.cos(a) * 0.07, hh - 0.025, Math.sin(a) * 0.07, { r: [0, -a, -0.45] }); }
