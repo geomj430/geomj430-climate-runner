@@ -290,10 +290,45 @@ const CLIMATE_CARDS = [
 // code: IATA 공항 코드. 게임 속 랜드마크 모형이 실제보다 아주 커서(약 1°), 도심 랜드마크와 겹치지 않게
 // 실제 공항 자리(real)에서 조금 떨어뜨려 놓았어요. 인천은 실제처럼 바다의 섬(영종도)에 있어요.
 const AIRPORTS = [
-  {id:"ICN", name:"인천국제공항", city:"인천", country:"대한민국", lat:37.45, lon:125.4, real:[37.46, 126.44]},
-  {id:"LHR", name:"런던 히드로 공항", city:"런던", country:"영국", lat:51.47, lon:-2.45, real:[51.47, -0.45]},
-  {id:"LAX", name:"로스앤젤레스 국제공항", city:"로스앤젤레스", country:"미국", lat:34.0, lon:-117.9, real:[33.94, -118.41]},
-  {id:"GRU", name:"상파울루 과룰류스 국제공항", city:"상파울루", country:"브라질", lat:-23.43, lon:-46.47, real:[-23.43, -46.47]},
-  {id:"SYD", name:"시드니 공항", city:"시드니", country:"오스트레일리아", lat:-34.6, lon:150.0, real:[-33.95, 151.18]},
-  {id:"ADD", name:"아디스아바바 볼레 국제공항", city:"아디스아바바", country:"에티오피아", lat:8.98, lon:38.8, real:[8.98, 38.8]}
+  {id:"ICN", name:"인천국제공항", city:"인천", country:"대한민국", lat:37.45, lon:125.4, real:[37.46, 126.44], reg:"asia"},
+  {id:"LHR", name:"런던 히드로 공항", city:"런던", country:"영국", lat:51.47, lon:-2.45, real:[51.47, -0.45], reg:"europe"},
+  {id:"LAX", name:"로스앤젤레스 국제공항", city:"로스앤젤레스", country:"미국", lat:34.0, lon:-117.9, real:[33.94, -118.41], reg:"namerica"},
+  {id:"GRU", name:"상파울루 과룰류스 국제공항", city:"상파울루", country:"브라질", lat:-23.43, lon:-46.47, real:[-23.43, -46.47], reg:"samerica"},
+  {id:"SYD", name:"시드니 공항", city:"시드니", country:"오스트레일리아", lat:-34.6, lon:150.0, real:[-33.95, 151.18], reg:"oceania"},
+  {id:"ADD", name:"아디스아바바 볼레 국제공항", city:"아디스아바바", country:"에티오피아", lat:8.98, lon:38.8, real:[8.98, 38.8], reg:"africa"}
 ];
+
+// ---------------------------------------------------------------- 배경음악용 대륙 구분
+// Natural Earth 나라 이름 → 대륙. 여기 없는 나라는 아시아로 봐요(러시아·튀르키예·칠레·미국·프랑스는 경도로 나눠요)
+const CONTINENT_LIST = {
+  europe: "Vatican|Jersey|Guernsey|Isle of Man|United Kingdom|Ukraine|Switzerland|Sweden|Spain|Slovakia|Slovenia|Serbia|San Marino|Romania|Portugal|Poland|Norway|Netherlands|Montenegro|Moldova|Monaco|Malta|Macedonia|Luxembourg|Lithuania|Liechtenstein|Latvia|Kosovo|Italy|Ireland|Iceland|Hungary|Greece|Germany|France|Åland|Finland|Estonia|Faeroe Is.|Denmark|Czechia|Croatia|Bulgaria|Bosnia and Herz.|Belgium|Belarus|Austria|Andorra|Albania",
+  africa: "Zimbabwe|Zambia|Uganda|Tunisia|Togo|Tanzania|eSwatini|S. Sudan|Sudan|South Africa|Somalia|Somaliland|Sierra Leone|Seychelles|Senegal|São Tomé and Principe|Rwanda|Nigeria|Niger|Namibia|Mozambique|Morocco|W. Sahara|Mauritius|Mauritania|Mali|Malawi|Madagascar|Libya|Liberia|Lesotho|Kenya|Guinea-Bissau|Guinea|Ghana|Gambia|Gabon|Ethiopia|Eritrea|Eq. Guinea|Egypt|Djibouti|Côte d'Ivoire|Dem. Rep. Congo|Congo|Comoros|Chad|Central African Rep.|Cabo Verde|Cameroon|Burundi|Burkina Faso|Botswana|Benin|Angola|Algeria|Saint Helena",
+  namerica: "United States of America|U.S. Virgin Is.|Puerto Rico|Anguilla|Cayman Is.|Bermuda|British Virgin Is.|Turks and Caicos Is.|Montserrat|Trinidad and Tobago|St. Vin. and Gren.|Saint Lucia|St. Kitts and Nevis|Panama|Nicaragua|Mexico|Jamaica|Honduras|Haiti|Guatemala|Grenada|St. Pierre and Miquelon|St-Martin|St-Barthélemy|El Salvador|Dominican Rep.|Dominica|Greenland|Cuba|Costa Rica|Canada|Belize|Barbados|Bahamas|Antigua and Barb.|Sint Maarten|Aruba|Curaçao",
+  samerica: "Venezuela|Uruguay|S. Geo. and the Is.|Falkland Is.|Suriname|Peru|Paraguay|Guyana|Ecuador|Colombia|Chile|Brazil|Bolivia|Argentina",
+  oceania: "Vanuatu|Micronesia|Marshall Is.|N. Mariana Is.|Guam|American Samoa|Pitcairn Is.|Tonga|Solomon Is.|Samoa|Papua New Guinea|Palau|New Zealand|Niue|Cook Is.|Nauru|Kiribati|Wallis and Futuna Is.|Fr. Polynesia|New Caledonia|Fiji|Australia|Norfolk Island|Ashmore and Cartier Is.",
+  antarctica: "Antarctica|Fr. S. Antarctic Lands|Heard I. and McDonald Is."
+};
+const CONTINENT_OF = {};
+for (const [k, v] of Object.entries(CONTINENT_LIST)) for (const n of v.split('|')) CONTINENT_OF[n] = k;
+// 나라 이름이 없는 땅(작은 섬 등)은 위치로 어림해요
+function continentByPos(lat, lon) {
+  if (lat < -60) return 'antarctica';
+  if ((lon < -95 && lat < 12) || (lon < -140 && lat < 50)) return 'oceania';   // 태평양 섬들
+  if (lon < -30) return lat > 13 || (lat > 7 && lon < -77) ? 'namerica' : 'samerica';
+  if (lon < 60 && lat > 36) return 'europe';
+  if (lon < 52 && lat < 36 && !(lat > 12 && lon > 34)) return 'africa';
+  if (lon > 110 && lat < -10 || lon > 165 || lon < -150) return 'oceania';
+  return 'asia';
+}
+function continentOf(name, lat, lon) {
+  if (!name) return continentByPos(lat, lon);
+  if (name === 'Russia') return lon < 60 && lon > 0 ? 'europe' : 'asia';
+  if (name === 'Turkey') return lon < 29.8 && lat > 40.4 ? 'europe' : 'asia';
+  if (name === 'Chile' && lon < -100) return 'oceania';                    // 이스터섬(폴리네시아)
+  if (name === 'United States of America' && lon < -150 && lat < 30) return 'oceania'; // 하와이
+  if (name === 'France' && lon < -40 && lat < 10) return 'samerica';      // 프랑스령 기아나
+  if (name === 'France' && lat < 30) return continentByPos(lat, lon);     // 해외 영토
+  if (name === 'Spain' && lat < 30) return 'africa';                       // 카나리아 제도
+  return CONTINENT_OF[name] || 'asia';
+}
+
