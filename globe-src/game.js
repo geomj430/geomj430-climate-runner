@@ -644,7 +644,8 @@ for (const lm of HUMAN_LANDMARKS) {
   }
 }
 // 인문 랜드마크 둘레에는 나무·사구를 두지 않아요
-const lmNear = (lat, lon) => HUMAN_LANDMARKS.some((l) => { const r = l.rr || 0.4; return Math.abs(lat - l.lat) < r && Math.abs(lon - l.lon) * Math.cos(lat * DEG) < r; });
+const lmNear = (lat, lon) => HUMAN_LANDMARKS.some((l) => { const r = l.rr || 0.4; return Math.abs(lat - l.lat) < r && Math.abs(lon - l.lon) * Math.cos(lat * DEG) < r; })
+  || AIRPORTS.some((a) => Math.abs(lat - a.lat) < 0.75 && Math.abs(lon - a.lon) * Math.cos(lat * DEG) < 0.75); // 공항 둘레도 비워요
 const TRUNK = '#7a5a3c';
 const treeU = { uCam: { value: new THREE.Vector3(0, 0, 1e4) }, uPly: { value: new THREE.Vector3(0, 0, 1e4) } };
 const TREE_TYPES = {
@@ -1021,24 +1022,45 @@ const boat = new THREE.Group(); boat.visible = false; player.add(boat);
     boat.add(ringG);
   }
 }
-// 열기구
-const balloon = new THREE.Group(); balloon.visible = false; player.add(balloon);
-{
-  const env = new THREE.SphereGeometry(1.0, 16, 14);
-  const cols = ['#ff6b6b', '#ffd166', '#4ecdc4', '#ffffff'];
-  const ng = env.toNonIndexed(); const n = ng.attributes.position.count, ca = new Float32Array(n * 3), col = new THREE.Color();
-  for (let i = 0; i < n; i += 3) {
-    const x = (ng.attributes.position.getX(i) + ng.attributes.position.getX(i + 1) + ng.attributes.position.getX(i + 2)) / 3;
-    const z = (ng.attributes.position.getZ(i) + ng.attributes.position.getZ(i + 1) + ng.attributes.position.getZ(i + 2)) / 3;
-    col.set(cols[Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * 8) % 4]);
-    for (let k = 0; k < 3; k++) { ca[(i + k) * 3] = col.r; ca[(i + k) * 3 + 1] = col.g; ca[(i + k) * 3 + 2] = col.b; }
+// 비행기: 둥근 동체의 만화풍 여객기(흰 몸통·파란 꼬리날개·뒤로 젖힌 날개·엔진 두 개·바퀴). 앞이 +z, 바퀴 바닥이 y = 0
+function makeJet() {
+  const g = new THREE.Group(), BODY = '#fbf7ee', WING = '#dfe5ec', TAIL = '#3485c1', ACC = '#f7dc5c', DARK = '#2f3b4c', WIN = '#5b8fc0';
+  const L = 3.1, CY = 0.52;
+  // 동체: 꼬리는 가늘게 위로, 기수는 둥글게
+  const prof = [[0.02, 0], [0.12, 0.08], [0.22, 0.35], [0.31, 0.75], [0.36, 1.2], [0.37, 2.3], [0.35, 2.62], [0.3, 2.84], [0.22, 2.98], [0.11, 3.07], [0.001, 3.1]];
+  const fus = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 16); fus.rotateX(Math.PI / 2); fus.translate(0, 0, -L / 2);
+  { const p = fus.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z < -0.6) p.setY(i, p.getY(i) + Math.pow((-0.6 - z) / 0.95, 2) * 0.2); } fus.computeVertexNormals(); } // 꼬리 쪽이 살짝 들려요
+  part(g, fus, BODY, 0, CY, 0);
+  // 배 아래 회색 띠와 옆 창문 줄, 조종석 창
+  part(g, G.box(0.42, 0.06, 1.7), '#cfd6de', 0, CY - 0.33, 0.1);
+  for (const s of [1, -1]) {
+    for (let k = 0; k < 9; k++) part(g, G.box(0.02, 0.07, 0.08), WIN, s * 0.36, CY + 0.1, -0.85 + k * 0.22, { r: [0, 0, 0] });
+    part(g, G.box(0.05, 0.05, 1.9), TAIL, s * 0.355, CY - 0.06, 0.05); // 몸통 옆 파란 줄
+    part(g, G.box(0.12, 0.08, 0.14), DARK, s * 0.17, CY + 0.17, 1.33, { r: [0.5, s * 0.5, 0] });
   }
-  ng.setAttribute('color', new THREE.BufferAttribute(ca, 3));
-  const e = new THREE.Mesh(ng, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }));
-  e.position.y = 2.45; e.scale.set(1, 1.15, 1); e.castShadow = true; balloon.add(e);
-  part(balloon, G.cyl(0.28, 0.24, 0.3, 8), '#a8783c', 0, 0.12, 0);
-  for (const [x, z] of [[0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]]) part(balloon, T(G.cyl(0.012, 0.012, 1.3, 4), 0, 0, 0, 1, 1, 1, 0, Math.atan2(z, 1.3) * 0.6, -Math.atan2(x, 1.3) * 0.6), '#6b4f3a', x * 1.3, 0.9, z * 1.3, { outline: false });
+  // 주날개: 뒤로 젖힌 사다리꼴 판(오른쪽을 만들고 왼쪽은 거울로 뒤집어요) + 위로 꺾인 날개 끝(노란색)
+  const flat = (pts, depth) => { const sh = new THREE.Shape(); sh.moveTo(...pts[0]); for (const q of pts.slice(1)) sh.lineTo(...q); sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }); };
+  const wingG = flat([[0, 0.48], [1.5, -0.22], [1.5, -0.5], [0, -0.45]], 0.06); wingG.rotateX(Math.PI / 2); // 모양의 y가 앞뒤(+z)가 돼요
+  const tipG = flat([[0.18, 0], [0.3, 0], [0.12, 0.34], [0, 0.34]], 0.03); tipG.rotateY(-Math.PI / 2);
+  for (const s of [1, -1]) {
+    part(g, wingG, WING, 0, CY - 0.1, 0.05, { r: [0, 0, s * 0.08], s: [s, 1, 1] });
+    part(g, tipG, ACC, 1.47 * s, CY - 0.1 + 0.12, -0.45 + 0.05, { s: [s, 1, 1] });
+    // 엔진(날개 아래)과 앞의 흡입구
+    part(g, G.cyl(0.15, 0.12, 0.55, 12), '#c9d0d8', 0.62 * s, CY - 0.33, 0.45, { r: [Math.PI / 2, 0, 0] });
+    part(g, G.cyl(0.11, 0.11, 0.02, 12), DARK, 0.62 * s, CY - 0.33, 0.73, { r: [Math.PI / 2, 0, 0] });
+    part(g, G.box(0.04, 0.14, 0.3), WING, 0.62 * s, CY - 0.2, 0.4);
+  }
+  // 꼬리날개: 세로(파란색, 노란 동그라미)와 가로 수평꼬리
+  const finG = flat([[0, 0], [0.62, 0], [0.05, 0.85], [-0.22, 0.85]], 0.05); finG.rotateY(-Math.PI / 2); finG.translate(0.025, 0, 0);
+  part(g, finG, TAIL, 0, CY + 0.22, -1.5);
+  for (const s of [1, -1]) part(g, G.cyl(0.12, 0.12, 0.01, 12), ACC, s * 0.03, CY + 0.66, -1.5, { r: [0, 0, Math.PI / 2] });
+  const stabG = flat([[0, 0.25], [0.62, -0.08], [0.62, -0.24], [0, -0.17]], 0.04); stabG.rotateX(Math.PI / 2);
+  for (const s of [1, -1]) part(g, stabG, TAIL, 0, CY + 0.2, -1.28, { s: [s, 1, 1] });
+  // 바퀴(앞 하나, 뒤 둘)
+  for (const [x, z] of [[0, 1.0], [0.28, -0.05], [-0.28, -0.05]]) { part(g, G.cyl(0.02, 0.02, 0.22, 5), '#9aa3ad', x, 0.2, z); part(g, G.cyl(0.08, 0.08, 0.07, 10), DARK, x, 0.08, z, { r: [0, 0, Math.PI / 2] }); }
+  return g;
 }
+const jet = makeJet(); jet.visible = false; player.add(jet);
 
 // 장식 애니메이션
 const anims = [];
@@ -2447,6 +2469,72 @@ for (const lm of HUMAN_LANDMARKS) {
   g.userData.lm = lm; g.userData.r = r; g.userData.h = size.y;
   lmGroups.push(g);
 }
+// ---------------------------------------------------------------- 국제공항 모형
+// 활주로(흰 중앙선·끝 줄무늬), 계류장에 선 작은 비행기, 유리벽에 물결 지붕을 얹은 터미널, 관제탑, 바람자루. 앞(+z, 남쪽)이 터미널 정문이에요
+function buildAirport(g) {
+  const P = (geo, c, x, y, z, o) => part(g, geo, c, x, y, z, o);
+  const GRASS = '#9fc77f', ASPH = '#5d6168', APRON = '#b4b8bd', LINE = '#fbf7ee', GLASS = '#8cc4e0', ROOF = '#f4f1ea', FRAME = '#e8e3d8';
+  P(G.box(3.7, 0.14, 2.9), GRASS, 0, 0.0, 0.1);
+  // 활주로와 표시
+  P(G.box(3.5, 0.03, 0.52), ASPH, 0, 0.085, -0.8);
+  for (let k = 0; k < 9; k++) P(G.box(0.18, 0.01, 0.035), LINE, -1.25 + k * 0.31, 0.105, -0.8);
+  for (const sx of [-1, 1]) { for (let k = 0; k < 5; k++) P(G.box(0.16, 0.01, 0.035), LINE, sx * 1.6, 0.105, -0.98 + k * 0.09); P(G.box(0.02, 0.01, 0.46), LINE, sx * 1.42, 0.105, -0.8); }
+  for (let k = 0; k < 12; k++) for (const z of [-1.07, -0.53]) P(G.box(0.03, 0.03, 0.03), '#ffd257', -1.65 + k * 0.3, 0.11, z); // 활주로 가 등
+  // 유도로와 계류장
+  for (const x of [-1.2, 1.0]) P(G.box(0.22, 0.025, 0.55), ASPH, x, 0.083, -0.3);
+  P(G.box(3.0, 0.025, 0.9), APRON, 0, 0.083, 0.15);
+  for (const x of [-0.7, 0.35]) P(G.box(0.02, 0.01, 0.6), '#f2c94c', x, 0.1, 0.18);
+  // 터미널: 유리벽·흰 기둥·물결 지붕·탑승교
+  P(G.box(2.1, 0.34, 0.5), GLASS, 0, 0.24, 0.85);
+  for (let k = 0; k <= 10; k++) for (const z of [0.6, 1.1]) P(G.box(0.03, 0.34, 0.02), FRAME, -1.05 + k * 0.21, 0.24, z);
+  P(G.box(2.14, 0.03, 0.54), FRAME, 0, 0.12, 0.85);
+  { const roof = new THREE.CylinderGeometry(0.42, 0.42, 2.3, 18, 1, false, -Math.PI / 2, Math.PI); roof.rotateZ(Math.PI / 2); P(roof, ROOF, 0, 0.41, 0.85, { s: [1, 0.32, 0.85] }); }
+  for (let k = 0; k < 3; k++) P(G.box(0.05, 0.02, 0.6), '#dcd6c9', -0.75 + k * 0.75, 0.53, 0.85);
+  for (const x of [-0.7, 0.35]) { P(G.box(0.12, 0.12, 0.34), FRAME, x, 0.28, 0.45); P(G.box(0.03, 0.18, 0.03), '#8a8f96', x, 0.17, 0.32); }
+  // 정문 앞 도로와 작은 표지
+  P(G.box(2.6, 0.02, 0.22), '#7b7f86', 0, 0.08, 1.3);
+  for (let k = 0; k < 6; k++) P(G.box(0.12, 0.005, 0.02), LINE, -1.0 + k * 0.4, 0.093, 1.3);
+  // 계류장의 작은 비행기(기수가 터미널 쪽)
+  for (const [x, sc] of [[-0.7, 0.24], [0.35, 0.24]]) { const j = makeJet(); j.scale.setScalar(sc); j.position.set(x, 0.095, -0.12); g.add(j); }
+  // 관제탑
+  P(G.cyl(0.07, 0.1, 1.0, 8), '#efeae0', 1.5, 0.55, 0.75);
+  P(G.cyl(0.21, 0.15, 0.18, 8), '#3e6f94', 1.5, 1.12, 0.75);
+  P(G.cyl(0.24, 0.24, 0.04, 8), ROOF, 1.5, 1.23, 0.75); P(G.cyl(0.015, 0.015, 0.2, 4), '#8a8f96', 1.5, 1.35, 0.75); P(G.ball(0.035, 0), '#e04848', 1.5, 1.46, 0.75);
+  // 바람자루
+  P(G.cyl(0.012, 0.012, 0.5, 4), '#8a8f96', -1.65, 0.32, 0.55);
+  for (let k = 0; k < 3; k++) P(G.cyl(0.05 - k * 0.012, 0.062 - k * 0.012, 0.09, 8), k % 2 ? '#fbf7ee' : '#f08a3a', -1.6 + k * 0.085, 0.53, 0.55, { r: [0, 0, Math.PI / 2] });
+}
+const apGroups = [];
+for (const ap of AIRPORTS) {
+  const g = new THREE.Group(); buildAirport(g);
+  const r = 2.1, d = llDir(ap.lat, ap.lon, new THREE.Vector3()), hc = meshH(ap.lat, ap.lon);
+  const east = new THREE.Vector3(0, 1, 0).cross(d); if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
+  const north = new THREE.Vector3().crossVectors(d, east);
+  const ci0 = cell(ap.lat, ap.lon), lc = lcColor(ci0), groundCol = '#' + new THREE.Color(lc[0] / 255, lc[1] / 255, lc[2] / 255).getHexString();
+  let base;
+  if (!KC[ci0] || hc < 0.05) {
+    // 바다 위(인천 영종도처럼): 모래 둑을 두른 섬 위에 공항을 놓아요
+    base = 0.1;
+    part(g, new THREE.CylinderGeometry(r * 1.02, r * 1.2, 0.9, 20), '#d9c99a', 0, -0.45, 0.1);
+    part(g, new THREE.CylinderGeometry(r * 0.98, r * 1.02, 0.08, 20), '#8fbf6a', 0, -0.04, 0.1);
+  } else {
+    // 비탈이면 받침(땅)으로 밑을 메워 떠 보이지 않게 해요
+    let hmin = hc, hmax = hc;
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, q = d.clone().addScaledVector(east, Math.cos(a) * r / R).addScaledVector(north, Math.sin(a) * r / R).normalize(), h = meshH(dirLat(q), dirLon(q)); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
+    base = Math.max(hc, hmax - 0.05);
+    part(g, new THREE.CylinderGeometry(r * 0.98, r * 1.08, base - hmin + 0.3, 20), groundCol, 0, -(base - hmin + 0.3) / 2 + 0.0, 0.1);
+  }
+  g.position.copy(d).multiplyScalar(R + base);
+  const m = new THREE.Matrix4().makeBasis(east, d, new THREE.Vector3().crossVectors(east, d));
+  g.quaternion.setFromRotationMatrix(m);
+  scene.add(g);
+  const tag = makeTag(ap.name, '#fff1e2', '#b5502a', 'airport'); tag.position.y = 2.1; g.add(tag); geoTags.push(tag);
+  // 비행기를 타고 내리는 자리: 터미널 정문 앞(모형의 +z 쪽)
+  g.updateMatrixWorld(true);
+  const stand = g.localToWorld(new THREE.Vector3(0, 0, 1.75)).normalize();
+  g.userData = { ap, r, stand, north: north.clone(), dir: d.clone(), base };
+  apGroups.push(g);
+}
 // 아직 못 찾은 랜드마크 자리에는 물음표만 떠 있어요(모양과 이름은 도착해야 보여요)
 function qMarkTex() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
@@ -2563,11 +2651,11 @@ const marker = new THREE.Group(); marker.visible = false; scene.add(marker);
   const c = new THREE.Mesh(new THREE.ConeGeometry(1.2, 2.4, 12), new THREE.MeshBasicMaterial({ color: '#ff6b6b' })); c.rotation.x = Math.PI; c.position.y = 3.2; marker.add(c); }
 
 // 지구본 보기에서 발견한 랜드마크(실루엣 핀)와 모은 기후 카드(작은 카드)를 지구 위에 보여 줘요. 못 찾은 곳은 보이지 않아요
-function lmPinCanvas(id) {
+function lmPinCanvas(id, bg = '#eef6ff', ink = '#2f4f7a') {
   const cv = document.createElement('canvas'); cv.width = 112; cv.height = 136; const g = cv.getContext('2d');
-  g.fillStyle = '#eef6ff'; g.strokeStyle = '#2f4f7a'; g.lineWidth = 7;
+  g.fillStyle = bg; g.strokeStyle = ink; g.lineWidth = 7;
   g.beginPath(); g.arc(56, 54, 48, Math.PI * 0.68, Math.PI * 2.32); g.lineTo(56, 132); g.closePath(); g.fill(); g.stroke();
-  g.drawImage(lmIconCanvas(id, 64, '#2f4f7a'), 24, 22);
+  g.drawImage(lmIconCanvas(id, 64, ink), 24, 22);
   return cv;
 }
 function cardPinCanvas(c) {
@@ -2590,9 +2678,10 @@ function addGlobePin(kind, item, makeCanvas, h) {
 }
 for (const lm of HUMAN_LANDMARKS) addGlobePin('lm', lm, () => lmPinCanvas(lm.id), 0.064);
 for (const c of CLIMATE_CARDS) addGlobePin('card', c, () => cardPinCanvas(c), 0.07);
+for (const ap of AIRPORTS) addGlobePin('ap', ap, () => lmPinCanvas('airport', '#fff1e2', '#b5502a'), 0.064); // 공항은 처음부터 늘 보여요
 function updateGlobePins() {
   for (const sp of globePins) {
-    const u = sp.userData, got = u.kind === 'lm' ? save.lms[u.item.id] : save.cards[u.item.id];
+    const u = sp.userData, got = u.kind === 'ap' ? true : u.kind === 'lm' ? save.lms[u.item.id] : save.cards[u.item.id];
     sp.visible = globeView && !!got && sp.position.dot(camera.position) > R * R * 1.02;
     if (!sp.visible) continue;
     if (!sp.material.map) { const cv = u.makeCanvas(), t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; sp.material.map = t; sp.material.needsUpdate = true; u.aspect = cv.width / cv.height; }
@@ -2652,7 +2741,8 @@ if (save.pos && Array.isArray(save.pos.p) && save.pos.p.length === 3) {
 } else resetPos();
 let alt = Math.max(0, hDir(P)), vy = 0, grounded = true;
 let mode = 'walk';           // walk | boat
-let ballooning = false, globeView = false, running = false, paused = true;
+let globeView = false, running = false, paused = true;
+let flight = null, nearAp = null, landedAp = null; // 비행 중 정보, 지금 있는 공항, 선택 창을 이미 띄운 공항
 let camDist = 11, camPitch = 0.5, orbitDist = R * 2.9;
 const orbitDir = new THREE.Vector3().copy(P), globeUp = new THREE.Vector3(0, 1, 0);
 const camF = new THREE.Vector3().copy(F);
@@ -2681,7 +2771,9 @@ const sfx = {
   open() { tone(880, 0.08, 'sine', 0.1); tone(1320, 0.1, 'sine', 0.08, 0.06); },
   mission() { [523, 659, 784, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.12, i * 0.1)); },
   jump() { tone(440, 0.1, 'sine', 0.06); tone(660, 0.08, 'sine', 0.05, 0.05); },
-  splash() { tone(300, 0.15, 'sine', 0.05); }
+  splash() { tone(300, 0.15, 'sine', 0.05); },
+  chime() { tone(784, 0.5, 'sine', 0.1); tone(622, 0.7, 'sine', 0.1, 0.38); }, // 공항 안내 방송 '딩동'
+  takeoff() { for (let i = 0; i < 10; i++) tone(110 + i * 22, 0.35, 'sawtooth', 0.025, i * 0.12); }
 };
 
 // ---------------------------------------------------------------- UI 도우미
@@ -2719,11 +2811,12 @@ function terrainLabel(lat, lon, code, m) {
 }
 function updateHere() {
   const lat = dirLat(P), lon = dirLon(P), ci = cell(lat, lon);
-  const code = climateOfCell(ci, lat);
-  const onWater = mode === 'boat' || (ballooning && hDir(P) < 0);
+  const apG = flight ? null : apAt(P);
+  const code = climateOfCell(ci, lat) || (apG ? apClimate(apG.userData.ap) : '');
+  const onWater = !apG && (mode === 'boat' || (!!flight && hDir(P) < 0));
   here.lat = lat; here.lon = lon; here.onWater = onWater;
   here.code = onWater ? '' : code;
-  here.country = onWater ? '' : countryKo(CT[ci]);
+  here.country = onWater ? '' : apG ? apG.userData.ap.country : countryKo(CT[ci]);
   const lake = lakeAt(lat, lon);
   here.ocean = onWater ? (lake && !straitAt(lat, lon) ? lake.name.replace(/\(.*\)/, '') : oceanName(lat, lon)) : '';
   here.elev = onWater ? 0 : Math.round(elevMeters(lat, lon) / 50) * 50;
@@ -2751,6 +2844,8 @@ function updateHere() {
 }
 // ---------------------------------------------------------------- 목적지 안내
 function renderMission() {
+  if (flight) { $('#mTitle').textContent = `✈️ ${flight.from ? flight.from.city + ' → ' : ''}${flight.to.city}`; $('#mHint').textContent = '비행 중 · 아래로 지나가는 바다와 기후를 살펴보세요'; return; }
+  if (nearAp && !waypoint) { $('#mTitle').textContent = `✈️ ${nearAp.userData.ap.name}`; $('#mHint').textContent = '✈️ 비행기 타기 버튼을 누르면 다른 대륙의 공항으로 날아가요'; return; }
   if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
   else { $('#mTitle').textContent = '🧭 자유 탐험'; $('#mHint').textContent = '미니맵이나 🌍 지구본에서 누른 곳이 목적지가 돼요'; }
 }
@@ -2765,6 +2860,7 @@ function setWaypoint(dir, name) {
 }
 function updateArrow() {
   const tg = waypoint; const ar = $('#arrow svg');
+  if (flight) { ar.style.opacity = 0.25; $('#mDist').textContent = `남은 거리 ${kmStr(flight.km * (1 - flight.f))}`; return; }
   if (!tg) { $('#mDist').textContent = ''; ar.style.opacity = 0.25; return; }
   ar.style.opacity = 1;
   const d = tmpV.copy(tg.dir).addScaledVector(P, -P.dot(tg.dir));
@@ -2893,6 +2989,13 @@ function drawMini() {
   mg.drawImage(miniBase, 0, 0);
   const tg = waypoint;
   if (tg) { const [x, y] = mxy(dirLat(tg.dir), dirLon(tg.dir)); mg.strokeStyle = '#e63946'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, 9 + Math.sin(performance.now() / 200) * 2, 0, 7); mg.stroke(); }
+  // 공항(작은 주황 점)과 비행 중이면 비행 경로(대권 항로)
+  if (flight) {
+    mg.setLineDash([5, 4]); mg.strokeStyle = '#f08a3a'; mg.lineWidth = 2; mg.beginPath(); let lx = null;
+    for (let i = 0; i <= 60; i++) { const v = tmpV3.copy(flight.A).applyAxisAngle(flight.axis, flight.ang * i / 60), [x, y] = mxy(dirLat(v), dirLon(v)); if (lx === null || Math.abs(x - lx) > 220) mg.moveTo(x, y); else mg.lineTo(x, y); lx = x; }
+    mg.stroke(); mg.setLineDash([]);
+  }
+  for (const ap of AIRPORTS) { const [x, y] = mxy(ap.lat, ap.lon); mg.fillStyle = '#fff1e2'; mg.strokeStyle = '#b5502a'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); mg.stroke(); }
   const [px, py] = mxy(here.lat, here.lon);
   const east = tmpV.set(Math.cos(here.lon * DEG), 0, -Math.sin(here.lon * DEG));
   const north = tmpV2.crossVectors(P, east);
@@ -2909,15 +3012,14 @@ mini.addEventListener('pointerdown', (e) => {
 });
 
 // ---------------------------------------------------------------- 입력
-const isTyping = () => !$('#book').hidden || !$('#start').hidden;
+const isTyping = () => !$('#book').hidden || !$('#start').hidden || !$('#apPanel').hidden;
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } return; }
+  if (e.key === 'Escape') { if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } if (!$('#apPanel').hidden) closeAirport(); return; }
   if (isTyping()) return;
   const k = e.key.toLowerCase();
   keys[e.code] = true;
   if (e.code === 'Space') { e.preventDefault(); doJump(); }
   if (k === 'm') toggleGlobe();
-  if (k === 'b') toggleBalloon();
   if (k === 'j') openBook();
   if (k === '+' || k === '=') zoom(-1);
   if (k === '-' || k === '_') zoom(1);
@@ -2984,9 +3086,9 @@ function globeClick(x, y) {
   const o = ray.ray.origin, d = ray.ray.direction, b = o.dot(d), c = o.dot(o) - R * R, disc = b * b - c;
   const gp = globePinAt(x, y);
   if (gp) {
-    const it = gp.userData.item, nm = gp.userData.kind === 'lm' ? it.name : `${it.city} (${it.id} ${kname(it.id)})`;
+    const it = gp.userData.item, kd = gp.userData.kind, nm = kd !== 'card' ? it.name : `${it.city} (${it.id} ${kname(it.id)})`;
     setWaypoint(gp.userData.dir.clone(), nm);
-    toast(`📍 목적지를 정했어요: ${gp.userData.kind === 'lm' ? lmIconHTML(it.id) + ' ' : '🃏 '}${esc(nm)}`, '🌍 버튼을 눌러 다시 걸어가요');
+    toast(`📍 목적지를 정했어요: ${kd === 'lm' ? lmIconHTML(it.id) + ' ' : kd === 'ap' ? lmIconHTML('airport') + ' ' : '🃏 '}${esc(nm)}`, '🌍 버튼을 눌러 다시 걸어가요');
     return;
   }
   if (disc < 0) return;
@@ -2999,10 +3101,95 @@ function turn(a) {
   const left = tmpV.crossVectors(P, F);
   F.multiplyScalar(Math.cos(a)).addScaledVector(left, Math.sin(a)).normalize();
 }
-function doJump() { if (grounded && !ballooning && mode === 'walk') { vy = 5.5; grounded = false; sfx.jump(); } }
-function toggleBalloon() {
-  ballooning = !ballooning; $('#bBalloon').classList.toggle('on', ballooning);
-  toast(ballooning ? '🎈 열기구를 탔어요! 빠르게 날아가요' : '🎈 열기구에서 내렸어요');
+function doJump() { if (grounded && !flight && mode === 'walk') { vy = 5.5; grounded = false; sfx.jump(); } }
+// ---------------------------------------------------------------- 비행기 여행
+// 공항에 도착하면 갈 공항을 골라요. 비행기는 두 공항을 잇는 가장 짧은 길(대권 항로)을 따라 날아요
+function apAt(p) { for (const g of apGroups) if (g.userData.dir.dot(p) > Math.cos((g.userData.r - 0.05) / R)) return g; return null; }
+// 공항 도시의 기후(바다 칸에 걸리면 둘레 땅 칸에서 찾아요)
+function apClimate(ap) {
+  for (const [la0, lo0] of [ap.real, [ap.lat, ap.lon]]) for (const rr of [0, 0.3, 0.6]) for (let k = 0; k < (rr ? 8 : 1); k++) {
+    const c = climateAt(la0 + Math.sin(k * Math.PI / 4) * rr, lo0 + Math.cos(k * Math.PI / 4) * rr); if (c) return c;
+  }
+  return '';
+}
+// 거리는 실제 공항 자리로 재요
+function realKm(a, b) { const p1 = a.real[0] * DEG, p2 = b.real[0] * DEG, dl = (b.real[1] - a.real[1]) * DEG; return 6371 * Math.acos(clamp(Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl), -1, 1)); }
+const flyHours = (km) => Math.max(1, Math.round(km / 850 + 0.5)); // 여객기 순항 속도 약 시속 850km + 뜨고 내리는 시간
+function openAirport(g) {
+  paused = true; for (const k in keys) keys[k] = false;
+  const ap = g.userData.ap;
+  let html = `<button class="btn close" data-close aria-label="닫기">✕</button>
+    <div class="lmhead"><span class="em">${lmIconHTML('airport', 'apic')}</span><div><h2>${esc(ap.name)}</h2><div class="ct">${esc(ap.city)} · ${esc(ap.country)} · 공항 코드 ${ap.id}</div></div></div>
+    <p>어느 공항으로 날아갈까요? 비행기는 지구 위 두 곳을 잇는 가장 짧은 길(<b>대권 항로</b>)로 날아가요. 날아가는 동안 아래로 지나가는 바다와 기후를 살펴보세요.</p><div class="aplist">`;
+  for (const o of apGroups) {
+    if (o === g) continue;
+    const b = o.userData.ap, km = realKm(ap, b), code = apClimate(b);
+    html += `<button class="apbtn" data-fly="${b.id}"><span class="apc">${b.id}</span><span class="apn"><b>${esc(b.name)}</b><small>${esc(b.city)} · ${esc(b.country)}</small><small class="apd">✈️ ${kmStr(km)} · 약 ${flyHours(km)}시간</small></span>${code ? `<span class="chip" style="${kChip(code)}" title="${esc(kname(code))}">${code}</span>` : ''}</button>`;
+  }
+  html += `</div><div class="actions"><button class="btn" data-close>다음에 탈게요</button></div>`;
+  $('#apSheet').innerHTML = html; $('#apPanel').hidden = false;
+}
+function closeAirport() { $('#apPanel').hidden = true; paused = false; canvas.focus({ preventScroll: true }); }
+$('#apPanel').addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (e.target === $('#apPanel') || (t && t.hasAttribute('data-close'))) return closeAirport();
+  if (t && t.dataset.fly) startFlight(t.dataset.fly);
+});
+$('#bFly').onclick = () => { if (nearAp && !flight) { sfx.open(); openAirport(nearAp); } };
+// 공항에 들어서면 한 번 선택 창을 띄워요(닫은 뒤에는 ✈️ 버튼으로 다시 열어요). 공항을 벗어나면 버튼이 사라져요
+function checkAirport() {
+  let g = null; for (const o of apGroups) if (o.position.distanceTo(player.position) < o.userData.r + 0.6) g = o;
+  if (g === nearAp) return;
+  nearAp = g; $('#bFly').hidden = !g; renderMission();
+  if (!g) { landedAp = null; if (!$('#apPanel').hidden) closeAirport(); return; }
+  if (g !== landedAp) { landedAp = g; sfx.chime(); openAirport(g); }
+}
+// 비행 높이: 활주로를 달리다 떠올라 높이 날고, 내려와 내려앉아요(먼 길일수록 더 높이)
+const flyFrac = (u) => 0.25 * u + 0.75 * (0.5 - 0.5 * Math.cos(Math.PI * u)); // 천천히 출발해 빠르게 날다 천천히 내려요
+function flyUp(f, u) { return f.H * smooth(0.04, 0.32, u) * (1 - smooth(0.7, 0.97, u)); }
+function startFlight(id) {
+  const to = apGroups.find((o) => o.userData.ap.id === id);
+  if (!to || flight || to === nearAp) return;
+  const from = nearAp;
+  $('#apPanel').hidden = true; paused = false;
+  if (globeView) toggleGlobe();
+  const A = (from ? from.userData.stand : P).clone(), B = to.userData.stand.clone();
+  const ang = Math.acos(clamp(A.dot(B), -1, 1)), axis = new THREE.Vector3().crossVectors(A, B).normalize();
+  flight = { from: from && from.userData.ap, to: to.userData.ap, toG: to, A, B, ang, axis, t: 0, f: 0, hk: 0,
+    dur: clamp(8 + ang * 6, 9, 24), H: 6 + ang * 5, gA: groundAt(A), gB: groundAt(B), km: from ? realKm(from.userData.ap, to.userData.ap) : ang * 6371 };
+  waypoint = null; pin.visible = false; $('#bFly').hidden = true;
+  jet.visible = true; body.visible = false; boat.visible = false; jet.rotation.set(0, 0, 0);
+  vy = 0; curSpd = 0; grounded = true; mode = 'walk';
+  renderMission(); sfx.takeoff();
+  toast(`🛫 ${esc(to.userData.ap.name)}으로 출발!`, `${kmStr(flight.km)} · 미니맵의 주황 점선이 비행 경로예요`);
+}
+function flyStep(dt) {
+  const f = flight; f.t += dt;
+  const u = Math.min(1, f.t / f.dur), u2 = Math.min(1, u + 0.01);
+  f.f = flyFrac(u);
+  P.copy(f.A).applyAxisAngle(f.axis, f.f * f.ang).normalize();
+  F.crossVectors(f.axis, P).normalize();
+  f.hk = flyUp(f, u);
+  const base = f.gA + (f.gB - f.gA) * smooth(0.55, 0.97, u);
+  alt = Math.max(base + f.hk, f.hk > 1 ? Math.max(0, hDir(P)) + 1.5 : 0); // 높은 산은 넘어가요
+  // 오를 때는 기수를 들고 내릴 때는 숙여요. 높이 날 때는 살짝 좌우로 흔들려요
+  const ds = (flyFrac(u2) - f.f) * f.ang * R, pitch = ds > 1e-4 ? Math.atan2(flyUp(f, u2) - f.hk, ds) : 0;
+  jet.rotation.x = -clamp(pitch, -0.3, 0.4);
+  jet.rotation.z = Math.sin(f.t * 1.4) * 0.05 * Math.min(1, f.hk / 4);
+  basisX.crossVectors(P, F); mtx.makeBasis(basisX, P, F);
+  player.quaternion.setFromRotationMatrix(mtx);
+  player.position.copy(P).multiplyScalar(R + alt);
+  if (u >= 1) landFlight();
+}
+function landFlight() {
+  const g = flight.toG, ap = flight.to; flight = null;
+  jet.visible = false; jet.rotation.set(0, 0, 0); body.visible = true;
+  P.copy(g.userData.stand); F.copy(g.userData.north).addScaledVector(P, -P.dot(g.userData.north)).normalize(); // 터미널을 바라보고 내려요
+  alt = groundAt(P); camAlt = alt; vy = 0; grounded = true; camF.copy(F);
+  nearAp = landedAp = g; $('#bFly').hidden = false;
+  save.pos = { p: P.toArray(), f: F.toArray() }; persist();
+  updateHere(); renderMission(); sfx.chime();
+  toast(`🛬 ${esc(ap.name)} 도착!`, `${esc(ap.city)} · ${esc(ap.country)} · 다른 공항으로 가려면 ✈️ 비행기 타기를 눌러요`);
 }
 function toggleGlobe() {
   globeView = !globeView; $('#bGlobe').classList.toggle('on', globeView);
@@ -3010,7 +3197,6 @@ function toggleGlobe() {
   else $('#hint').textContent = '';
 }
 $('#bGlobe').onclick = toggleGlobe;
-$('#bBalloon').onclick = toggleBalloon;
 $('#bBook').onclick = () => openBook();
 // 확대·축소 버튼: 한 번 누르면 한 단계, 계속 누르고 있으면 최대·최소까지 부드럽게 이어서 움직여요
 let zoomHold = 0, zoomHoldT = 0, zoomHoldLast = 0;
@@ -3038,8 +3224,9 @@ const tmpV3 = new THREE.Vector3(), tmpV4 = new THREE.Vector3();
 let camAlt = alt, curSpd = 0;
 // 캐릭터는 화면에 그려진 땅 면 높이를 그대로 따라 걸어요(뜨거나 묻혀 보이지 않게)
 // 면이 이어진 값이라 갑자기 튀지 않고, 오르내림은 아래 높이 따라가기와 카메라가 부드럽게 해 줘요
-function groundAt(p) { return meshH(dirLat(p), dirLon(p)); }
+function groundAt(p) { const g = apAt(p), h = meshH(dirLat(p), dirLon(p)); return g ? Math.max(h, g.userData.base + 0.07) : h; } // 공항 바닥 위는 그 높이로 걸어요
 function step(dt) {
+  if (flight) { if (!paused) flyStep(dt); return; }
   // 화면(카메라) 기준 이동: W 앞, S 뒤(카메라 쪽), A 왼쪽, D 오른쪽. 캐릭터는 가는 방향을 바라봐요
   let ix = 0, iy = 0, cyaw = 0;
   if (!paused && !globeView) {
@@ -3065,10 +3252,10 @@ function step(dt) {
     }
   }
   const gRaw = hDir(P), inStrait = gRaw > -0.05 && !!straitAt(dirLat(P), dirLon(P));
-  const onWater = gRaw < -0.05 || inStrait;
-  mode = onWater && !ballooning ? 'boat' : 'walk';
-  let speed = ballooning ? (run ? 32 : 20) : mode === 'boat' ? (run ? 18 : 11) : run ? 9 : 5;
-  if (mag > 0.08 && mode === 'walk' && !ballooning) {
+  const onWater = (gRaw < -0.05 || inStrait) && !apAt(P); // 공항 섬(인천) 위는 걸어 다녀요
+  mode = onWater ? 'boat' : 'walk';
+  let speed = mode === 'boat' ? (run ? 18 : 11) : run ? 9 : 5;
+  if (mag > 0.08 && mode === 'walk') {
     const ahead = tmpV.copy(P).addScaledVector(F, 0.8 / R).normalize();
     const slope = (Math.max(0, hDir(ahead)) - Math.max(0, gRaw)) / 0.8;
     speed *= clamp(1 - Math.max(0, slope) * 0.5, 0.5, 1);
@@ -3083,8 +3270,7 @@ function step(dt) {
   } else curSpd = 0;
   // 높이: 땅을 부드럽게 따라가요
   const surface = inStrait ? Math.max(0, gRaw) + 0.14 : onWater ? 0.06 : groundAt(P);
-  if (ballooning) { alt += (Math.max(0, gRaw) + 6.5 - alt) * Math.min(1, dt * 1.5); vy = 0; grounded = false; }
-  else if (!grounded || vy > 0) {
+  if (!grounded || vy > 0) {
     vy -= 16 * dt; alt += vy * dt;
     if (alt <= surface) { if (vy < -3 && onWater) sfx.splash(); alt = surface; vy = 0; grounded = true; }
   } else {
@@ -3093,12 +3279,12 @@ function step(dt) {
     else alt += diff * Math.min(1, dt * 10);
   }
   // 걷기 동작
-  const moving = Math.abs(curSpd) > 0.3 && mode === 'walk' && !ballooning;
+  const moving = Math.abs(curSpd) > 0.3 && mode === 'walk';
   walkPhase += dt * Math.abs(curSpd) * (run ? 1.7 : 2.0);
   const amp = moving && grounded ? Math.min(1, Math.abs(curSpd) / 4) * 0.65 : 0;
   const sw = Math.sin(walkPhase) * amp;
   // 가만히 서 있으면 두 손을 스웨터 캥거루 주머니에 쏙 넣어요(움직이면 손을 빼서 자연스럽게 흔들어요)
-  holdK += ((!moving && mode === 'walk' && !ballooning ? 1 : 0) - holdK) * Math.min(1, dt * 6);
+  holdK += ((!moving && mode === 'walk' ? 1 : 0) - holdK) * Math.min(1, dt * 6);
   // 다리: 엉덩이에서 앞뒤로 흔들고, 앞으로 내딛는 동안 무릎을 굽혀 발을 들었다가 디딜 때 펴요. 발끝은 차고 나갈 때 살짝 들려요
   const cph = Math.cos(walkPhase), kA = amp * 1.35;
   legL.rotation.x = sw * 0.9; legR.rotation.x = -sw * 0.9;
@@ -3115,7 +3301,7 @@ function step(dt) {
   hairBack.rotation.x = Math.max(-0.08, Math.min(0.5, hairX)); hairBack.rotation.z = Math.sin(walkPhase) * 0.06 * amp;
   body.position.y = moving && grounded ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
   body.rotation.x += ((moving && run ? 0.14 : 0) - body.rotation.x) * Math.min(1, dt * 8);
-  boat.visible = mode === 'boat'; balloon.visible = ballooning;
+  boat.visible = mode === 'boat';
   if (mode === 'boat') {
     const bob = Math.sin(tick * 2.6) * 0.03;
     boat.position.y = bob; body.position.y = 0.06 + bob; legL.rotation.x = legR.rotation.x = 0; kneeL.rotation.x = kneeR.rotation.x = 0;
@@ -3137,7 +3323,9 @@ function updateCamera(dt) {
     camF.addScaledVector(P, -P.dot(camF));
     if (camF.lengthSq() < 1e-6) camF.copy(F); camF.normalize();
     const anchor = tmpV3.copy(P).multiplyScalar(R + camAlt);
-    const d = camDist * (ballooning ? 1.5 : 1);
+    // 비행 중에는 카메라가 비행기 뒤를 따라가고, 높이 날수록 멀리서 보여 줘요
+    if (flight) camF.lerp(F, 1 - Math.exp(-dt * 2.5)).normalize();
+    const d = flight ? camDist * 1.1 + flight.hk * 0.7 : camDist;
     tPos = tmpV.copy(anchor).addScaledVector(P, Math.sin(camPitch) * d + 1.0).addScaledVector(camF, -Math.cos(camPitch) * d);
     const cr = tPos.length(), cd = tmpV4.copy(tPos).divideScalar(cr), minR = R + Math.max(0, hDir(cd)) + 1.0;
     if (cr < minR) tPos.multiplyScalar(minR / cr);
@@ -3150,8 +3338,8 @@ function updateCamera(dt) {
     tLook = tmpV2.copy(anchor).addScaledVector(P, 1.0).addScaledVector(camF, 1.5);
     tUp = P;
   }
-  const k = 1 - Math.exp(-dt * (globeView ? 3.5 : 5));
-  camPos.lerp(tPos, k); camLook.lerp(tLook, 1 - Math.exp(-dt * (globeView ? 3.5 : 8))); camUp.lerp(tUp, k).normalize();
+  const k = 1 - Math.exp(-dt * (globeView ? 3.5 : flight ? 14 : 5)); // 비행기는 빨라서 카메라가 바짝 따라가요
+  camPos.lerp(tPos, k); camLook.lerp(tLook, 1 - Math.exp(-dt * (globeView ? 3.5 : flight ? 20 : 8))); camUp.lerp(tUp, k).normalize();
   camera.position.copy(camPos); camera.up.copy(camUp); camera.lookAt(camLook);
   treeU.uCam.value.copy(camPos);
   if (globeView) treeU.uPly.value.copy(camPos); else treeU.uPly.value.copy(player.position).addScaledVector(P, 0.7);
@@ -3180,22 +3368,23 @@ function updateWorld(dt) {
       if (k >= 1) { lg.scale.setScalar(1); lg.userData.pop = null; }
     }
   }
+  for (const g of apGroups) g.visible = !globeView && g.position.distanceTo(player.position) < 110;
   for (const tg of geoTags) { const dd = tg.parent.position.distanceTo(player.position); tg.visible = !farView && dd < 45 && dd > 5; }
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
   for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
   // 날씨가 짙을수록 안개가 가까워지고 화면 색감이 바뀌어요
-  const wp = WX[wKind] || WX.none, wa = clamp(wAmt, 0, 1) * (wp.ta > 0 ? 1 : 0) * (fx.weather ? 1 : 0);
+  const wp = WX[wKind] || WX.none, wa = clamp(wAmt, 0, 1) * (wp.ta > 0 ? 1 : 0) * (fx.weather && !flight ? 1 : 0); // 비행 중엔 구름 위라 날씨 안개가 없어요
   const hz = fx.haze ? 0.55 : 1, baseNear = (30 + camDist * 1.6) * hz, baseFar = (120 + camDist * 3.5) * hz;
   scene.fog.near = farView ? 1e5 : baseNear + (wp.near + camDist * 0.6 - baseNear) * wa;
   scene.fog.far = farView ? 2e5 : baseFar + (wp.far + camDist * 1.5 - baseFar) * wa;
   scene.fog.color.copy(FOG_BASE).lerp(FOG_W.set(wp.fog), wa);
-  $('#wx').style.opacity = globeView ? 0 : (wp.ta * wa).toFixed(3);
+  $('#wx').style.opacity = globeView || flight ? 0 : (wp.ta * wa).toFixed(3);
   marker.visible = globeView || camDistC > R + 60;
   if (marker.visible) { marker.position.copy(P).multiplyScalar(R + Math.max(0, hDir(P)) + 1); marker.quaternion.setFromUnitVectors(UP, P); marker.scale.setScalar(Math.max(0.5, camDistC / 300)); /* 멀리서도 화면에서 적당한 크기 */ }
   if (pin.visible) pin.scale.setScalar(globeView ? 2.2 : 1.6);
   // 날씨
   wAmt += (wTarget - wAmt) * Math.min(1, dt * 1.5);
-  wMat.opacity = Math.min(0.9, wAmt * 1.2) * (WX[wKind] || WX.none).op * (globeView || ballooning && wKind === 'fog' || !fx.weather ? 0 : 1);
+  wMat.opacity = Math.min(0.9, wAmt * 1.2) * (WX[wKind] || WX.none).op * (globeView || flight || !fx.weather ? 0 : 1);
   weather.position.copy(player.position); weather.quaternion.copy(player.quaternion);
   const fall = (WX[wKind] || WX.none).fall, drift = (WX[wKind] || WX.none).drift;
   const visN = Math.floor(WEATHER_N * clamp(wAmt, 0, 1));
@@ -3222,9 +3411,9 @@ function loop() {
   updateWorld(dt);
   const now = performance.now();
   if (now - lastHud > 140 && !$('#hud').hidden) {
-    lastHud = now; updateHere(); checkArrival(); checkDiscover(); updateArrow(); drawMini();
+    lastHud = now; updateHere(); if (!flight) { checkArrival(); checkDiscover(); checkAirport(); } updateArrow(); drawMini();
     saveTimer += 1;
-    if (saveTimer > 20) { saveTimer = 0; save.pos = { p: P.toArray(), f: F.toArray() }; persist(); }
+    if (saveTimer > 20 && !flight) { saveTimer = 0; save.pos = { p: P.toArray(), f: F.toArray() }; persist(); }
   }
   measureFps((now - (lastFrame || now)) / 1000); lastFrame = now;
   post.render(camera.position.distanceTo(player.position), !globeView && camera.position.length() < R + 45);
@@ -3443,7 +3632,7 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
-window.__game = { player, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, toggleBalloon, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
