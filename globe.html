@@ -749,9 +749,9 @@ function jejuLocalH(x, z) {
   if (t > 1.08) return -9;
   const tt = Math.min(t, 1);
   let h = 0.1 + 0.09 * jSs(1, 0.8, tt);                      // 바닷가 낮은 평지
-  h += 1.2 * Math.pow(1 - tt, 1.55);                          // 완만한 순상 화산 비탈
-  h += 0.75 * Math.pow(Math.max(0, 1 - s / 0.6), 1.5);        // 정상부(조금 가팔라요)
-  h += jBump(x, z, J_TOP[0] - 0.24, J_TOP[1] - 0.03, 0.17, 0.09); // 서쪽 분화구 벽이 조금 더 높아요(가장 높은 곳)
+  h += 1.45 * Math.pow(1 - tt, 1.55);                         // 완만한 순상 화산 비탈
+  h += 1.7 * Math.pow(Math.max(0, 1 - s / 0.8), 1.5);         // 정상부(조금 가팔라요)
+  h += jBump(x, z, J_TOP[0] - 0.24, J_TOP[1] - 0.03, 0.17, 0.14); // 서쪽 분화구 벽이 조금 더 높아요(가장 높은 곳)
   for (const [ox, oz, r, H] of J_OREUM) { h += jBump(x, z, ox, oz, r, H); h = jCrater(x, z, h, ox, oz, r * 0.33, H * 0.3); }
   h += jBump(x, z, J_SANBANG[0], J_SANBANG[1], 0.28, 0.4);
   if (t > 1) h = h + (-0.9 - h) * ((t - 1) / 0.08);
