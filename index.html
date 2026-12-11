@@ -2774,7 +2774,7 @@ async function submitScore(ev) {
   if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
   $('subBtn').disabled = true; el.textContent = '순위표에 올리는 중이에요…';
   try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score), m: lastRun.m || 0, token: runToken || '' }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
-  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'closed' ? '이벤트는 12월 18일(금)부터 기록을 받아요.' : e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
+  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'closed' ? '포항고 기록은 12월 18일(금)부터 받아요. 다른 학교 학생은 소속을 바꿔서 올려 주세요.' : e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
 }
 function drawCardArt(c, id, k, has) {
   const dpr = Math.min(2, window.devicePixelRatio || 1); c.width = Math.round(120 * dpr); c.height = Math.round(96 * dpr);
@@ -3323,7 +3323,7 @@ function fit() {
   const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1) * RSCALE[rsStep]); cv.width = Math.round((w - B) * dpr); cv.height = Math.round((h - B) * dpr); K = cv.width / W;
 }
 const OPEN_AT = Date.parse('2026-12-18T00:00:00+09:00'); // the game is closed until the festival event opens (Korea time)
-const GATED = Date.now() < OPEN_AT && !/[?&]preview=1\b/.test(location.search);
+const GATED = Date.now() < OPEN_AT && !/[?&](preview|open)=1\b/.test(location.search);
 function showClosed() {
   document.body.classList.add('intro'); $('closedScreen').hidden = false; $('controls').hidden = true;
   const c = $('closedKid'), c2 = c.getContext('2d'), saved = ctx; ctx = c2;

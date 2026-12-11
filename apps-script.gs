@@ -25,7 +25,7 @@
  *   - 시작 표 하나로는 기록을 5번까지만 올릴 수 있어요(회차마다 따로 올리기 때문).
  * scores 탭에는 플레이(분), 초당 점수, 이동 거리(m)가 함께 남아요. 초당 점수가 유난히 높은 기록을 살펴보세요.
  * 받지 않은 기록은 "rejected" 탭에 이유와 함께 남아요(최대 2,000줄).
- * OPEN_AT(2026-12-18 0시) 전에는 기록을 받지 않아요. 날짜를 바꾸려면 OPEN_AT 줄을 고친 뒤 새 버전으로 배포하세요.
+ * OPEN_AT(2026-12-18 0시) 전에는 포항고 기록을 받지 않아요(다른 학교는 받음). 날짜를 바꾸려면 OPEN_AT 줄을 고친 뒤 새 버전으로 배포하세요.
  */
 const MODES = ['full', 'af', 'aw', 'bw', 'bs', 'cs', 'cfb', 'df', 'et'];
 const SCHOOLS = ['강북고', '경주여고', '매전중', '포은고', '포항고', '기타'];
@@ -37,7 +37,7 @@ const TOKEN_MAX_H = 6;     // 표는 6시간 동안 유효해요
 const SPEED_M = 80;        // 1초에 갈 수 있는 최대 거리(m)
 const PER_M = 15;          // 이동 거리 1m당 얻을 수 있는 점수 상한(콤보 ×5·피버 ×2가 계속돼도 넘기 어려운 값)
 const DIST_SLACK = 5000;   // 거리 검사 여유 점수
-const OPEN_AT = new Date('2026-12-18T00:00:00+09:00').getTime(); // 이 시각 전에는 기록을 받지 않아요(축제 이벤트 오픈)
+const OPEN_AT = new Date('2026-12-18T00:00:00+09:00').getTime(); // 이 시각 전에는 포항고 기록을 받지 않아요(축제 이벤트 오픈). 다른 학교는 언제든 받아요.
 const MAX_USES = 5;        // 시작 표 하나로 올릴 수 있는 횟수
 const HEAD = ['시간', '닉네임', '모드', '점수', '소속', '플레이(분)', '초당 점수', '이동 거리(m)'];
 
@@ -136,7 +136,7 @@ function doPost(e) {
   const nick = cleanNick_(d.nickname), mode = String(d.mode), score = Math.round(Number(d.score)), sc = school_(d.school);
   if (!nick || MODES.indexOf(mode) < 0 || !(score > 0 && score <= MAX_SCORE)) return json_({ ok: false, error: 'invalid' });
   const sec = elapsed_(d.token), m = Math.round(Number(d.m));
-  const why = Date.now() < OPEN_AT ? 'closed'
+  const why = Date.now() < OPEN_AT && sc === '포항고' ? 'closed'
     : sec < 0 ? 'token'
     : score > SLACK + RATE * sec ? 'time'
     : !(m >= 0) || m > 300 + SPEED_M * sec ? 'dist'
