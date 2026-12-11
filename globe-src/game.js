@@ -793,7 +793,7 @@ for (const lm of HUMAN_LANDMARKS) {
 }
 // 인문 랜드마크 둘레에는 나무·사구를 두지 않아요
 const lmNear = (lat, lon) => HUMAN_LANDMARKS.some((l) => { const r = l.rr || 0.4; return Math.abs(lat - l.lat) < r && Math.abs(lon - l.lon) * Math.cos(lat * DEG) < r; })
-  || AIRPORTS.some((a) => Math.abs(lat - a.lat) < 0.75 && Math.abs(lon - a.lon) * Math.cos(lat * DEG) < 0.75); // 공항 둘레도 비워요
+  || AIRPORTS.some((a) => Math.abs(lat - a.lat) < 0.95 && Math.abs(lon - a.lon) * Math.cos(lat * DEG) < 0.95); // 공항 둘레(둔덕 포함)도 비워요
 const TRUNK = '#7a5a3c';
 const treeU = { uCam: { value: new THREE.Vector3(0, 0, 1e4) }, uPly: { value: new THREE.Vector3(0, 0, 1e4) } };
 const TREE_TYPES = {
@@ -2621,12 +2621,13 @@ for (const lm of HUMAN_LANDMARKS) {
 }
 // ---------------------------------------------------------------- 국제공항 모형
 // 활주로(흰 중앙선·끝 줄무늬), 계류장에 선 작은 비행기, 유리벽에 물결 지붕을 얹은 터미널, 관제탑, 바람자루. 앞(+z, 남쪽)이 터미널 정문이에요
-// 모서리가 둥근 네모 판(가운데 z = 0.1). top: 윗면 높이, h: 두께
-function apSlab(g, w, d, rad, top, h, color) {
+// 모서리가 둥근 네모 판(가운데 z = 0.1). top: 윗면 높이, h: 두께, flare: 아래로 내려갈수록 옆으로 넓어지는 정도(비탈진 둔덕)
+function apSlab(g, w, d, rad, top, h, color, flare = 0) {
   const sh = new THREE.Shape(), x0 = -w / 2, y0 = -d / 2;
   sh.moveTo(x0 + rad, y0); sh.lineTo(-x0 - rad, y0); sh.quadraticCurveTo(-x0, y0, -x0, y0 + rad); sh.lineTo(-x0, -y0 - rad); sh.quadraticCurveTo(-x0, -y0, -x0 - rad, -y0);
   sh.lineTo(x0 + rad, -y0); sh.quadraticCurveTo(x0, -y0, x0, -y0 - rad); sh.lineTo(x0, y0 + rad); sh.quadraticCurveTo(x0, y0, x0 + rad, y0);
   const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 5 }); geo.rotateX(-Math.PI / 2); // 두께는 위(+y)로
+  if (flare) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) { const k = (h - ps.getY(i)) * flare; ps.setX(i, ps.getX(i) * (1 + k / (w / 2))); ps.setZ(i, ps.getZ(i) * (1 + k / (d / 2))); } geo.computeVertexNormals(); }
   return part(g, geo, color, 0, top - h, 0.1);
 }
 function buildAirport(g) {
@@ -2681,7 +2682,8 @@ for (const ap of AIRPORTS) {
     let hmin = hc, hmax = hc;
     for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, q = d.clone().addScaledVector(east, Math.cos(a) * 2.1 / R).addScaledVector(north, Math.sin(a) * 2.1 / R).normalize(), h = meshH(dirLat(q), dirLon(q)); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
     base = Math.max(hc, hmax - 0.05);
-    apSlab(g, 4.2, 3.4, 0.6, 0.0, base - hmin + 0.3, groundCol);
+    // 둘레 땅보다 높으면 벽처럼 서지 않게, 아래로 넓어지는 둔덕(비탈)으로 받쳐요
+    apSlab(g, 4.2, 3.4, 0.6, 0.0, base - hmin + 0.3, groundCol, 1.1);
   }
   g.position.copy(d).multiplyScalar(R + base);
   const m = new THREE.Matrix4().makeBasis(east, d, new THREE.Vector3().crossVectors(east, d));
