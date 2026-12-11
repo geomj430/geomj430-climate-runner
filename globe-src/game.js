@@ -103,6 +103,65 @@ function terrainBase(lat, lon) {
   if (w > 0) landH = Math.max(0.16, landH + w * (EX * 0.45 * Math.max(0, e - HIGH_T) + EX * 1.0 * (e - eb)));
   return -0.8 + (landH + 0.8) * s;
 }
+// 제주도: 지형 칸(0.25°)과 지형 면(1/3°)으로는 바다에서 바로 솟은 뾰족한 산처럼 보여서, 동서로 긴 섬(해안 평지 → 완만한 순상 화산 비탈 →
+// 한라산 정상과 백록담)과 오름·성산 일출봉·산방산을 촘촘한 면으로 따로 그려요. 크기·기울기는 islands.py의 제주도와 맞춰요(실제보다 크게 과장)
+const JEJU = { lat: 33.37, lon: 126.55, rlat: 0.4, rlon: 0.74, rot: 14 };
+const JU = R * DEG, JK = Math.cos(JEJU.lat * DEG);
+const JA = JEJU.rlon * JK * JU, JB = JEJU.rlat * JU, JCO = Math.cos(JEJU.rot * DEG), JSI = Math.sin(JEJU.rot * DEG);
+// 섬 가운데 기준 로컬 좌표(단위): x = 동쪽, z = 북쪽
+const jLocal = (lat, lon) => [(lon - JEJU.lon) * JK * JU, (lat - JEJU.lat) * JU];
+const jLatLon = (x, z) => [JEJU.lat + z / JU, JEJU.lon + x / (JK * JU)];
+const jEll = (x, z) => { const u = (x * JCO + z * JSI) / JA, v = (-x * JSI + z * JCO) / JB; return Math.sqrt(u * u + v * v); };
+const J_TOP = [-0.12, -0.08];   // 한라산 정상(섬 가운데에서 조금 남서쪽)
+// 정상에서 θ 방향으로 해안까지 거리: 기울어진 타원에 들쭉날쭉한 해안선을 더해요
+function jCoast(th) {
+  const dx = Math.cos(th), dz = Math.sin(th), [sx, sz] = J_TOP;
+  const u0 = (sx * JCO + sz * JSI) / JA, v0 = (-sx * JSI + sz * JCO) / JB, du = (dx * JCO + dz * JSI) / JA, dv = (-dx * JSI + dz * JCO) / JB;
+  const a = du * du + dv * dv, b = u0 * du + v0 * dv, c = u0 * u0 + v0 * v0 - 1;
+  const r = (-b + Math.sqrt(b * b - a * c)) / a;
+  return r * (1 + 0.04 * Math.sin(3 * th + 0.6) + 0.028 * Math.sin(5 * th + 2.2) + 0.014 * Math.sin(11 * th + 1));
+}
+// 오름(작은 화산체): x, z, 반지름, 높이. 동쪽에 특히 많아요
+const J_OREUM = [[0.95, 0.42, 0.2, 0.16], [1.3, 0.12, 0.17, 0.14], [1.5, 0.6, 0.16, 0.12], [0.62, 0.72, 0.16, 0.12], [-1.0, 0.22, 0.18, 0.14], [-1.55, -0.05, 0.16, 0.12], [0.55, -0.58, 0.16, 0.12], [-0.45, 0.78, 0.15, 0.11], [1.05, -0.3, 0.15, 0.12]];
+const J_SANBANG = [-1.3, -0.98];   // 산방산(남서쪽 바닷가 종 모양 바위산)
+const jSs = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const jBump = (x, z, cx, cz, rad, H) => { const d = Math.hypot(x - cx, z - cz); return d >= rad ? 0 : H * (Math.cos((d / rad) * Math.PI) + 1) / 2; };
+const jCrater = (x, z, h, cx, cz, rc, depth) => { const d = Math.hypot(x - cx, z - cz); if (d >= rc) return h; const f = Math.pow(d / rc, 2.5); return h - depth * (1 - f); };
+// 로컬 좌표의 땅 높이(해안 밖은 바다 밑으로 떨어지는 절벽)
+const J_CR = 0.23;   // 백록담 반지름
+function jejuLocalH(x, z) {
+  const sx = x - J_TOP[0], sz = z - J_TOP[1], s = Math.hypot(sx, sz);
+  if (s < J_CR) {
+    // 백록담: 분화구 테두리 높이에서 움푹 꺼진 그릇 모양
+    const ux = s > 1e-6 ? sx / s : 1, uz = s > 1e-6 ? sz / s : 0, rim = jejuLocalH(J_TOP[0] + ux * J_CR * 1.001, J_TOP[1] + uz * J_CR * 1.001);
+    return rim - 0.24 * (1 - Math.pow(s / J_CR, 2.5));
+  }
+  const t = s / jCoast(Math.atan2(sz, sx));
+  if (t > 1.08) return -9;
+  const tt = Math.min(t, 1);
+  let h = 0.1 + 0.09 * jSs(1, 0.8, tt);                      // 바닷가 낮은 평지
+  h += 1.2 * Math.pow(1 - tt, 1.55);                          // 완만한 순상 화산 비탈
+  h += 0.75 * Math.pow(Math.max(0, 1 - s / 0.6), 1.5);        // 정상부(조금 가팔라요)
+  h += jBump(x, z, J_TOP[0] - 0.24, J_TOP[1] - 0.03, 0.17, 0.09); // 서쪽 분화구 벽이 조금 더 높아요(가장 높은 곳)
+  for (const [ox, oz, r, H] of J_OREUM) { h += jBump(x, z, ox, oz, r, H); h = jCrater(x, z, h, ox, oz, r * 0.33, H * 0.3); }
+  h += jBump(x, z, J_SANBANG[0], J_SANBANG[1], 0.28, 0.4);
+  if (t > 1) h = h + (-0.9 - h) * ((t - 1) / 0.08);
+  return h;
+}
+// 성산 일출봉: 동쪽 끝 바닷가에 반쯤 바다로 나가 솟은 왕관 모양 분화구(응회구). 섬 면과 따로 그려요
+const J_SEONG = (() => { const th = Math.atan2(0.64 - J_TOP[1], 2.1 - J_TOP[0]), r = jCoast(th) * 1.0; return [J_TOP[0] + Math.cos(th) * r, J_TOP[1] + Math.sin(th) * r]; })();
+const J_SEONG_R = 0.4;
+function seongH(x, z) {
+  const d = Math.hypot(x - J_SEONG[0], z - J_SEONG[1]), q = d / J_SEONG_R;
+  if (q >= 1) return -9;
+  if (q > 0.55) return -0.9 + 1.42 * Math.pow((1 - q) / 0.45, 0.7);   // 바깥 가파른 벽
+  if (q > 0.38) return 0.52 - 0.05 * ((0.55 - q) / 0.17);             // 분화구 테두리(조금 울퉁불퉁)
+  return 0.2 + 0.27 * Math.pow(q / 0.38, 2);                          // 풀이 덮인 넓은 분화구 바닥
+}
+const jejuNear = (lat, lon) => Math.abs(lat - JEJU.lat) < 0.75 && Math.abs(lon - JEJU.lon) < 1.1;
+function jejuH(lat, lon) { if (!jejuNear(lat, lon)) return -9; const [x, z] = jLocal(lat, lon); return Math.max(jejuLocalH(x, z), seongH(x, z)); }
+// 지형 면(1/3°)에서는 제주도 자리를 바다 밑으로 낮추고, 섬은 촘촘한 면으로 따로 그려요
+const jejuZone = (lat, lon) => jejuNear(lat, lon) && jEll(...jLocal(lat, lon)) < 1.4;
 // 깃발이 있는 최고봉은 둘레보다 뾰족하게 조금 더 솟게 해서 높은 산임을 알아보기 쉽게 해요
 const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
   let best = -1e9, bl = pk.lat, bo = pk.lon;
@@ -111,7 +170,8 @@ const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
     const h = terrainBase(pk.lat + dy, pk.lon + dx / k);
     if (h > best) { best = h; bl = pk.lat + dy; bo = pk.lon + dx / k; }
   }
-  return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
+  // 한라산은 제주도 모형이 정상까지 직접 그려요
+  return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: jejuNear(pk.lat, pk.lon) ? 0 : 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
 });
 // 지형 점 간격보다 작은 섬(바레인): 해상도와 상관없이 보이도록 둥근 섬을 따로 그리고, 땅 높이에도 더해요
 const SMALL_ISLES = [
@@ -127,8 +187,8 @@ function isleH(lat, lon) {
   }
   return best;
 }
-function terrainH(lat, lon) {
-  let h = Math.max(terrainBase(lat, lon), isleH(lat, lon));
+function terrainCoarse(lat, lon) {
+  let h = Math.max(jejuZone(lat, lon) ? -0.65 : terrainBase(lat, lon), isleH(lat, lon));
   for (const b of PEAK_BUMPS) {
     const dy = lat - b.lat; if (dy > 1.3 || dy < -1.3) continue;
     let dx = lon - b.lon; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
@@ -138,6 +198,7 @@ function terrainH(lat, lon) {
   }
   return h;
 }
+const terrainH = (lat, lon) => Math.max(terrainCoarse(lat, lon), jejuH(lat, lon));
 const elevMeters = (lat, lon) => { sampleLE(lat, lon, _s); return _s.land < 0.5 ? 0 : Math.max(0, _s.elev * 25); };
 const dirLat = (v) => Math.asin(clamp(v.y, -1, 1)) / DEG;
 const dirLon = (v) => Math.atan2(v.x, v.z) / DEG;
@@ -173,7 +234,7 @@ const climateAt = (lat, lon) => climateOfCell(cell(lat, lon), lat);
 const ROCKY_ISLES = [{ lat: 37.24, lon: 131.87, r: 0.12 }];   // 독도(실제 위치). 땅 칸 없이 작은 바위섬 모형만 놓아요
 const isRockyIsle = (lat, lon) => ROCKY_ISLES.some((q) => Math.abs(lat - q.lat) < q.r && Math.abs(lon - q.lon) < q.r);
 // 나무를 심지 않는 곳: 제주도(게임 속 제주도 범위, islands.py와 맞춰요)
-const NO_TREE = [{ lat: 33.37, lon: 126.55, rlat: 0.45, rlon: 0.75 }];
+const NO_TREE = [{ lat: 33.37, lon: 126.55, rlat: 0.55, rlon: 0.95 }];
 const noTreeZone = (lat, lon) => NO_TREE.some((q) => Math.abs(lat - q.lat) < q.rlat && Math.abs(lon - q.lon) < q.rlon);
 // 좁은 해협: 데이터 칸(약 28km)보다 훨씬 좁아서 실제 물길을 따라 물줄기를 따로 그려요. 폭은 보이도록 조금 넓혔어요
 const STRAITS = [
@@ -461,11 +522,11 @@ function buildSphere(nLon, nLat, hFn, rough) {
   return geo;
 }
 const TER_NLON = LOW ? 760 : 1080, TER_NLAT = LOW ? 380 : 540;
-const terrainGeo = buildSphere(TER_NLON, TER_NLAT, terrainH, true);
+const terrainGeo = buildSphere(TER_NLON, TER_NLAT, terrainCoarse, true);
 // 화면에 그려진 지형 면의 실제 높이(꼭짓점 사이를 삼각형으로 이은 값). 깃발처럼 땅에 딱 붙여야 하는 물건에 써요
 function meshVertH(i, j) {
   const lat = 90 - (j / TER_NLAT) * 180, lon = -180 + (i / TER_NLON) * 360;
-  let h = terrainH(lat, lon);
+  let h = terrainCoarse(lat, lon);
   if (h > 0.12 && j > 0 && j < TER_NLAT) h += (hash(i % TER_NLON, j) - 0.5) * 0.16 * Math.min(1, h / 0.5 + 0.4);
   return h;
 }
@@ -474,7 +535,7 @@ function meshH(lat, lon) {
   const j = Math.min(TER_NLAT - 1, Math.floor(fj)), i = Math.floor(fi), v = fj - j, u = fi - i;
   const ha = meshVertH(i, j), ha1 = meshVertH(i + 1, j), hb = meshVertH(i, j + 1), hb1 = meshVertH(i + 1, j + 1);
   const m = u + v <= 1 ? ha + u * (ha1 - ha) + v * (hb - ha) : hb1 + (1 - u) * (hb - hb1) + (1 - v) * (ha1 - hb1);
-  return Math.max(m, isleH(lat, lon));
+  return Math.max(m, isleH(lat, lon), jejuH(lat, lon));
 }
 // ---------------------------------------------------------------- 대륙별 주요 하천 (Natural Earth)
 // 1° 칸마다 물길 조각을 모아 두면 가까운 강을 빨리 찾을 수 있어요
@@ -547,6 +608,93 @@ for (const q of SMALL_ISLES) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
 }
+// 제주도 모형: 한라산 정상을 가운데 둔 고리 모양 면(정상 근처는 촘촘하게)으로 섬 전체를 그려요
+(function () {
+  const NR = 30, NS = 132, v = new THREE.Vector3();
+  const W = (x, z, h) => { const [la, lo] = jLatLon(x, z); llDir(la, lo, v); return v.clone().multiplyScalar(R + h); };
+  const C = (h) => new THREE.Color(h);
+  const FIELD = [C('#a9c867'), C('#a2c461'), C('#b0cb6b'), C('#9bbf5c'), C('#a6c665'), C('#9fc15f'), C('#acc968')], CANOLA = C('#dccc5c');  // 밭(노란 유채밭 조금)
+  const MEADOW = [C('#9cc463'), C('#a5c96a')], FOREST = [C('#5d9a47'), C('#66a14c'), C('#57933f')], ALPINE = [C('#a7a65e'), C('#b3ad68')];
+  const ROCK = C('#857565'), ROCK2 = C('#6f645a'), BASALT = C('#3f3c3a'), BASALT2 = C('#4c4845'), SAND = C('#f1e6c6'), OREUM = [C('#b2cf6e'), C('#a8c866')], TUFF = C('#a88e68');
+  const BEACH = [[0.95, 1.14], [-0.55, -1.15], [-1.65, 0.62]];   // 함덕·중문·협재 쪽 흰 모래 해변(방향만 비슷하게)
+  const onBeach = (x, z) => BEACH.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < 0.32);
+  const rows = [];
+  for (let k = 0; k <= NR; k++) {
+    const t = Math.pow(k / NR, 1.35), row = [];
+    for (let i = 0; i < NS; i++) {
+      const th = (i / NS) * Math.PI * 2, rc = jCoast(th), x = J_TOP[0] + Math.cos(th) * rc * t, z = J_TOP[1] + Math.sin(th) * rc * t, h = jejuLocalH(x, z);
+      row.push({ x, z, h, t, p: W(x, z, h) });
+    }
+    rows.push(row);
+  }
+  const pos = [], col = [], na = new THREE.Vector3(), nb = new THREE.Vector3(), cen = new THREE.Vector3();
+  const faceCol = (x, z, h, t, ny) => {
+    const ds = Math.hypot(x - J_TOP[0], z - J_TOP[1]);
+    if (ds < J_CR + 0.09) return ds < J_CR * 0.7 ? ALPINE[0] : (ny < 0.8 ? ROCK2 : ROCK);   // 백록담 둘레 바위 벽
+    if (ds < 0.45) return ALPINE[hash(Math.round(x * 12), Math.round(z * 12)) < 0.5 ? 0 : 1];   // 정상 둘레: 구상나무·조릿대가 덮인 누런 초원
+    if (Math.hypot(x - J_SANBANG[0], z - J_SANBANG[1]) < 0.24) return ny < 0.78 ? ROCK2 : ROCK;
+    if (t > 0.93) return onBeach(x, z) ? SAND : (hash(Math.round(x * 9), Math.round(z * 9)) < 0.5 ? BASALT : BASALT2);   // 검은 현무암 바닷가
+    for (const [ox, oz, r] of J_OREUM) if (Math.hypot(x - ox, z - oz) < r * 0.95) return OREUM[(hash(Math.round(ox * 10), Math.round(oz * 10)) * 2) | 0];
+    const n = hash(Math.floor(x * 5.5 + 50), Math.floor(z * 5.5 + 50));
+    if (h > 0.8) return FOREST[(n * 3) | 0];                     // 숲
+    if (h > 0.4) return MEADOW[n < 0.5 ? 0 : 1];                  // 중산간 목장
+    return n < 0.07 ? CANOLA : FIELD[(n * FIELD.length) | 0];     // 해안 평지 밭
+  };
+  // 색은 네모 칸(삼각형 두 개)마다 하나씩 칠해서 경계가 톱니처럼 들쭉날쭉하지 않게 해요
+  const quadCol = (qs) => {
+    const [A, B, Cc] = [qs[0], qs[1], qs[qs.length - 1]];
+    na.subVectors(B.p, A.p); nb.subVectors(Cc.p, A.p); na.cross(nb).normalize();
+    cen.set(0, 0, 0); for (const q of qs) cen.add(q.p); cen.normalize();
+    const m = (f) => qs.reduce((acc, q) => acc + q[f], 0) / qs.length;
+    return faceCol(m('x'), m('z'), m('h'), m('t'), Math.abs(na.dot(cen)));
+  };
+  const push = (c, ...qs) => { for (const q of qs) { pos.push(q.p.x, q.p.y, q.p.z); col.push(c.r, c.g, c.b); } };
+  for (let k = 0; k < NR; k++) for (let i = 0; i < NS; i++) {
+    const i2 = (i + 1) % NS, a = rows[k][i], b = rows[k][i2], c = rows[k + 1][i], d = rows[k + 1][i2];
+    if (k === 0) push(quadCol([a, c, d]), a, c, d); else { const cc = quadCol([a, c, d, b]); push(cc, a, c, b, b, c, d); }
+  }
+  // 해안 절벽: 바닷물 아래까지 내려가는 검은 현무암(해변은 모래 비탈)
+  for (let i = 0; i < NS; i++) {
+    const i2 = (i + 1) % NS, a = rows[NR][i], b = rows[NR][i2];
+    const out = (q) => { const x = J_TOP[0] + (q.x - J_TOP[0]) * 1.07, z = J_TOP[1] + (q.z - J_TOP[1]) * 1.07; return { x, z, h: -0.9, t: 1.07, p: W(x, z, -0.9) }; };
+    const a2 = out(a), b2 = out(b), c = onBeach((a.x + b.x) / 2, (a.z + b.z) / 2) ? SAND : (i % 3 ? BASALT : BASALT2);
+    for (const q of [a, a2, b, b, a2, b2]) { pos.push(q.p.x, q.p.y, q.p.z); col.push(c.r, c.g, c.b); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0, side: THREE.DoubleSide }));
+  m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  // 성산 일출봉 모형(테두리는 왕관처럼 들쭉날쭉)
+  {
+    const SN = 36, SR = 16, sp = [], sc = [], ring = [];
+    for (let k = 0; k <= SR; k++) { const q = (k / SR) * 0.999, row = []; for (let i = 0; i < SN; i++) { const a = (i / SN) * Math.PI * 2, x = J_SEONG[0] + Math.cos(a) * q * J_SEONG_R, z = J_SEONG[1] + Math.sin(a) * q * J_SEONG_R; let h = seongH(x, z); if (q > 0.4 && q < 0.6) h += (hash(i, 7) - 0.5) * 0.1; row.push({ x, z, h, q, p: W(x, z, h) }); } ring.push(row); }
+    for (let k = 0; k < SR; k++) for (let i = 0; i < SN; i++) {
+      const i2 = (i + 1) % SN, a = ring[k][i], b = ring[k][i2], c = ring[k + 1][i], d = ring[k + 1][i2], qm = (a.q + c.q) / 2;
+      const cc = qm < 0.38 ? OREUM[(i + k) % 2] : qm < 0.56 ? (i % 2 ? ROCK : TUFF) : (i % 3 ? TUFF : ROCK2);
+      for (const v2 of (k === 0 ? [a, c, d] : [a, c, b, b, c, d])) { sp.push(v2.p.x, v2.p.y, v2.p.z); sc.push(cc.r, cc.g, cc.b); }
+    }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3)); sg.computeVertexNormals();
+    const sm = new THREE.Mesh(sg, m.material); sm.castShadow = true; sm.receiveShadow = true; scene.add(sm);
+  }
+  // 섬을 둘러싼 흰 파도 거품
+  const fp = [];
+  for (let i = 0; i < NS; i++) {
+    const th0 = (i / NS) * Math.PI * 2, th1 = ((i + 1) / NS) * Math.PI * 2, r0 = jCoast(th0), r1 = jCoast(th1);
+    const P = (th, r, f) => W(J_TOP[0] + Math.cos(th) * r * f, J_TOP[1] + Math.sin(th) * r * f, 0.06);
+    const A = P(th0, r0, 1.06), B = P(th1, r1, 1.06), Cc = P(th0, r0, 1.13), D = P(th1, r1, 1.13);
+    for (const q of [A, Cc, B, B, Cc, D]) fp.push(q.x, q.y, q.z);
+  }
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.computeVertexNormals();
+  scene.add(new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ color: '#f4fbff', transparent: true, opacity: 0.55, roughness: 0.6, depthWrite: false, side: THREE.DoubleSide })));
+  // 백록담 물(분화구 바닥에 고인 작은 호수)
+  const lake = [], lh = jejuLocalH(J_TOP[0], J_TOP[1]) + 0.025, L = 16, lr = 0.1, c0 = W(J_TOP[0], J_TOP[1], lh);
+  for (let i = 0; i < L; i++) {
+    const a0 = (i / L) * Math.PI * 2, a1 = ((i + 1) / L) * Math.PI * 2;
+    const A = W(J_TOP[0] + Math.cos(a0) * lr, J_TOP[1] + Math.sin(a0) * lr, lh), B = W(J_TOP[0] + Math.cos(a1) * lr, J_TOP[1] + Math.sin(a1) * lr, lh);
+    lake.push(c0.x, c0.y, c0.z, A.x, A.y, A.z, B.x, B.y, B.z);
+  }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lake, 3)); lg.computeVertexNormals();
+  scene.add(new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: '#5f9aa0', roughness: 0.3, flatShading: true, side: THREE.DoubleSide })));
+})();
 const waterU = { value: 0 };
 const waterMat = new THREE.MeshStandardMaterial({ map: canvasTex(oceanCv), flatShading: true, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.86 });
 waterMat.onBeforeCompile = (sh) => {
@@ -1188,7 +1336,7 @@ for (const pk of GEO_PEAKS) {
   const flag = new THREE.Mesh(fg, flagMat); flag.position.set(0.03, 1.42, 0); flag.castShadow = true; g.add(flag);
   const base = fg.attributes.position.array.slice();
   anims.push((t) => { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 7 - t * 7 + pk.lon) * 0.09 * x); } p.needsUpdate = true; });
-  g.scale.setScalar(1.25);
+  g.scale.setScalar(jejuNear(pk.lat, pk.lon) ? 0.8 : 1.25);   // 한라산은 섬이 작아서 깃발도 작게
   // 그려진 산꼭대기 면에 딱 붙여 세워요(조금 파묻어 떠 보이지 않게)
   const fd = llDir(bl, bo, new THREE.Vector3());
   g.position.copy(fd).multiplyScalar(R + best - 0.12); g.quaternion.setFromUnitVectors(UP, fd); scene.add(g);
