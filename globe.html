@@ -464,7 +464,7 @@ const GEO_PEAKS = [
 
 // ---------------------------------------------------------------- 대륙별 인문 랜드마크 (모형과 이름표)
 // rr: 둘레에 나무·사구를 두지 않는 반지름(°), yaw: 모형 방향(°, 남쪽이 앞), water: 물 위에 놓는 모형(다리 등)
-// island: 섬에 있어 바다 위 섬 받침에 세워요. quay: 모형이 매립지 바닥(둑·물가)을 직접 그려서 받침 없이 그 자리에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
+// island: 섬에 있어 바다 위 섬 받침에 세워요(isle도 있으면 받침 대신 모형이 섬 지형을 직접 그려요). quay: 모형이 매립지 바닥(둑·물가)을 직접 그려서 받침 없이 그 자리에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
 const HUMAN_LANDMARKS = [
   {id:"gyeongbok", name:"경복궁", country:"대한민국", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
   {id:"forbidden", name:"자금성", country:"중국", lat:39.9163, lon:116.3972, rr:0.55, yaw:0},
@@ -503,7 +503,7 @@ const HUMAN_LANDMARKS = [
   {id:"cristo", name:"리우데자네이루 예수상", country:"브라질", lat:-22.9519, lon:-43.2105, yaw:0},
   {id:"brasilia", name:"브라질리아 대성당", country:"브라질", lat:-15.7983, lon:-47.8756, rr:0.55, yaw:0},
   {id:"obelisco", name:"부에노스아이레스 오벨리스크", country:"아르헨티나", lat:-34.6037, lon:-58.3816, yaw:0},
-  {id:"moai", name:"이스터섬 모아이", country:"칠레", lat:-27.1127, lon:-109.3497, yaw:0, island:1},
+  {id:"moai", name:"이스터섬 모아이", country:"칠레", lat:-27.1127, lon:-109.3497, yaw:0, island:1, isle:1},
   {id:"opera", name:"시드니 오페라하우스", country:"오스트레일리아", lat:-33.8568, lon:151.2153, yaw:0},
   {id:"uluru", name:"울루루", country:"오스트레일리아", lat:-25.3444, lon:131.0369, rr:0.7, yaw:20},
   {id:"marae", name:"마오리 집회장(마라에)", country:"뉴질랜드", lat:-38.1368, lon:176.2497, yaw:0},
@@ -2724,8 +2724,149 @@ const LMB = (() => {
       for (const [x, z] of [[-1.5, -1.0], [1.5, -1.0], [-1.5, 1.0], [1.5, 1.0]]) P(g, box(0.7, 0.6, 0.6), '#d9cbb0', x, 0.3, z);
     },
     moai(g) {
-      P(g, box(1.9, 0.15, 0.4), '#7d7a76', 0, 0.08, 0);
-      for (let i = 0; i < 7; i++) { const x = -0.8 + i * 0.27, s = 0.9 + (i % 3) * 0.1; P(g, box(0.17 * s, 0.42 * s, 0.13 * s), '#5e5a56', x, 0.15 + 0.21 * s, 0); P(g, box(0.19 * s, 0.3 * s, 0.17 * s), '#5e5a56', x, 0.15 + 0.57 * s, 0.01); P(g, box(0.05 * s, 0.14 * s, 0.05), '#4d4945', x, 0.15 + 0.52 * s, 0.11 * s); if (i % 3 === 1) P(g, cyl(0.08, 0.09, 0.1, 8), '#9a4a35', x, 0.15 + 0.77 * s, 0); }
+      // 라파누이(이스터섬): 세 화산(북서 테레바카·동쪽 포이케·남서 라노 카우)이 모서리를 이루는 삼각형 섬.
+      // 검은 현무암 절벽 위로 풀이 덮인 낮은 언덕이 이어지고, 라노 카우에는 갈대가 자라는 분화구 호수가 있어요.
+      // 남동쪽 바닷가 아후 통가리키에는 모아이 15개가 바다를 등지고 섬 안쪽을 보며 서 있고(앞마당엔 굴러떨어진 푸카오),
+      // 바로 뒤 채석장 라노 라라쿠 비탈에는 몸이 묻힌 머리들, 북쪽 아나케나 흰 모래 해변에는 푸카오(붉은 돌 모자)를 쓴
+      // 아후 나우나우의 모아이 7개와 야자나무가 있어요. 로컬 x=동, z=남
+      const vcMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 });
+      const VC = (geo) => { const m = new THREE.Mesh(geo, vcMat); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+      // ---- 섬 윤곽: 세 모서리(화산)와 변의 중간점을 지나는 닫힌 곡선
+      const CORNER = { poike: [3.1, -0.15], kau: [-1.85, 1.95], tere: [-1.3, -1.95] };
+      const ctrl = [CORNER.poike, [0.75, 1.12], CORNER.kau, [-1.82, 0.0], CORNER.tere, [0.95, -1.28]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+      const NS = 84, outline = new THREE.CatmullRomCurve3(ctrl, true, 'centripetal').getSpacedPoints(NS).slice(0, NS);
+      const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      const bump = (x, z, cx, cz, rad, H) => { const d = Math.hypot(x - cx, z - cz); return d >= rad ? 0 : H * (Math.cos(d / rad * Math.PI) + 1) / 2; };
+      // 평평하게 다진 아후 자리(가운데·방향·반길이·반폭·높이)
+      const SOUTH = new THREE.Vector2(4.95, -2.1).normalize(), NORTH_IN = new THREE.Vector2(-0.285, 0.958).normalize();
+      const TONG = { c: [1.62, 0.22], u: [-SOUTH.x, -SOUTH.y], L: 0.9, W: 0.3, h: 0.17 };
+      const NAU = { c: [0.11, -1.18], u: [NORTH_IN.y, -NORTH_IN.x], L: 0.45, W: 0.24, h: 0.15 };
+      const padMask = (x, z, p) => { const dx = x - p.c[0], dz = z - p.c[1], a = Math.abs(dx * p.u[0] + dz * p.u[1]), b = Math.abs(-dx * p.u[1] + dz * p.u[0]); return (1 - sstep(p.L, p.L + 0.3, a)) * (1 - sstep(p.W, p.W + 0.25, b)); };
+      const BEACH = [0.2, -1.55];
+      const KAU = [-1.35, 1.42], RARAKU = [0.98, -0.12];
+      const crater = (x, z, h, c, rc, floor) => { const d = Math.hypot(x - c[0], z - c[1]); if (d >= rc) return h; const f = Math.pow(d / rc, 3); return floor + (h - floor) * f; };
+      // t: 섬 가운데(0)에서 해안(1)까지
+      const hAt = (x, z, t) => {
+        let h = 0.13 + 0.07 * sstep(1, 0.45, t);
+        h += bump(x, z, -1.0, -1.25, 1.3, 0.78) + bump(x, z, -0.3, -0.45, 0.9, 0.1); // 테레바카(가장 높은 화산)
+        h += bump(x, z, 2.62, -0.28, 0.82, 0.42); // 포이케
+        h += bump(x, z, KAU[0], KAU[1], 0.9, 0.46); // 라노 카우
+        h += bump(x, z, RARAKU[0], RARAKU[1], 0.5, 0.26); // 라노 라라쿠
+        h += bump(x, z, 0.1, 0.55, 0.45, 0.05) + bump(x, z, -0.6, 0.6, 0.35, 0.06); // 작은 언덕들
+        h = crater(x, z, h, KAU, 0.4, 0.22);
+        h = crater(x, z, h, RARAKU, 0.17, 0.28);
+        const bd = Math.hypot(x - BEACH[0], z - BEACH[1]), bm = 1 - sstep(0.25, 0.6, bd); // 아나케나 해변은 물가까지 낮게 내려가요
+        h = h * (1 - bm * sstep(0.7, 1, t)) + bm * sstep(0.7, 1, t) * 0.07;
+        for (const p of [TONG, NAU]) { const m = padMask(x, z, p); h = h * (1 - m) + p.h * m; }
+        return h;
+      };
+      // 섬 가운데에서 해안까지 비율(그 방향 윤곽점과 견줘요)
+      const tOf = (x, z) => { const a = Math.atan2(z, x); let best = outline[0], bd = 9; for (const o of outline) { const d = Math.abs(Math.atan2(Math.sin(Math.atan2(o.z, o.x) - a), Math.cos(Math.atan2(o.z, o.x) - a))); if (d < bd) { bd = d; best = o; } } return Math.min(1, Math.hypot(x, z) / Math.hypot(best.x, best.z)); };
+      const NR = 16, verts = [];
+      for (let k = 0; k <= NR; k++) { const t = Math.pow(k / NR, 0.8), row = []; for (let i = 0; i < NS; i++) { const o = outline[i], x = o.x * t, z = o.z * t; row.push([x, hAt(x, z, t), z, t]); } verts.push(row); }
+      const C = (hex) => new THREE.Color(hex);
+      const GRASS = [C('#9cbf5c'), C('#a6c362'), C('#94b958'), C('#adc266')], ROCK = C('#7d6656'), SAND = C('#efe1b8'), TUFF = C('#b39c74'), CLIFF = C('#5a4b44'), CLIFF2 = C('#6c5a50');
+      const faceCol = (x, y, z, t, ny) => {
+        if (Math.hypot(x - BEACH[0], z - BEACH[1]) < 0.55 && t > 0.72) return SAND;
+        if (Math.hypot(x - KAU[0], z - KAU[1]) < 0.47 && y > 0.32) return ROCK; // 분화구 테두리의 드러난 바위
+        const rd = Math.hypot(x - RARAKU[0], z - RARAKU[1]);
+        if (rd > 0.17 && rd < 0.46 && z - RARAKU[1] + (x - RARAKU[0]) * 0.3 > -0.05) return TUFF; // 채석장 비탈(누런 응회암)
+        if (ny < 0.6) return ROCK;
+        const n = Math.sin(x * 7.1 + z * 3.3) + Math.sin(z * 8.7 - x * 2.1);
+        return GRASS[(n > 0.9 ? 3 : n > 0 ? 1 : n > -0.9 ? 0 : 2)];
+      };
+      const pos = [], col = [];
+      const tri = (a, b, c, colr) => { pos.push(...a, ...b, ...c); for (let q = 0; q < 3; q++) col.push(colr.r, colr.g, colr.b); };
+      const vA = new THREE.Vector3(), vB = new THREE.Vector3();
+      const triT = (a, b, c) => {
+        vA.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); vB.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]); const ny = vA.cross(vB).normalize().y;
+        const m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3, (a[3] + b[3] + c[3]) / 3];
+        tri(a.slice(0, 3), b.slice(0, 3), c.slice(0, 3), faceCol(m[0], m[1], m[2], m[3], Math.abs(ny)));
+      };
+      for (let k = 0; k < NR; k++) for (let i = 0; i < NS; i++) {
+        const i2 = (i + 1) % NS, a = verts[k][i], b = verts[k][i2], c = verts[k + 1][i], d = verts[k + 1][i2];
+        if (k === 0) triT(a, d, c); else { triT(a, b, c); triT(b, d, c); }
+      }
+      // 해안 절벽: 바닷물 아래까지 내려가는 검은 현무암(해변은 모래 비탈)
+      for (let i = 0; i < NS; i++) {
+        const i2 = (i + 1) % NS, a = verts[NR][i], b = verts[NR][i2], s = 1.07;
+        const a2 = [a[0] * s, -0.9, a[2] * s], b2 = [b[0] * s, -0.9, b[2] * s];
+        const beach = Math.hypot((a[0] + b[0]) / 2 - BEACH[0], (a[2] + b[2]) / 2 - BEACH[1]) < 0.5;
+        const cc = beach ? SAND : (i % 3 ? CLIFF : CLIFF2);
+        tri(a.slice(0, 3), b.slice(0, 3), a2, cc); tri(b.slice(0, 3), b2, a2, cc);
+      }
+      const ig = new THREE.BufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ig.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ig.computeVertexNormals();
+      VC(ig);
+      // 섬을 둘러싼 흰 파도 거품
+      { const sh = new THREE.Shape(), hole = new THREE.Path(); outline.forEach((o, i) => { const x = o.x * 1.13, z = o.z * 1.13; i ? sh.lineTo(x, -z) : sh.moveTo(x, -z); }); outline.forEach((o, i) => { const x = o.x * 1.05, z = o.z * 1.05; i ? hole.lineTo(x, -z) : hole.moveTo(x, -z); }); sh.holes.push(hole);
+        const fm = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: '#f4fbff', transparent: true, opacity: 0.55, roughness: 0.6, depthWrite: false })); fm.rotation.x = -Math.PI / 2; fm.position.y = 0.05; g.add(fm); }
+      // 분화구 호수(갈대 섬이 떠 있어요)
+      P(g, cyl(0.31, 0.31, 0.02, 18), '#4f8f86', KAU[0], 0.25, KAU[1]);
+      for (const [dx, dz, r] of [[0.08, -0.06, 0.07], [-0.1, 0.05, 0.06], [0.02, 0.13, 0.05], [-0.05, -0.15, 0.045], [0.16, 0.08, 0.04]]) P(g, cyl(r, r * 1.1, 0.025, 7), '#7d9a48', KAU[0] + dx, 0.265, KAU[1] + dz);
+      P(g, cyl(0.12, 0.12, 0.02, 12), '#5a9a8a', RARAKU[0], 0.295, RARAKU[1]);
+
+      // ---- 모아이 한 개(합친 지오메트리): 몸통·팔·배 위에서 만나는 손, 길쭉한 머리, 튀어나온 눈썹뼈와 그늘진 눈, 긴 코,
+      // 꾹 다문 입술과 턱, 길게 늘어진 귀. 앞면이 +z, 발밑이 y=0
+      const STONE = '#6e665e', STONE_D = '#4f4843', STONE_L = '#7b736a', RED = '#a24a33', RED_D = '#8a3c29';
+      const fr = (wb, wt, h, d) => T(new THREE.CylinderGeometry(wt * 0.7071, wb * 0.7071, h, 4), 0, 0, 0, 1, 1, d / wb, Math.PI / 4); // 사각 뿔대(아래 폭 wb, 위 폭 wt, 깊이 d)
+      const moaiGeo = (pukao) => {
+        const w = 0.11, parts = [];
+        const add = (geo, c, x, y, z, rx = 0, ry = 0, rz = 0) => { parts.push(colored(T(geo, x, y, z, 1, 1, 1, ry, rx, rz), c)); };
+        add(fr(w * 0.94, w, 0.2, 0.072), STONE, 0, 0.1, 0); // 몸통(어깨 쪽이 살짝 넓어요)
+        for (const s of [-1, 1]) {
+          add(new THREE.BoxGeometry(0.014, 0.16, 0.03), STONE_L, s * (w / 2 + 0.002), 0.115, 0.006, 0, 0, s * 0.04); // 몸에 붙인 팔
+          add(new THREE.BoxGeometry(0.036, 0.013, 0.008), STONE_L, s * 0.03, 0.045, 0.037, 0, 0, -s * 0.25); // 배 위에서 마주 닿는 손가락
+        }
+        add(new THREE.BoxGeometry(w * 0.88, 0.235, 0.082), STONE, 0, 0.312, 0.004, -0.06); // 길쭉한 머리(살짝 뒤로 젖혀요)
+        add(new THREE.BoxGeometry(w * 0.92, 0.03, 0.03), STONE_L, 0, 0.37, 0.04, -0.06); // 눈썹뼈
+        add(new THREE.BoxGeometry(w * 0.74, 0.026, 0.006), STONE_D, 0, 0.347, 0.044, -0.06); // 그늘진 눈두덩
+        add(fr(0.04, 0.016, 0.1, 0.03), STONE_L, 0, 0.3, 0.05, -0.12); // 길고 곧은 코(콧망울이 넓어요)
+        add(new THREE.BoxGeometry(w * 0.48, 0.014, 0.014), STONE_L, 0, 0.243, 0.046, -0.06); // 내민 입술
+        add(new THREE.BoxGeometry(w * 0.42, 0.005, 0.004), STONE_D, 0, 0.236, 0.053, -0.06); // 꾹 다문 입
+        add(new THREE.BoxGeometry(w * 0.62, 0.03, 0.026), STONE, 0, 0.212, 0.04, -0.06); // 턱
+        for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.012, 0.12, 0.026), STONE_L, s * (w * 0.44 + 0.004), 0.31, -0.004, -0.06); // 길게 늘어진 귀
+        if (pukao) { add(new THREE.CylinderGeometry(0.056, 0.06, 0.055, 9), RED, 0, 0.455, 0.008); add(new THREE.CylinderGeometry(0.032, 0.04, 0.016, 9), RED_D, 0, 0.49, 0.008); } // 푸카오(붉은 화산암 모자)
+        return merge(parts);
+      };
+      const allMoai = [], M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+      const place = (geo, x, y, z, ry, s, rx = 0, rz = 0) => { const c = geo.clone(); E.set(rx, ry, rz, 'YXZ'); c.applyMatrix4(M4.compose(new THREE.Vector3(x, y, z), Q.setFromEuler(E), new THREE.Vector3(s, s, s))); allMoai.push(c); };
+      const plain = moaiGeo(false), capped = moaiGeo(true);
+      // 아후(돌 기단): 바다 쪽은 다듬은 돌을 쌓은 벽, 안쪽은 비스듬히 깔린 돌마당
+      const ahu = (p, n, gap, s, capIdx) => {
+        const ry = Math.atan2(-p.u[1], p.u[0]), len = n * gap + 0.08, ux = p.u[0], uz = p.u[1], nx = -uz, nz = ux; // n: 석상 앞(섬 안쪽) 방향
+        const A = new THREE.Group(); A.position.set(p.c[0], p.h, p.c[1]); A.rotation.y = ry; g.add(A);
+        P(A, box(len, 0.075, 0.17), '#8a8379', 0, 0.037, 0);
+        for (let i = 0; i < Math.round(len / 0.07); i++) P(A, box(0.066, 0.034 + (i % 3) * 0.006, 0.005), i % 2 ? '#9a9389' : '#7c756c', -len / 2 + 0.035 + i * 0.07, 0.03, -0.087); // 바다 쪽 맞춘 돌벽
+        P(A, box(len, 0.012, 0.15), '#a49b8c', 0, 0.04, 0.14, { r: [0.42, 0, 0] }); // 안쪽으로 비스듬히 내려가는 돌마당
+        P(A, box(len + 0.2, 0.012, 0.32), '#b5ab98', 0, 0.006, 0.3); // 앞마당(파에파에)
+        for (let i = 0; i < n; i++) {
+          const lx = -((n - 1) * gap) / 2 + i * gap, ss = s * (0.92 + ((i * 7) % 5) * 0.035);
+          const wx = p.c[0] + ux * lx, wz = p.c[1] + uz * lx;
+          place(capIdx.includes(i) ? capped : plain, wx, p.h + 0.075, wz, ry, ss);
+        }
+        return { ry, nx, nz };
+      };
+      const tg = ahu(TONG, 15, 0.106, 0.86, [6]); // 통가리키: 15개(복원된 지금은 하나만 푸카오를 써요)
+      // 앞마당에 굴러떨어진 푸카오들
+      for (const [lx, d, a] of [[-0.45, 0.42, 0.4], [0.1, 0.5, -0.3], [0.55, 0.4, 1.1], [-0.05, 0.62, 0.8]]) {
+        const x = TONG.c[0] + TONG.u[0] * lx - TONG.u[1] * d, z = TONG.c[1] + TONG.u[1] * lx + TONG.u[0] * d;
+        P(g, cyl(0.05, 0.054, 0.05, 9), RED, x, TONG.h + 0.048, z, { r: [Math.PI / 2, a, 0] });
+      }
+      ahu(NAU, 7, 0.1, 0.92, [0, 1, 3, 5]); // 아나케나 해변의 아후 나우나우: 7개 중 4개가 푸카오를 써요
+      // 라노 라라쿠 채석장: 비탈에 몸이 묻힌 채 머리만 내민 석상들(제각각 기울어 있어요)
+      for (const [ang, r, s, tilt] of [[0.2, 0.3, 1.35, 0.12], [0.75, 0.34, 1.5, -0.08], [1.25, 0.31, 1.3, 0.18], [1.8, 0.33, 1.45, 0.05], [2.35, 0.3, 1.25, -0.15], [-0.35, 0.33, 1.4, 0.1], [2.85, 0.36, 1.3, 0.2], [-0.9, 0.36, 1.2, -0.12]]) {
+        const x = RARAKU[0] + Math.sin(ang) * r, z = RARAKU[1] + Math.cos(ang) * r;
+        place(plain, x, hAt(x, z, tOf(x, z)) - 0.25 * s, z, ang, s, tilt, tilt * 0.5);
+      }
+      VC(merge(allMoai));
+      // 아나케나의 야자나무
+      for (const [x, z, lean] of [[0.5, -1.62, 0.25], [0.63, -1.45, -0.2], [-0.1, -1.66, 0.18], [0.42, -1.3, 0.1], [-0.27, -1.5, -0.15], [0.7, -1.25, 0.12]]) {
+        const hh = 0.3 + ((x * 10) % 1) * 0.06, P0 = new THREE.Group(); P0.position.set(x, hAt(x, z, tOf(x, z)) - 0.01, z); P0.rotation.set(lean, x * 3, 0); g.add(P0);
+        P(P0, cyl(0.014, 0.022, hh, 5), '#a9865a', 0, hh / 2, 0);
+        for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; P(P0, box(0.17, 0.007, 0.045), k % 2 ? '#5cae54' : '#4c9a48', Math.cos(a) * 0.07, hh - 0.025, Math.sin(a) * 0.07, { r: [0, -a, -0.45] }); }
+      }
+      // 풀밭의 현무암 돌덩이와 돌담
+      for (const [x, z, r] of [[-0.3, 0.9, 0.05], [0.4, -0.2, 0.04], [-1.1, 0.2, 0.06], [0.2, 1.0, 0.035], [-0.5, -0.1, 0.045], [2.0, -0.6, 0.04], [-0.9, 1.0, 0.04]]) P(g, new THREE.DodecahedronGeometry(r, 0), '#6a5d55', x, hAt(x, z, tOf(x, z)) + r * 0.4, z);
     },
     opera(g) {
       // 항구로 튀어나온 베넷롱 곶의 넓은 기단 위, 콘서트홀과 오페라 극장 두 줄의 하얀 조개 지붕이 앞(+x, 항구)으로 기울며 점점 높아지고
@@ -2863,7 +3004,8 @@ for (const lm of HUMAN_LANDMARKS) {
   let base;
   const ci0 = cell(lm.lat, lm.lon), isSea = !KC[ci0] && !lm.water;
   const lc = lcColor(ci0), groundCol = '#' + new THREE.Color(lc[0] / 255, lc[1] / 255, lc[2] / 255).getHexString();
-  if (lm.quay) base = 0.24; // 모형이 돌 둑으로 두른 매립지 바닥을 직접 갖고 있어요(작은 섬 지형이 바닥을 뚫고 나오지 않게 조금 높여요)
+  if (lm.isle) base = 0.02; // 모형이 섬 지형(해안 절벽까지)을 직접 그려요
+  else if (lm.quay) base = 0.24; // 모형이 돌 둑으로 두른 매립지 바닥을 직접 갖고 있어요(작은 섬 지형이 바닥을 뚫고 나오지 않게 조금 높여요)
   else if (isSea) {
     // 물 위: 작은 섬을 받쳐 놓아요
     base = 0.08;

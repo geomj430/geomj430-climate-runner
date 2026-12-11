@@ -169,7 +169,7 @@ const GEO_PEAKS = [
 
 // ---------------------------------------------------------------- 대륙별 인문 랜드마크 (모형과 이름표)
 // rr: 둘레에 나무·사구를 두지 않는 반지름(°), yaw: 모형 방향(°, 남쪽이 앞), water: 물 위에 놓는 모형(다리 등)
-// island: 섬에 있어 바다 위 섬 받침에 세워요. quay: 모형이 매립지 바닥(둑·물가)을 직접 그려서 받침 없이 그 자리에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
+// island: 섬에 있어 바다 위 섬 받침에 세워요(isle도 있으면 받침 대신 모형이 섬 지형을 직접 그려요). quay: 모형이 매립지 바닥(둑·물가)을 직접 그려서 받침 없이 그 자리에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
 const HUMAN_LANDMARKS = [
   {id:"gyeongbok", name:"경복궁", country:"대한민국", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
   {id:"forbidden", name:"자금성", country:"중국", lat:39.9163, lon:116.3972, rr:0.55, yaw:0},
@@ -208,7 +208,7 @@ const HUMAN_LANDMARKS = [
   {id:"cristo", name:"리우데자네이루 예수상", country:"브라질", lat:-22.9519, lon:-43.2105, yaw:0},
   {id:"brasilia", name:"브라질리아 대성당", country:"브라질", lat:-15.7983, lon:-47.8756, rr:0.55, yaw:0},
   {id:"obelisco", name:"부에노스아이레스 오벨리스크", country:"아르헨티나", lat:-34.6037, lon:-58.3816, yaw:0},
-  {id:"moai", name:"이스터섬 모아이", country:"칠레", lat:-27.1127, lon:-109.3497, yaw:0, island:1},
+  {id:"moai", name:"이스터섬 모아이", country:"칠레", lat:-27.1127, lon:-109.3497, yaw:0, island:1, isle:1},
   {id:"opera", name:"시드니 오페라하우스", country:"오스트레일리아", lat:-33.8568, lon:151.2153, yaw:0},
   {id:"uluru", name:"울루루", country:"오스트레일리아", lat:-25.3444, lon:131.0369, rr:0.7, yaw:20},
   {id:"marae", name:"마오리 집회장(마라에)", country:"뉴질랜드", lat:-38.1368, lon:176.2497, yaw:0},
