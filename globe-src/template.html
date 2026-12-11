@@ -148,6 +148,18 @@ body.touch.playing #joy{display:block}
 .mlist li{border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:#fffdf7;font-size:14px}
 .mlist li.done{background:#e3f4dc}
 .mlist li.cur{border-color:#e6c25a;background:#fff3c4}
+.btn.fly{background:#ffe1cc;border-color:#e9965f;animation:pop .35s ease-out}
+img.apic{width:46px;height:46px}
+.aplist{display:grid;gap:7px;margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.apbtn{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:14px;background:#fffdf5;border:2px solid var(--line);border-bottom-width:4px;font:15px var(--body)}
+.apbtn:hover{background:#fff3e6;border-color:#e9965f}
+.apbtn:active{transform:translateY(1px);border-bottom-width:2px}
+.apbtn .apc{flex:none;font:17px var(--display);color:#fff;background:#d9693a;border-radius:9px;padding:4px 7px}
+.apbtn .apn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.apbtn .apn b{font:16px var(--display);font-weight:400}
+.apbtn .apn small{color:var(--muted);font-size:12.5px}
+.apbtn .apn small.apd{color:#b5502a}
+.apbtn .chip{flex:none;font:14px var(--display);padding:0 8px;border-radius:7px;border:2px solid rgba(0,0,0,.12);color:#2e2a24}
 .credits{font-size:12.5px;color:var(--muted);line-height:1.6}
 
 #start{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.25),rgba(70,110,150,.45))}
@@ -229,9 +241,9 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
   </div>
   <div id="topbar">
     <div id="tools">
+      <button class="btn fly" id="bFly" title="비행기 타기" hidden>✈️<span class="lbl"> 비행기 타기</span></button>
       <button class="btn" id="bBook" title="도감 (J)">📖<span class="lbl"> 도감</span></button>
       <button class="btn" id="bGlobe" title="지구본 보기 (M)">🌍<span class="lbl"> 지구본</span></button>
-      <button class="btn" id="bBalloon" title="열기구 (B)">🎈<span class="lbl"> 열기구</span></button>
       <button class="btn" id="bFx" title="화면 효과">✨<span class="lbl"> 화면 효과</span></button>
       <button class="btn" id="bSound" title="소리">🔊</button>
     </div>
@@ -250,6 +262,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 <div id="wx" aria-hidden="true"></div>
 
 <div id="fxPanel" class="modal" hidden role="dialog" aria-modal="true" aria-label="화면 효과 설정"><div class="sheet" id="fxSheet"></div></div>
+<div id="apPanel" class="modal" hidden role="dialog" aria-modal="true" aria-label="공항: 갈 곳 고르기"><div class="sheet" id="apSheet"></div></div>
 <div id="book" class="modal" hidden role="dialog" aria-modal="true" aria-label="탐험 도감"><div class="sheet" id="bookSheet"></div></div>
 
 <div id="start" hidden>
@@ -262,13 +275,13 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <li>걸어가면 지금 있는 곳의 <b>기후</b>·지형·나라 정보가 바뀌어요.</li>
       <li>미니맵이나 지구본에서 누른 곳을 <b>목적지</b>로 정하면 화살표가 길을 알려 줘요. 지역마다 기후에 맞는 <b>날씨</b>도 만나요.</li>
       <li>도시마다 숨은 <b>기후 카드</b>를 모으고 <b>랜드마크</b>를 발견하면 📖 도감에 기록돼요.</li>
-      <li>바다에 들어가면 배, 열기구를 켜면 하늘을 날아요.</li>
+      <li>바다에 들어가면 배를 타요. 세계 6곳의 <b>국제공항</b>에서는 비행기를 타고 다른 대륙의 공항으로 날아가요.</li>
     </ul>
     <div class="actions" style="justify-content:center">
       <button class="btn primary" id="bStart">탐험 시작</button>
       <button class="btn" id="bReset" hidden>처음부터</button>
     </div>
-    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>B</kbd> 열기구 · <kbd>J</kbd> 도감</div>
+    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감</div>
     <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
   </div>
 </div>
