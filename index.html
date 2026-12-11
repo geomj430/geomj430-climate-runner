@@ -77,6 +77,9 @@ body.intro #controls button{visibility:hidden}
 .closed-main{margin:0;font:30px var(--display);line-height:1.25;color:var(--ink)}
 .closed-dday{margin:4px 0;padding:6px 18px;border-radius:999px;background:#e4573d;color:#fff;font:20px var(--display)}
 .closed-dday:empty{display:none}
+.closed-prize{margin:6px 0 0;padding:10px 14px;border-radius:14px;background:#fff;border:2px solid #e4573d;color:#3d2b1f;font-size:14px;line-height:1.6;word-break:keep-all}
+.closed-prize b{color:#b8321c}
+.closed-prize .nw{white-space:nowrap}
 .rot-card{background:var(--panel);border:4px solid var(--line);border-radius:28px;padding:28px 24px;max-width:340px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
 .rot-phone{width:46px;height:80px;border:5px solid var(--ink);border-radius:12px;background:#fff;position:relative;animation:rotphone 2.2s ease-in-out infinite}
 .rot-phone::after{content:"";position:absolute;left:50%;bottom:6px;width:10px;height:4px;margin-left:-5px;border-radius:2px;background:var(--ink)}
@@ -231,9 +234,10 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
   <div class="rot-card closed-card">
     <canvas id="closedKid" width="180" height="200" aria-hidden="true"></canvas>
     <p class="closed-name">기후 러너</p>
-    <p class="closed-main">12월 18일(금)에<br>재오픈합니다!</p>
+    <p class="closed-main">12월 18일(금)에<br>오픈합니다!</p>
     <p class="closed-dday" id="closedDday"></p>
     <p class="rot-sub">포항고 축제 사전 이벤트<br>12월 18일(금) ~ 12월 23일(수)</p>
+    <p class="closed-prize">18일~23일 동안 기록된 랭킹 중 <b>포항고 가족임을 확인할 수 있는 닉네임</b>에 한해 <b class="nw">1위~10위</b>에게 상품을 증정합니다.</p>
   </div>
 </div>
 
