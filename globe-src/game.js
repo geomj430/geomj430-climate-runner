@@ -2926,6 +2926,45 @@ const sfx = {
   takeoff() { for (let i = 0; i < 10; i++) tone(110 + i * 22, 0.35, 'sawtooth', 0.025, i * 0.12); }
 };
 
+// ---------------------------------------------------------------- 배경음악 (music.js: 대륙마다 다른 곡을 Web Audio로 연주)
+let music = null, musicReg = null, musicCand = null, musicCandT = 0;
+function musicRegionNow() {
+  if (flight) return flight.to.reg || 'asia';            // 비행 중에는 도착할 대륙의 음악
+  const apG = apAt(P); if (apG) return apG.userData.ap.reg || 'asia';
+  if (here.onWater) return 'ocean';
+  const ci = CT[cell(here.lat, here.lon)];
+  return continentOf(ci ? COUNTRIES[ci - 1] : '', here.lat, here.lon);
+}
+// 국경이나 해안선을 오갈 때 음악이 자꾸 바뀌지 않도록 새 곳에 2초 넘게 머물러야 바꿔요.
+// 바뀔 때는 앞 곡이 서서히 작아지고 새 곡이 서서히 커져요(약 4초). 비행기를 타면 바로 도착지 음악으로 넘어가요
+function updateMusic(force) {
+  if (!music) return;
+  const r = musicRegionNow(), now = performance.now();
+  if (r !== musicCand) { musicCand = r; musicCandT = now; }
+  if (r !== musicReg && (force || now - musicCandT > 2000)) { musicReg = r; music.setRegion(r); }
+}
+function startMusic() {
+  if (music || !actx) return;
+  try {
+    music = createMusic(actx, actx.destination);
+    music.setOn(save.sound);
+    updateMusic(true);
+    setInterval(() => music.tick(), 250);
+  } catch (e) { console.warn(e); music = null; }
+}
+function setSound(on) {
+  save.sound = on; persist(); $('#bSound').textContent = on ? '🔊' : '🔇';
+  $('#bSound').title = on ? '소리 끄기(배경음악·효과음)' : '소리 켜기(배경음악·효과음)';
+  if (!actx) return;
+  if (on) { actx.resume(); if (music) { music.setOn(true); music.tick(); } }
+  else if (music) { music.setOn(false); setTimeout(() => { if (!save.sound) actx.suspend(); }, 700); }
+}
+// 다른 탭으로 가면 음악을 멈추고 돌아오면 이어서 들려줘요
+document.addEventListener('visibilitychange', () => {
+  if (!actx || !started) return;
+  if (document.hidden) actx.suspend(); else if (save.sound) actx.resume();
+});
+
 // ---------------------------------------------------------------- UI 도우미
 function toast(html, sub) {
   const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = html + (sub ? `<small>${sub}</small>` : '');
@@ -2991,6 +3030,7 @@ function updateHere() {
   const [kind, amt] = weatherFor(here.code);
   if (kind !== wKind) { if (wAmt < 0.05) { wKind = kind; const p = WX[kind]; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(p.color); wMat.size = p.size; wMat.needsUpdate = true; $('#wx').style.background = p.tint; wTarget = amt; } else wTarget = 0; }
   else wTarget = amt;
+  updateMusic();
 }
 // ---------------------------------------------------------------- 목적지 안내
 function renderMission() {
@@ -3096,7 +3136,7 @@ function openBook(tab) {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
       <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
       <p>위선: <span style="color:#e05a4f">적도</span> · <span style="color:#e0902e">남·북회귀선(23.5°)</span> · <span style="color:#3b82c4">남·북극권(66.5°)</span>이 점선으로 그려져 있어요.</p>
-      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:50m(world-atlas, ISC) · 하천: Natural Earth 1:50m·1:10m 하천 자료(공공 저작물) · 기후 그래프: 일본 기상청 세계 기후 자료(ClimatView)·세계기상기구(WMO)의 1991~2020 평년값(하노이는 WMO·베트남 건축과학기술원) · 3D 엔진: three.js(MIT). 기후 설명은 학습용으로 단순화했어요.</p>
+      <h3>만든 자료</h3><p class="credits">기후 구분: 쾨펜-가이거 0.5° 격자(koppen-climate-lookup, ISC 라이선스) · 땅 색: NASA Blue Marble 위성 영상(three.js 예제 이미지) · 지형 고도: NASA 지형 영상(three-globe 예제 이미지, MIT) · 국경: Natural Earth 1:50m(world-atlas, ISC) · 하천: Natural Earth 1:50m·1:10m 하천 자료(공공 저작물) · 기후 그래프: 일본 기상청 세계 기후 자료(ClimatView)·세계기상기구(WMO)의 1991~2020 평년값(하노이는 WMO·베트남 건축과학기술원) · 3D 엔진: three.js(MIT) · 배경음악: 이 게임을 위해 만든 곡으로, 녹음 파일 없이 Web Audio로 브라우저에서 바로 연주해요(저작권 걱정 없음). 기후 설명은 학습용으로 단순화했어요.</p>
       <div class="actions"><button class="btn" data-resetall>저장 기록 지우기</button></div>`;
   }
   $('#bookSheet').innerHTML = html;
@@ -3310,7 +3350,7 @@ function startFlight(id) {
   waypoint = null; pin.visible = false; $('#bFly').hidden = true;
   jet.visible = true; body.visible = false; boat.visible = false; jet.rotation.set(0, 0, 0);
   vy = 0; curSpd = 0; grounded = true; mode = 'walk';
-  renderMission(); sfx.takeoff();
+  renderMission(); sfx.takeoff(); updateMusic(true);
   toast(`🛫 ${esc(to.userData.ap.name)}으로 출발!`, `${kmStr(flight.km)} · 미니맵의 주황 점선이 비행 경로예요`);
 }
 function flyStep(dt) {
@@ -3360,8 +3400,9 @@ for (const [id, dir] of [['#zIn', -1], ['#zOut', 1]]) {
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { zoomHold = 0; });
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
-$('#bSound').onclick = () => { save.sound = !save.sound; persist(); $('#bSound').textContent = save.sound ? '🔊' : '🔇'; };
+$('#bSound').onclick = () => setSound(!save.sound);
 $('#bSound').textContent = save.sound ? '🔊' : '🔇';
+$('#bSound').title = save.sound ? '소리 끄기(배경음악·효과음)' : '소리 켜기(배경음악·효과음)';
 $('#tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
 $('#tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); running = !running; $('#tRun').classList.toggle('on', running); });
 $('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '설명'; };
@@ -3758,8 +3799,8 @@ $('#bStart').onclick = () => {
   $('#start').hidden = true; $('#hud').hidden = false; paused = false; document.body.classList.add('playing');
   checkOrient();
   canvas.focus({ preventScroll: true });
-  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (e) {}
-  updateHere();
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (save.sound) actx.resume(); } catch (e) {}
+  updateHere(); startMusic();
   if (hasProgress) toast('다시 만나서 반가워요! 🧭', IS_TOUCH ? '왼쪽 아래를 눌러 움직여요' : 'W·A·S·D 또는 방향키로 움직여요');
   else startFromMyLocation();
 };
@@ -3782,7 +3823,7 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
-window.__game = { player, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);

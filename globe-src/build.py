@@ -29,8 +29,9 @@ def main():
     data = f'const WORLD_PNG="data:image/png;base64,{png}";\nconst LANDCOVER_PNG="data:image/png;base64,{lc}";\nconst WORLD_META={json.dumps(meta, ensure_ascii=False)};\nconst RIVERS={rivers};'
     content = open(os.path.join(HERE, 'content.js'), encoding='utf-8').read()
     game = open(os.path.join(HERE, 'game.js'), encoding='utf-8').read()
+    music = open(os.path.join(HERE, 'music.js'), encoding='utf-8').read()
     three = three_js()
-    for name, body in (('THREE', three), ('DATA', data), ('CONTENT', content), ('GAME', game)):
+    for name, body in (('THREE', three), ('DATA', data), ('MUSIC', music), ('CONTENT', content), ('GAME', game)):
         assert '</script' not in body.lower(), name
         tpl = tpl.replace(f'<script>/*{name}*/</script>', f'<script>\n{body}\n</script>', 1)
     out = os.path.join(ROOT, 'globe.html')
