@@ -288,14 +288,14 @@ const CLIMATE_CARDS = [
 
 // ---------------------------------------------------------------- 국제공항 (비행기로 공항과 공항 사이를 날아가요)
 // code: IATA 공항 코드. 게임 속 랜드마크 모형이 실제보다 아주 커서(약 1°), 도심 랜드마크와 겹치지 않게
-// 실제 공항 자리(real)에서 조금 떨어뜨려 놓았어요. 인천은 실제처럼 바다의 섬(영종도)에 있어요.
+// 실제 공항 자리(real)에서 조금 떨어뜨려 놓았어요(게임 지형에서 둘레가 평평한 곳으로). 인천은 실제처럼 바다의 섬(영종도)에 있어요.
 const AIRPORTS = [
   {id:"ICN", name:"인천국제공항", city:"인천", country:"대한민국", lat:37.45, lon:125.4, real:[37.46, 126.44], reg:"asia"},
-  {id:"LHR", name:"런던 히드로 공항", city:"런던", country:"영국", lat:51.47, lon:-2.45, real:[51.47, -0.45], reg:"europe"},
-  {id:"LAX", name:"로스앤젤레스 국제공항", city:"로스앤젤레스", country:"미국", lat:34.0, lon:-117.9, real:[33.94, -118.41], reg:"namerica"},
-  {id:"GRU", name:"상파울루 과룰류스 국제공항", city:"상파울루", country:"브라질", lat:-23.43, lon:-46.47, real:[-23.43, -46.47], reg:"samerica"},
-  {id:"SYD", name:"시드니 공항", city:"시드니", country:"오스트레일리아", lat:-34.6, lon:150.0, real:[-33.95, 151.18], reg:"oceania"},
-  {id:"ADD", name:"아디스아바바 볼레 국제공항", city:"아디스아바바", country:"에티오피아", lat:8.98, lon:38.8, real:[8.98, 38.8], reg:"africa"}
+  {id:"LHR", name:"런던 히드로 공항", city:"런던", country:"영국", lat:52.07, lon:-2.45, real:[51.47, -0.45], reg:"europe"},
+  {id:"LAX", name:"로스앤젤레스 국제공항", city:"로스앤젤레스", country:"미국", lat:34.72, lon:-117.76, real:[33.94, -118.41], reg:"namerica"},
+  {id:"GRU", name:"상파울루 과룰류스 국제공항", city:"상파울루", country:"브라질", lat:-23.19, lon:-46.86, real:[-23.43, -46.47], reg:"samerica"},
+  {id:"SYD", name:"시드니 공항", city:"시드니", country:"오스트레일리아", lat:-34.48, lon:149.71, real:[-33.95, 151.18], reg:"oceania"},
+  {id:"ADD", name:"아디스아바바 볼레 국제공항", city:"아디스아바바", country:"에티오피아", lat:8.98, lon:38.19, real:[8.98, 38.8], reg:"africa"}
 ];
 
 // ---------------------------------------------------------------- 배경음악용 대륙 구분

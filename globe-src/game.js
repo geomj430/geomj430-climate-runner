@@ -793,7 +793,7 @@ for (const lm of HUMAN_LANDMARKS) {
 }
 // 인문 랜드마크 둘레에는 나무·사구를 두지 않아요
 const lmNear = (lat, lon) => HUMAN_LANDMARKS.some((l) => { const r = l.rr || 0.4; return Math.abs(lat - l.lat) < r && Math.abs(lon - l.lon) * Math.cos(lat * DEG) < r; })
-  || AIRPORTS.some((a) => Math.abs(lat - a.lat) < 0.75 && Math.abs(lon - a.lon) * Math.cos(lat * DEG) < 0.75); // 공항 둘레도 비워요
+  || AIRPORTS.some((a) => Math.abs(lat - a.lat) < 0.95 && Math.abs(lon - a.lon) * Math.cos(lat * DEG) < 0.95); // 공항 둘레(둔덕 포함)도 비워요
 const TRUNK = '#7a5a3c';
 const treeU = { uCam: { value: new THREE.Vector3(0, 0, 1e4) }, uPly: { value: new THREE.Vector3(0, 0, 1e4) } };
 const TREE_TYPES = {
@@ -2621,10 +2621,19 @@ for (const lm of HUMAN_LANDMARKS) {
 }
 // ---------------------------------------------------------------- 국제공항 모형
 // 활주로(흰 중앙선·끝 줄무늬), 계류장에 선 작은 비행기, 유리벽에 물결 지붕을 얹은 터미널, 관제탑, 바람자루. 앞(+z, 남쪽)이 터미널 정문이에요
+// 모서리가 둥근 네모 판(가운데 z = 0.1). top: 윗면 높이, h: 두께, flare: 아래로 내려갈수록 옆으로 넓어지는 정도(비탈진 둔덕)
+function apSlab(g, w, d, rad, top, h, color, flare = 0) {
+  const sh = new THREE.Shape(), x0 = -w / 2, y0 = -d / 2;
+  sh.moveTo(x0 + rad, y0); sh.lineTo(-x0 - rad, y0); sh.quadraticCurveTo(-x0, y0, -x0, y0 + rad); sh.lineTo(-x0, -y0 - rad); sh.quadraticCurveTo(-x0, -y0, -x0 - rad, -y0);
+  sh.lineTo(x0 + rad, -y0); sh.quadraticCurveTo(x0, -y0, x0, -y0 - rad); sh.lineTo(x0, y0 + rad); sh.quadraticCurveTo(x0, y0, x0 + rad, y0);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 5 }); geo.rotateX(-Math.PI / 2); // 두께는 위(+y)로
+  if (flare) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) { const k = (h - ps.getY(i)) * flare; ps.setX(i, ps.getX(i) * (1 + k / (w / 2))); ps.setZ(i, ps.getZ(i) * (1 + k / (d / 2))); } geo.computeVertexNormals(); }
+  return part(g, geo, color, 0, top - h, 0.1);
+}
 function buildAirport(g) {
   const P = (geo, c, x, y, z, o) => part(g, geo, c, x, y, z, o);
   const GRASS = '#9fc77f', ASPH = '#5d6168', APRON = '#b4b8bd', LINE = '#fbf7ee', GLASS = '#8cc4e0', ROOF = '#f4f1ea', FRAME = '#e8e3d8';
-  P(G.box(3.7, 0.14, 2.9), GRASS, 0, 0.0, 0.1);
+  apSlab(g, 3.9, 3.1, 0.45, 0.07, 0.14, GRASS); // 잔디 바닥(모서리를 둥글게 해서 받침 밖으로 삐져나오지 않게)
   // 활주로와 표시
   P(G.box(3.5, 0.03, 0.52), ASPH, 0, 0.085, -0.8);
   for (let k = 0; k < 9; k++) P(G.box(0.18, 0.01, 0.035), LINE, -1.25 + k * 0.31, 0.105, -0.8);
@@ -2657,7 +2666,7 @@ function buildAirport(g) {
 const apGroups = [];
 for (const ap of AIRPORTS) {
   const g = new THREE.Group(); buildAirport(g);
-  const r = 2.1, d = llDir(ap.lat, ap.lon, new THREE.Vector3()), hc = meshH(ap.lat, ap.lon);
+  const r = 2.5, d = llDir(ap.lat, ap.lon, new THREE.Vector3()), hc = meshH(ap.lat, ap.lon);
   const east = new THREE.Vector3(0, 1, 0).cross(d); if (east.lengthSq() < 1e-6) east.set(1, 0, 0); east.normalize();
   const north = new THREE.Vector3().crossVectors(d, east);
   const ci0 = cell(ap.lat, ap.lon), lc = lcColor(ci0), groundCol = '#' + new THREE.Color(lc[0] / 255, lc[1] / 255, lc[2] / 255).getHexString();
@@ -2665,14 +2674,16 @@ for (const ap of AIRPORTS) {
   if (!KC[ci0] || hc < 0.05) {
     // 바다 위(인천 영종도처럼): 모래 둑을 두른 섬 위에 공항을 놓아요
     base = 0.1;
-    part(g, new THREE.CylinderGeometry(r * 1.02, r * 1.2, 0.9, 20), '#d9c99a', 0, -0.45, 0.1);
-    part(g, new THREE.CylinderGeometry(r * 0.98, r * 1.02, 0.08, 20), '#8fbf6a', 0, -0.04, 0.1);
+    // 잔디 바닥과 같은 둥근 네모 모양으로, 아래로 갈수록 넓어지는 모래 둑을 받쳐요
+    apSlab(g, 4.3, 3.5, 0.65, 0.02, 0.35, '#e3d3a4');
+    apSlab(g, 4.8, 4.0, 0.9, -0.3, 0.7, '#d4c08e');
   } else {
     // 비탈이면 받침(땅)으로 밑을 메워 떠 보이지 않게 해요
     let hmin = hc, hmax = hc;
-    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, q = d.clone().addScaledVector(east, Math.cos(a) * r / R).addScaledVector(north, Math.sin(a) * r / R).normalize(), h = meshH(dirLat(q), dirLon(q)); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2, q = d.clone().addScaledVector(east, Math.cos(a) * 2.1 / R).addScaledVector(north, Math.sin(a) * 2.1 / R).normalize(), h = meshH(dirLat(q), dirLon(q)); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
     base = Math.max(hc, hmax - 0.05);
-    part(g, new THREE.CylinderGeometry(r * 0.98, r * 1.08, base - hmin + 0.3, 20), groundCol, 0, -(base - hmin + 0.3) / 2 + 0.0, 0.1);
+    // 둘레 땅보다 높으면 벽처럼 서지 않게, 아래로 넓어지는 둔덕(비탈)으로 받쳐요
+    apSlab(g, 4.2, 3.4, 0.6, 0.0, base - hmin + 0.3, groundCol, 1.1);
   }
   g.position.copy(d).multiplyScalar(R + base);
   const m = new THREE.Matrix4().makeBasis(east, d, new THREE.Vector3().crossVectors(east, d));
@@ -2681,7 +2692,7 @@ for (const ap of AIRPORTS) {
   const tag = makeTag(ap.name, '#fff1e2', '#b5502a', 'airport'); tag.position.y = 2.1; g.add(tag); geoTags.push(tag);
   // 비행기를 타고 내리는 자리: 터미널 정문 앞(모형의 +z 쪽)
   g.updateMatrixWorld(true);
-  const stand = g.localToWorld(new THREE.Vector3(0, 0, 1.75)).normalize();
+  const stand = g.localToWorld(new THREE.Vector3(0, 0, 1.6)).normalize();
   g.userData = { ap, r, stand, north: north.clone(), dir: d.clone(), base };
   apGroups.push(g);
 }
