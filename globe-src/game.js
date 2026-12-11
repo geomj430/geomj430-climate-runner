@@ -2325,16 +2325,17 @@ const LMB = (() => {
       const bump = (x, z, cx, cz, rad, H) => { const d = Math.hypot(x - cx, z - cz); return d >= rad ? 0 : H * (Math.cos(d / rad * Math.PI) + 1) / 2; };
       // 평평하게 다진 아후 자리(가운데·방향·반길이·반폭·높이)
       const SOUTH = new THREE.Vector2(4.95, -2.1).normalize(), NORTH_IN = new THREE.Vector2(-0.285, 0.958).normalize();
-      const TONG = { c: [1.62, 0.22], u: [-SOUTH.x, -SOUTH.y], L: 0.9, W: 0.3, h: 0.17 };
-      const NAU = { c: [0.11, -1.18], u: [NORTH_IN.y, -NORTH_IN.x], L: 0.45, W: 0.24, h: 0.15 };
+      const MS = 1.8; // 석상·아후 크기 배율(섬에 비해 눈에 띄게 크게)
+      const TONG = { c: [1.36, 0.28], u: [-SOUTH.x, -SOUTH.y], L: 1.55, W: 0.46, h: 0.17 };
+      const NAU = { c: [-0.2, -1.23], u: [NORTH_IN.y, -NORTH_IN.x], L: 0.75, W: 0.38, h: 0.15 };
       const padMask = (x, z, p) => { const dx = x - p.c[0], dz = z - p.c[1], a = Math.abs(dx * p.u[0] + dz * p.u[1]), b = Math.abs(-dx * p.u[1] + dz * p.u[0]); return (1 - sstep(p.L, p.L + 0.3, a)) * (1 - sstep(p.W, p.W + 0.25, b)); };
-      const BEACH = [0.2, -1.55];
-      const KAU = [-1.35, 1.42], RARAKU = [0.98, -0.12];
+      const BEACH = [-0.08, -1.64];
+      const KAU = [-1.35, 1.42], RARAKU = [0.6, -0.55];
       const crater = (x, z, h, c, rc, floor) => { const d = Math.hypot(x - c[0], z - c[1]); if (d >= rc) return h; const f = Math.pow(d / rc, 3); return floor + (h - floor) * f; };
       // t: 섬 가운데(0)에서 해안(1)까지
       const hAt = (x, z, t) => {
         let h = 0.13 + 0.07 * sstep(1, 0.45, t);
-        h += bump(x, z, -1.0, -1.25, 1.3, 0.78) + bump(x, z, -0.3, -0.45, 0.9, 0.1); // 테레바카(가장 높은 화산)
+        h += bump(x, z, -1.15, -1.3, 1.15, 0.78) + bump(x, z, -0.3, -0.45, 0.9, 0.1); // 테레바카(가장 높은 화산)
         h += bump(x, z, 2.62, -0.28, 0.82, 0.42); // 포이케
         h += bump(x, z, KAU[0], KAU[1], 0.9, 0.46); // 라노 카우
         h += bump(x, z, RARAKU[0], RARAKU[1], 0.5, 0.26); // 라노 라라쿠
@@ -2419,8 +2420,9 @@ const LMB = (() => {
       const plain = moaiGeo(false), capped = moaiGeo(true);
       // 아후(돌 기단): 바다 쪽은 다듬은 돌을 쌓은 벽, 안쪽은 비스듬히 깔린 돌마당
       const ahu = (p, n, gap, s, capIdx) => {
-        const ry = Math.atan2(-p.u[1], p.u[0]), len = n * gap + 0.08, ux = p.u[0], uz = p.u[1], nx = -uz, nz = ux; // n: 석상 앞(섬 안쪽) 방향
-        const A = new THREE.Group(); A.position.set(p.c[0], p.h, p.c[1]); A.rotation.y = ry; g.add(A);
+        gap *= MS; s *= MS;
+        const ry = Math.atan2(-p.u[1], p.u[0]), len = (n * gap) / MS + 0.08, ux = p.u[0], uz = p.u[1], nx = -uz, nz = ux; // n: 석상 앞(섬 안쪽) 방향
+        const A = new THREE.Group(); A.position.set(p.c[0], p.h, p.c[1]); A.rotation.y = ry; A.scale.setScalar(MS); g.add(A);
         P(A, box(len, 0.075, 0.17), '#8a8379', 0, 0.037, 0);
         for (let i = 0; i < Math.round(len / 0.07); i++) P(A, box(0.066, 0.034 + (i % 3) * 0.006, 0.005), i % 2 ? '#9a9389' : '#7c756c', -len / 2 + 0.035 + i * 0.07, 0.03, -0.087); // 바다 쪽 맞춘 돌벽
         P(A, box(len, 0.012, 0.15), '#a49b8c', 0, 0.04, 0.14, { r: [0.42, 0, 0] }); // 안쪽으로 비스듬히 내려가는 돌마당
@@ -2428,25 +2430,25 @@ const LMB = (() => {
         for (let i = 0; i < n; i++) {
           const lx = -((n - 1) * gap) / 2 + i * gap, ss = s * (0.92 + ((i * 7) % 5) * 0.035);
           const wx = p.c[0] + ux * lx, wz = p.c[1] + uz * lx;
-          place(capIdx.includes(i) ? capped : plain, wx, p.h + 0.075, wz, ry, ss);
+          place(capIdx.includes(i) ? capped : plain, wx, p.h + 0.075 * MS, wz, ry, ss);
         }
         return { ry, nx, nz };
       };
       const tg = ahu(TONG, 15, 0.106, 0.86, [6]); // 통가리키: 15개(복원된 지금은 하나만 푸카오를 써요)
       // 앞마당에 굴러떨어진 푸카오들
-      for (const [lx, d, a] of [[-0.45, 0.42, 0.4], [0.1, 0.5, -0.3], [0.55, 0.4, 1.1], [-0.05, 0.62, 0.8]]) {
-        const x = TONG.c[0] + TONG.u[0] * lx - TONG.u[1] * d, z = TONG.c[1] + TONG.u[1] * lx + TONG.u[0] * d;
-        P(g, cyl(0.05, 0.054, 0.05, 9), RED, x, TONG.h + 0.048, z, { r: [Math.PI / 2, a, 0] });
+      for (let [lx, d, a] of [[-0.45, 0.42, 0.4], [0.1, 0.5, -0.3], [0.55, 0.4, 1.1], [-0.05, 0.62, 0.8]]) {
+        lx *= MS; d *= MS; const x = TONG.c[0] + TONG.u[0] * lx - TONG.u[1] * d, z = TONG.c[1] + TONG.u[1] * lx + TONG.u[0] * d;
+        P(g, cyl(0.05 * MS, 0.054 * MS, 0.05 * MS, 9), RED, x, TONG.h + 0.048 * MS, z, { r: [Math.PI / 2, a, 0] });
       }
       ahu(NAU, 7, 0.1, 0.92, [0, 1, 3, 5]); // 아나케나 해변의 아후 나우나우: 7개 중 4개가 푸카오를 써요
       // 라노 라라쿠 채석장: 비탈에 몸이 묻힌 채 머리만 내민 석상들(제각각 기울어 있어요)
-      for (const [ang, r, s, tilt] of [[0.2, 0.3, 1.35, 0.12], [0.75, 0.34, 1.5, -0.08], [1.25, 0.31, 1.3, 0.18], [1.8, 0.33, 1.45, 0.05], [2.35, 0.3, 1.25, -0.15], [-0.35, 0.33, 1.4, 0.1], [2.85, 0.36, 1.3, 0.2], [-0.9, 0.36, 1.2, -0.12]]) {
-        const x = RARAKU[0] + Math.sin(ang) * r, z = RARAKU[1] + Math.cos(ang) * r;
-        place(plain, x, hAt(x, z, tOf(x, z)) - 0.25 * s, z, ang, s, tilt, tilt * 0.5);
+      for (let [ang, r, s, tilt] of [[0.2, 0.3, 1.35, 0.12], [0.75, 0.34, 1.5, -0.08], [1.25, 0.31, 1.3, 0.18], [1.8, 0.33, 1.45, 0.05], [2.35, 0.3, 1.25, -0.15], [-0.35, 0.33, 1.4, 0.1], [2.85, 0.36, 1.3, 0.2], [-0.9, 0.36, 1.2, -0.12]]) {
+        r *= 1.2; const x = RARAKU[0] + Math.sin(ang) * r, z = RARAKU[1] + Math.cos(ang) * r;
+        s *= 1.35; place(plain, x, hAt(x, z, tOf(x, z)) - 0.25 * s, z, ang, s, tilt, tilt * 0.5);
       }
       VC(merge(allMoai));
       // 아나케나의 야자나무
-      for (const [x, z, lean] of [[0.5, -1.62, 0.25], [0.63, -1.45, -0.2], [-0.1, -1.66, 0.18], [0.42, -1.3, 0.1], [-0.27, -1.5, -0.15], [0.7, -1.25, 0.12]]) {
+      for (const [x, z, lean] of [[0.3, -1.66, 0.25], [0.5, -1.5, -0.2], [-0.4, -1.76, 0.18], [0.6, -1.3, 0.1], [-0.7, -1.6, -0.15], [0.12, -1.8, 0.12]]) {
         const hh = 0.3 + ((x * 10) % 1) * 0.06, P0 = new THREE.Group(); P0.position.set(x, hAt(x, z, tOf(x, z)) - 0.01, z); P0.rotation.set(lean, x * 3, 0); g.add(P0);
         P(P0, cyl(0.014, 0.022, hh, 5), '#a9865a', 0, hh / 2, 0);
         for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; P(P0, box(0.17, 0.007, 0.045), k % 2 ? '#5cae54' : '#4c9a48', Math.cos(a) * 0.07, hh - 0.025, Math.sin(a) * 0.07, { r: [0, -a, -0.45] }); }
