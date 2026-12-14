@@ -1143,6 +1143,95 @@ const birdHead = new THREE.Group(), birdTail = new THREE.Group(), wingL = new TH
   cp(birdTail, CONE(0.03, 0.06, 4), BIRD_D, 0, 0.01, -0.02, { r: [-Math.PI / 2 - 0.5, Math.PI / 4, 0], s: [1, 1, 0.35] });
   for (const [w, s] of [[wingL, 1], [wingR, -1]]) { w.position.set(0.05 * s, 0.06, 0.0); bird.add(w); cp(w, SPH(0.04, 6, 4), BIRD_D, 0.004 * s, -0.01, -0.015, { s: [0.3, 0.75, 1.3] }); }
   for (const s of [1, -1]) cp(bird, CYL(0.005, 0.005, 0.02, 4), BEAK, 0.018 * s, 0.0, 0.01); }
+// ---------------------------------------------------------------- GLB 주인공 모델(adventurer_lowpoly.glb) — 주소에 ?hero=glb 를 붙이면 써요
+// 뼈대(리깅)가 없는 정적 모델이라, 상자 조각(연결된 덩어리)마다 나눠서 다리·팔·머리를 따로 묶고 코드로 움직여요
+const HERO_GLB_ON = new URLSearchParams(location.search).get('hero') === 'glb';
+const HERO_SIZE = 1.36;        // 발바닥~머리 꼭대기(새 빼고) 높이를 기존 캐릭터와 맞춰요(게임 단위)
+let hero = null, heroLandVy = 0;               // { root, legL, legR, armL, armR, head, bird, base }
+function splitParts(geo) {      // 삼각형을 이어진 덩어리끼리 나눠요(union-find)
+  const idx = geo.index.array, n = geo.attributes.position.count, par = new Int32Array(n).map((_, i) => i);
+  const f = (a) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+  for (let t = 0; t < idx.length; t += 3) { par[f(idx[t + 1])] = f(idx[t]); par[f(idx[t + 2])] = f(idx[t]); }
+  const groups = new Map();
+  for (let t = 0; t < idx.length; t += 3) { const k = f(idx[t]); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(idx[t], idx[t + 1], idx[t + 2]); }
+  const pos = geo.attributes.position;
+  return [...groups.values()].map((tri) => { const bb = new THREE.Box3(), v = new THREE.Vector3(); for (const i of tri) bb.expandByPoint(v.fromBufferAttribute(pos, i)); return { tri, bb, c: bb.getCenter(new THREE.Vector3()) }; });
+}
+function buildHero(gltf) {
+  let src = null; gltf.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+  const geo = src.geometry;
+  // 버텍스 컬러: 파일의 색은 화면용(sRGB) 값이라, three.js가 계산하는 선형 색으로 바꿔야 물 빠진 듯 흐려 보이지 않아요
+  const col = geo.attributes.color, c = new THREE.Color();
+  for (let i = 0; i < col.count; i++) { c.setRGB(col.getX(i), col.getY(i), col.getZ(i), THREE.SRGBColorSpace); col.setXYZ(i, c.r, c.g, c.b); }
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, metalness: 0 });
+  const parts = splitParts(geo);
+  // 받침(넓고 납작한 육각 받침)은 빼고, 발바닥 높이를 0으로
+  const keep = parts.filter((p) => !(p.bb.max.y - p.bb.min.y < 0.2 && p.bb.max.x - p.bb.min.x > 0.9));
+  const footY = Math.min(...keep.map((p) => p.bb.min.y)), headTop = Math.max(...keep.filter((p) => p.c.y < 0.85).map((p) => p.bb.max.y));
+  const S = HERO_SIZE / (headTop - footY);
+  const root = new THREE.Group(); root.scale.setScalar(S);
+  const inner = new THREE.Group(); inner.position.y = -footY; root.add(inner);     // 기준점(pivot) = 두 발바닥 가운데
+  const pivot = (x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); inner.add(g); return g; };
+  const legTop = Math.max(...keep.filter((p) => p.bb.max.y < -0.15 && Math.abs(p.c.x) > 0.05).map((p) => p.bb.max.y));
+  const armTop = Math.max(...keep.filter((p) => Math.abs(p.c.x) > 0.22 && p.c.y < 0.25 && p.c.y > -0.2).map((p) => p.bb.max.y));
+  const h = { root, legL: pivot(0.17, legTop), legR: pivot(-0.17, legTop), armL: pivot(0.28, armTop - 0.03), armR: pivot(-0.28, armTop - 0.03), head: pivot(0, 0.2), torso: pivot(0, 0) };
+  h.bird = new THREE.Group(); h.bird.position.set(0, 0.54, 0); h.head.add(h.bird);
+  for (const p of keep) {
+    const ax = Math.abs(p.c.x);
+    let g = h.torso;
+    if (p.bb.max.y <= legTop + 0.001 && ax > 0.05) g = p.c.x > 0 ? h.legL : h.legR;           // 다리(+x가 캐릭터 왼쪽, 얼굴은 +z)
+    else if (ax > 0.2 && p.c.y < 0.25 && p.c.y > -0.2) g = p.c.x > 0 ? h.armL : h.armR;      // 팔·손
+    else if (p.c.y > 0.7) g = h.bird;                                                         // 머리 위 새·새싹
+    else if (p.c.y > 0.4) g = h.head;                                                         // 얼굴·머리카락
+    const sub = geo.clone(); sub.setIndex(p.tri);
+    const m = new THREE.Mesh(sub, mat); m.castShadow = true; m.receiveShadow = false;
+    // 조각을 묶음(pivot) 기준 좌표로 옮겨요
+    const wp = g === h.bird ? new THREE.Vector3(0, 0.74, 0) : g.position; m.position.set(-wp.x, -wp.y, -wp.z); g.add(m);
+  }
+  return h;
+}
+if (HERO_GLB_ON) {
+  try {
+    const bin = Uint8Array.from(atob(HERO_GLB), (ch) => ch.charCodeAt(0)).buffer;
+    new THREE.GLTFLoader().parse(bin, '', (gltf) => {
+      hero = buildHero(gltf);
+      for (const o of [...body.children]) o.visible = false;   // 직접 만든 캐릭터는 숨기고
+      body.add(hero.root);                                       // 같은 자리(body)에 GLB 모델을 붙여요: 비행기 탈 때 숨기기 등은 그대로 동작
+    }, (e) => console.warn('GLB 캐릭터를 못 불러왔어요', e));
+  } catch (e) { console.warn(e); }
+}
+// 리깅 없는 모델의 코드 애니메이션: 통통 튀기(bobbing), 좌우 기울임(leaning), 점프 늘어남·착지 찌그러짐(squash & stretch)
+const heroAnim = { sq: 1, sqV: 0, lean: 0, wasGrounded: true, prevF: new THREE.Vector3(), t: 0 };
+function animateHero(dt, s) {
+  const h = hero, A = heroAnim; if (!h) return;
+  A.t += dt;
+  // 좌우 기울임: 방향을 트는 빠르기(초당 각도)에 비례해 바깥 반대쪽(안쪽)으로 몸을 눕혀요
+  let yawRate = 0;
+  if (A.prevF.lengthSq() > 0.5) yawRate = Math.asin(Math.max(-1, Math.min(1, A.prevF.clone().cross(s.F).dot(s.up)))) / Math.max(dt, 1e-3);
+  A.prevF.copy(s.F);
+  const leanT = Math.max(-0.35, Math.min(0.35, -yawRate * 0.08 * Math.min(1, Math.abs(s.spd) / 4)));
+  A.lean += (leanT - A.lean) * Math.min(1, dt * 8);
+  // 점프·착지: 뜨는 순간 위로 쭉, 내려앉는 순간 납작하게(스프링으로 되돌아와요)
+  if (A.wasGrounded && !s.grounded && s.vy > 0) A.sqV += 2.6;
+  if (!A.wasGrounded && s.grounded) A.sqV -= Math.min(4, 1.2 + Math.abs(s.landVy) * 0.25);
+  A.wasGrounded = s.grounded;
+  A.sqV += ((1 - A.sq) * 220 - A.sqV * 13) * dt; A.sq += A.sqV * dt; A.sq = Math.max(0.7, Math.min(1.3, A.sq));
+  const k = A.sq, w = 1 / Math.sqrt(k);
+  const S = h.root.userData.S || (h.root.userData.S = h.root.scale.x);
+  h.root.scale.set(S * w, S * k, S * w);
+  // 통통 튀기: 한 걸음마다 한 번씩 위로(뛰면 더 높게), 서 있으면 숨쉬듯 살짝
+  const bob = s.moving && s.grounded ? Math.abs(Math.sin(s.phase)) * (s.run ? 0.09 : 0.05) * Math.min(1, Math.abs(s.spd) / 3) : Math.sin(A.t * 2.2) * 0.006;
+  h.root.position.y = bob;
+  h.root.rotation.set((s.moving ? (s.run ? 0.16 : 0.07) : 0) + (s.grounded ? 0 : -0.08), 0, A.lean);
+  // 팔다리: 걸을 때 엇갈려 흔들고, 공중에선 한쪽 무릎을 들고 두 팔을 올려요
+  const sw = Math.sin(s.phase) * s.amp * 1.25;
+  const air = s.grounded ? 0 : 1;
+  h.legL.rotation.x = sw * (1 - air) - 0.6 * air; h.legR.rotation.x = -sw * (1 - air) + 0.25 * air;
+  h.armL.rotation.set(-sw * 0.9 * (1 - air) - 0.4 * air, 0, 0.12 + 0.5 * air); h.armR.rotation.set(sw * 0.9 * (1 - air) - 0.4 * air, 0, -0.12 - 0.5 * air);
+  h.head.rotation.set(-0.05 * air, -sw * 0.08, -A.lean * 0.4);
+  // 머리 위 새: 걸음에 맞춰 까딱
+  h.bird.rotation.z = Math.sin(A.t * 3) * 0.08; h.bird.position.y = 0.54 + (s.moving ? Math.abs(Math.sin(s.phase * 2)) * 0.02 : 0);
+}
 // 배: 뾰족한 뱃머리와 둥근 선체의 작은 돛단배(빨간 아랫배·흰 뱃전·나무 갑판·삼각 돛·깃발·구명 튜브)
 const boat = new THREE.Group(); boat.visible = false; player.add(boat);
 {
@@ -3525,7 +3614,7 @@ function step(dt) {
   const surface = inStrait ? Math.max(0, gRaw) + 0.14 : onWater ? 0.06 : groundAt(P);
   if (!grounded || vy > 0) {
     vy -= 16 * dt; alt += vy * dt;
-    if (alt <= surface) { if (vy < -3 && onWater) sfx.splash(); alt = surface; vy = 0; grounded = true; }
+    if (alt <= surface) { if (vy < -3 && onWater) sfx.splash(); alt = surface; heroLandVy = vy; vy = 0; grounded = true; }
   } else {
     const diff = surface - alt;
     if (diff < -0.7) { grounded = false; vy = 0; }
@@ -3565,6 +3654,7 @@ function step(dt) {
   hairBack.rotation.x = -Math.max(-0.05, Math.min(0.22, hairX * 0.5)); hairBack.rotation.z = Math.sin(walkPhase) * 0.04 * amp;
   body.position.y = moving && grounded ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
   body.rotation.x += ((moving && run ? 0.14 : 0) - body.rotation.x) * Math.min(1, dt * 8);
+  if (hero) animateHero(dt, { F, up: P, spd: curSpd, moving, run, grounded, vy, landVy: heroLandVy, phase: walkPhase, amp });
   boat.visible = mode === 'boat';
   if (mode === 'boat') {
     const bob = Math.sin(tick * 2.6) * 0.03;
