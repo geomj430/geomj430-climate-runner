@@ -2791,7 +2791,7 @@ function checkDiscover() {
     save.cards[c.id] = today(); persist(); g.visible = false;
     burst(g.userData.spin.getWorldPosition(new THREE.Vector3()), g.userData.dir, new THREE.Color(CLIMATE[c.id].color));
     sfx.mission();
-    toast(`🃏 기후 카드 발견! <b>${esc(c.id)} ${esc(kname(c.id))}</b>`, `${esc(c.city)}(${esc(c.country)}) · 도감에 기록했어요 (${Object.keys(save.cards).length}/${CLIMATE_CARDS.length})`);
+    toast(`🃏 기후 카드 발견! <b>${esc(c.id)} ${esc(kname(c.id))}</b>`, `${esc(c.city)}(${esc(c.country)}) · 도감에 기록했어요 (${Object.keys(save.cards).length}/${CLIMATE_CARDS.length})`, 'disc');
   }
   for (const g of lmGroups) {
     const lm = g.userData.lm;
@@ -2800,7 +2800,7 @@ function checkDiscover() {
     const up = g.position.clone().normalize();
     burst(g.position.clone().addScaledVector(up, g.userData.h * 0.6), up, new THREE.Color('#ffd257'));
     sfx.right();
-    toast(`✨ 새 랜드마크 발견! <b>${lmIconHTML(lm.id)} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})`);
+    toast(`✨ 새 랜드마크 발견! <b>${lmIconHTML(lm.id)} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})`, 'disc');
   }
 }
 
@@ -2977,8 +2977,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------------------------------------------------------------- UI 도우미
-function toast(html, sub) {
-  const el = document.createElement('div'); el.className = 'toast'; el.innerHTML = html + (sub ? `<small>${sub}</small>` : '');
+function toast(html, sub, cls) {
+  const el = document.createElement('div'); el.className = 'toast' + (cls ? ' ' + cls : ''); el.innerHTML = html + (sub ? `<small>${sub}</small>` : '');
   const box = $('#toasts'); box.appendChild(el);
   while (box.children.length > 3) box.firstChild.remove();
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 3400);

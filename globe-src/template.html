@@ -66,6 +66,10 @@ button{font-family:var(--display);color:var(--ink);cursor:pointer}
 #toasts{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 74px);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(440px,calc(100vw - 24px))}
 .toast{background:#fffdf5;border:2px solid #e6c25a;border-bottom-width:4px;border-radius:14px;padding:8px 14px;font:16px var(--display);text-align:center;animation:pop .35s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .toast small{display:block;font:13px var(--body);color:var(--muted)}
+/* 기후 카드·랜드마크 첫 발견 알림은 약 20% 크게 */
+#toasts:has(.toast.disc){width:min(530px,calc(100vw - 24px))}
+.toast.disc{font-size:19px;padding:10px 17px;border-radius:17px;line-height:1.35}
+.toast.disc small{font-size:15.5px;margin-top:2px}
 img.lmi{height:1.3em;width:1.3em;vertical-align:-.3em}
 .stamp.lmk .em img.lmi{height:40px;width:40px;vertical-align:0}
 .toast.out{opacity:0;transform:translateY(-8px);transition:.4s}
