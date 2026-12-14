@@ -931,167 +931,214 @@ function part(group, geo, color, x = 0, y = 0, z = 0, opt = {}) {
   return mesh;
 }
 
-// ---------------------------------------------------------------- 캐릭터 (큰 머리의 꼬마 탐험가)
-// 점토 인형 느낌의 꼬마 탐험가: 등 뒤로 풍성하게 내려오는 긴 갈색 생머리와 핑크 머리띠, 크고 또렷한 눈,
-// 터틀넥에 캥거루 주머니가 달린 핑크 오버핏 스웨터(가슴에 노란 나침반 장미 무늬), 파란 바지, 노란 스트랩·단추의 큼직한 주황 부츠
+// ---------------------------------------------------------------- 캐릭터 (로우폴리 꼬마 탐험가 소녀)
+// 각진 면으로 깎은 꼬마 탐험가: 턱선까지 오는 삐죽삐죽한 갈색 단발, 크고 동그란 갈색 눈(가만히 서면 찡긋 윙크),
+// 세일러 깃의 연노랑 반팔 셔츠(소매는 접어 올림)와 빨간 스카프, 빨간 반바지, 주머니 달린 갈색 벨트와 허리의 나침반,
+// 갈색 배낭, 손가락 없는 장갑, 흰 양말과 갈색 부츠. 머리 위에는 네잎클로버를 문 노란 새가 앉아 있어요
 const player = new THREE.Group(); scene.add(player);
 const body = new THREE.Group(); player.add(body);
-const SKIN = '#f5d0b5', BLUSH = '#f49b8c', HAIR = '#5a3928', HAIRD = '#452a1d', HAIR_HI = '#734c38', BAND = '#e04868',
-  SWEATER = '#ee6c92', SWEATER_D = '#d9436c', STAR = '#f7dc5c', PANTS = '#3485c1', BOOTS = '#d97536', SOLE = '#cfa97e', STRAP = '#f3cc58';
+const SKIN = '#f6d2b8', SKIN_D = '#eab89a', BLUSH = '#f3a093', HAIR = '#8b5536', HAIRD = '#6d3f26', HAIR_HI = '#a8693f',
+  SHIRT = '#f3de8e', SHIRT_D = '#e3c86e', CUFF = '#f8f0d4', SCARF = '#e8625e', SHORTS = '#d9605a', SHORTS_D = '#bf4d49',
+  LEATHER = '#8f5d37', LEATHER_D = '#6f4528', BAG = '#b48d5c', BAG_D = '#987345', METAL = '#c4cad3', GLOVE = '#dcd0b6', GLOVE_D = '#b9aa8a',
+  SOCK = '#f7f5ee', BOOT = '#8e5a34', BOOT_L = '#a46c40', SOLE = '#5a3a24', BIRD = '#f6d64a', BIRD_D = '#e5b92f', BEAK = '#f19a35', LEAF = '#4fae4b', LEAF_D = '#3b8d3b';
+// 로우폴리 재질: 면마다 평평하게 칠해 각진 피규어처럼 보여요
+const lpCache = {};
+function lp(color) {
+  if (!lpCache[color]) lpCache[color] = new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.78, metalness: 0 });
+  return lpCache[color];
+}
 function cp(parent, geo, mat, x = 0, y = 0, z = 0, opt = {}) {
-  const m = new THREE.Mesh(geo, typeof mat === 'string' ? clay(mat) : mat);
+  const m = new THREE.Mesh(geo, typeof mat === 'string' ? lp(mat) : mat);
   m.position.set(x, y, z);
   if (opt.r) m.rotation.set(opt.r[0], opt.r[1], opt.r[2]);
   if (opt.s) m.scale.set(opt.s[0], opt.s[1], opt.s[2]);
   m.castShadow = true;
   parent.add(m); return m;
 }
-const CAP = (r, l) => new THREE.CapsuleGeometry(r, l, 8, 16);
-const SPH = (r, a = 0, b = Math.PI, p0 = 0, pl = Math.PI * 2) => new THREE.SphereGeometry(r, 28, 18, p0, pl, a, b);
-const CYL = (rt, rb, h, s = 24) => new THREE.CylinderGeometry(rt, rb, h, s);
-// 모서리가 둥근 상자(점토 느낌)
-const RBOX = (w, h, d, r = 0.02) => { const sh = new THREE.Shape(), x = -w / 2 + r, y = -h / 2 + r, W2 = w - 2 * r, H2 = h - 2 * r; sh.moveTo(x, y - r); sh.lineTo(x + W2, y - r); sh.quadraticCurveTo(x + W2 + r, y - r, x + W2 + r, y); sh.lineTo(x + W2 + r, y + H2); sh.quadraticCurveTo(x + W2 + r, y + H2 + r, x + W2, y + H2 + r); sh.lineTo(x, y + H2 + r); sh.quadraticCurveTo(x - r, y + H2 + r, x - r, y + H2); sh.lineTo(x - r, y); sh.quadraticCurveTo(x - r, y - r, x, y - r); const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r * 0.9, bevelSegments: 3, curveSegments: 6 }); g.translate(0, 0, -Math.max(0.001, d - 2 * r) / 2); return g; };
-// 점마다 굵기가 다른 매끈한 튜브(양 끝은 막혀 있어요)
-const ttube = (pts, sq = 1) => { const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(q[0], q[1], q[2]))), N = 30, M = 16, fr = curve.computeFrenetFrames(N, false), pos = [], idx = [];
-  const rad = (t) => { const k = t * (pts.length - 1), k0 = Math.min(pts.length - 2, Math.floor(k)), u = k - k0, e = u * u * (3 - 2 * u); return pts[k0][3] + (pts[k0 + 1][3] - pts[k0][3]) * e; };
-  for (let i = 0; i <= N; i++) { const t = i / N, c = curve.getPointAt(t), r = rad(t); for (let j = 0; j < M; j++) { const a = j / M * Math.PI * 2; pos.push(c.x + (fr.normals[i].x * Math.cos(a) * sq + fr.binormals[i].x * Math.sin(a)) * r, c.y + (fr.normals[i].y * Math.cos(a) * sq + fr.binormals[i].y * Math.sin(a)) * r, c.z + (fr.normals[i].z * Math.cos(a) * sq + fr.binormals[i].z * Math.sin(a)) * r); } }
-  const e = curve.getPointAt(1), s0 = curve.getPointAt(0); pos.push(e.x, e.y, e.z, s0.x, s0.y, s0.z); const tip = (N + 1) * M, root = tip + 1;
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M; idx.push(a, b, a + M, b, b + M, a + M); }
-  for (let j = 0; j < M; j++) { idx.push(N * M + j, N * M + (j + 1) % M, tip); idx.push(root, (j + 1) % M, j); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+const SPH = (r, w = 8, h = 6) => new THREE.SphereGeometry(r, w, h);
+const CYL = (rt, rb, h, s = 8) => new THREE.CylinderGeometry(rt, rb, h, s);
+const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const CONE = (r, h, s = 4) => new THREE.ConeGeometry(r, h, s);
+// 삼각형 판(스카프 끝, 깃처럼 얇은 조각): 세 점 + 두께
+const TRI = (a, b, c, d = 0.012) => { const sh = new THREE.Shape(); sh.moveTo(a[0], a[1]); sh.lineTo(b[0], b[1]); sh.lineTo(c[0], c[1]); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); return g; };
 const legL = new THREE.Group(), legR = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
-legL.position.set(0.072, 0.42, 0); legR.position.set(-0.072, 0.42, 0);
-armL.position.set(0.19, 0.74, 0); armR.position.set(-0.19, 0.74, 0);
+legL.position.set(0.075, 0.43, 0); legR.position.set(-0.075, 0.43, 0);
+armL.position.set(0.2, 0.75, 0); armR.position.set(-0.2, 0.75, 0);
 body.add(legL, legR, armL, armR);
-// 다리: 허벅지부터 발목까지 슬림한 파란 바지 + 발목 위로 올라오는 큼직한 주황 부츠
+// 다리: 넓게 퍼지는 빨간 반바지 → 맨다리 → 접힌 흰 양말 → 갈색 부츠(접힌 윗단, 버클 끈, 두꺼운 밑창)
 const kneeL = new THREE.Group(), kneeR = new THREE.Group(), shoeL = new THREE.Group(), shoeR = new THREE.Group();
-const foot = (k) => { const sh = new THREE.Shape(), P2 = (x, z) => [x * k, -z * k]; sh.moveTo(...P2(0, -0.105)); sh.bezierCurveTo(...P2(0.05, -0.105), ...P2(0.058, -0.07), ...P2(0.055, -0.03)); sh.bezierCurveTo(...P2(0.052, 0.02), ...P2(0.068, 0.06), ...P2(0.066, 0.1)); sh.bezierCurveTo(...P2(0.064, 0.15), ...P2(0.03, 0.165), ...P2(0, 0.165)); sh.bezierCurveTo(...P2(-0.03, 0.165), ...P2(-0.064, 0.15), ...P2(-0.066, 0.1)); sh.bezierCurveTo(...P2(-0.068, 0.06), ...P2(-0.052, 0.02), ...P2(-0.055, -0.03)); sh.bezierCurveTo(...P2(-0.058, -0.07), ...P2(-0.05, -0.105), ...P2(0, -0.105)); return sh; };
 for (const [leg, knee, shoe, s] of [[legL, kneeL, shoeL, 1], [legR, kneeR, shoeR, -1]]) {
-  cp(leg, CAP(0.056, 0.1), PANTS, 0, -0.1, 0);
-  knee.position.set(0, -0.19, 0); leg.add(knee); cp(knee, SPH(0.052), PANTS, 0, 0, 0);
-  cp(knee, CAP(0.047, 0.1), PANTS, 0, -0.07, 0);
-  shoe.position.set(0, -0.18, 0.02); knee.add(shoe);
-  // 두꺼운 베이지 밑창(뒤굽이 살짝 높음)
-  const sole = new THREE.ExtrudeGeometry(foot(1.12), { depth: 0.03, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.009, bevelSegments: 4, curveSegments: 14 }); sole.rotateX(-Math.PI / 2);
-  cp(shoe, sole, SOLE, 0, -0.075, -0.015);
-  cp(shoe, RBOX(0.1, 0.03, 0.07, 0.012), SOLE, 0, -0.06, -0.09);
-  // 부츠 발등·앞코
-  const up = new THREE.ExtrudeGeometry(foot(0.98), { depth: 0.01, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.018, bevelSegments: 6, curveSegments: 14 }); up.rotateX(-Math.PI / 2);
-  cp(shoe, up, BOOTS, 0, -0.03, -0.01);
-  cp(shoe, SPH(0.066), BOOTS, 0, -0.005, 0.105, { s: [1.0, 0.75, 1.25] });
-  // 발목 위로 넉넉하게 올라오는 부츠 통 + 접힌 윗단: 정강이(무릎 그룹)에 붙여서 걷거나 뛸 때 다리와 함께 움직여요
-  cp(knee, CYL(0.078, 0.072, 0.18, 22), BOOTS, 0, -0.11, 0);
-  cp(knee, CYL(0.088, 0.082, 0.045, 22), '#c9652b', 0, -0.012, 0);
-  cp(knee, new THREE.TorusGeometry(0.084, 0.014, 8, 22), BOOTS, 0, 0.01, 0, { r: [Math.PI / 2, 0, 0] });
-  // 발목 관절: 발이 꺾여도 부츠 통과 발등 사이가 벌어지지 않게 둥글게 채워요
-  cp(shoe, SPH(0.074), BOOTS, 0, 0.0, -0.015, { s: [1, 0.95, 1.05] });
-  cp(shoe, new THREE.TorusGeometry(0.07, 0.022, 8, 20, Math.PI), STRAP, 0, -0.01, 0.06, { r: [0, Math.PI / 2, 0], s: [1, 0.85, 1.05] });
-  cp(knee, CYL(0.027, 0.027, 0.018, 18), STRAP, 0.078 * s, -0.08, 0, { r: [0, 0, Math.PI / 2] });
-  cp(knee, CYL(0.014, 0.014, 0.022, 14), '#e2b23e', 0.08 * s, -0.08, 0, { r: [0, 0, Math.PI / 2] });
+  cp(leg, CYL(0.082, 0.098, 0.15, 8), SHORTS, 0.008 * s, -0.065, 0.005);
+  cp(leg, CYL(0.104, 0.104, 0.035, 8), SHORTS_D, 0.01 * s, -0.15, 0.005);
+  cp(leg, CYL(0.05, 0.046, 0.1, 7), SKIN, 0, -0.15, 0);
+  knee.position.set(0, -0.2, 0); leg.add(knee);
+  cp(knee, SPH(0.048, 7, 5), SKIN, 0, 0, 0);
+  cp(knee, CYL(0.045, 0.04, 0.08, 7), SKIN, 0, -0.035, 0);
+  cp(knee, CYL(0.06, 0.056, 0.035, 8), SOCK, 0, -0.07, 0);
+  cp(knee, CYL(0.05, 0.052, 0.05, 7), SOCK, 0, -0.09, 0);
+  // 부츠 통: 발목 위로 올라오고 윗단이 밖으로 접혀요
+  cp(knee, CYL(0.068, 0.064, 0.085, 8), BOOT, 0, -0.145, 0);
+  cp(knee, CYL(0.077, 0.072, 0.03, 8), BOOT_L, 0, -0.1, 0);
+  cp(knee, CYL(0.07, 0.07, 0.02, 8), LEATHER_D, 0, -0.155, 0);
+  cp(knee, BOX(0.026, 0.026, 0.012), METAL, 0.045 * s, -0.155, 0.05, { r: [0, 0.6 * s, 0] });
+  shoe.position.set(0, -0.19, 0); knee.add(shoe);
+  cp(shoe, SPH(0.068, 8, 5), BOOT, 0, -0.005, 0);
+  cp(shoe, BOX(0.115, 0.07, 0.15), BOOT, 0, -0.035, 0.04);
+  cp(shoe, SPH(0.062, 8, 5), BOOT, 0, -0.04, 0.115, { s: [0.98, 0.7, 1] });
+  cp(shoe, BOX(0.12, 0.012, 0.06), LEATHER_D, 0, -0.005, 0.075, { r: [-0.25, 0, 0] });
+  cp(shoe, BOX(0.13, 0.028, 0.235), SOLE, 0, -0.078, 0.045);
 }
-// 팔: 핑크 긴소매 + 손목의 진한 핑크 시보리 + 손
+// 팔: 접어 올린 반팔 소매 → 맨팔 → 손가락 없는 장갑. 왼손은 검지를 펴서 앞을 가리킬 수 있어요
 const elbowL = new THREE.Group(), elbowR = new THREE.Group(), handL = new THREE.Group(), handR = new THREE.Group();
+let pointF = null;
 for (const [arm, el, hand, s] of [[armL, elbowL, handL, 1], [armR, elbowR, handR, -1]]) {
-  cp(arm, SPH(0.072), SWEATER, 0, 0, 0);
-  cp(arm, CAP(0.064, 0.09), SWEATER, 0.006 * s, -0.07, 0);
-  el.position.set(0.01 * s, -0.135, 0); arm.add(el);
-  cp(el, SPH(0.062), SWEATER, 0, 0, 0);
-  cp(el, CAP(0.062, 0.07), SWEATER, 0.003 * s, -0.05, 0);
-  cp(el, CYL(0.06, 0.057, 0.04), SWEATER_D, 0.005 * s, -0.105, 0);
-  hand.position.set(0.007 * s, -0.15, 0.005); el.add(hand);
-  cp(hand, SPH(0.047), SKIN, 0, 0, 0, { s: [0.85, 1.1, 0.95] });
-  cp(hand, CAP(0.015, 0.022), SKIN, -0.03 * s, 0.012, 0.03, { r: [0.3, 0, 0.5 * s] });
+  cp(arm, SPH(0.068, 8, 6), SHIRT, 0, 0, 0);
+  cp(arm, CYL(0.066, 0.062, 0.09, 8), SHIRT, 0.004 * s, -0.05, 0);
+  cp(arm, CYL(0.07, 0.07, 0.035, 8), CUFF, 0.006 * s, -0.1, 0);
+  cp(arm, CYL(0.04, 0.038, 0.06, 7), SKIN, 0.008 * s, -0.12, 0);
+  el.position.set(0.008 * s, -0.14, 0); arm.add(el);
+  cp(el, SPH(0.039, 7, 5), SKIN, 0, 0, 0);
+  cp(el, CYL(0.038, 0.034, 0.1, 7), SKIN, 0, -0.05, 0);
+  hand.position.set(0, -0.12, 0); el.add(hand);
+  cp(hand, CYL(0.048, 0.046, 0.035, 7), GLOVE_D, 0, 0.01, 0);
+  cp(hand, BOX(0.07, 0.065, 0.075), GLOVE, 0, -0.035, 0.004);
+  cp(hand, BOX(0.066, 0.028, 0.066), SKIN, 0, -0.078, 0.01, { r: [0.25, 0, 0] });
+  cp(hand, BOX(0.022, 0.045, 0.025), GLOVE, -0.034 * s, -0.035, 0.03, { r: [0.3, 0, 0.35 * s] });
+  if (s > 0) { pointF = new THREE.Group(); pointF.position.set(0.018, -0.07, 0.03); hand.add(pointF); cp(pointF, CYL(0.012, 0.013, 0.07, 5), SKIN, 0, -0.03, 0); pointF.scale.setScalar(0.001); }
 }
-// 몸통: 파란 바지 허리 + 여유 있는 오버핏 핑크 스웨터(아랫단 시보리)
-cp(body, CYL(0.15, 0.158, 0.08), PANTS, 0, 0.42, 0);
-cp(body, CAP(0.175, 0.18), SWEATER, 0, 0.63, 0, { s: [1.05, 1, 0.98] });
-cp(body, CYL(0.185, 0.19, 0.12), SWEATER, 0, 0.5, 0);
-cp(body, CYL(0.19, 0.188, 0.05), SWEATER_D, 0, 0.43, 0);
-for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; cp(body, CAP(0.006, 0.03), '#c93a61', Math.sin(a) * 0.192, 0.43, Math.cos(a) * 0.192); }
-// 터틀넥: 목을 도톰하게 감싸는 접힌 깃
-cp(body, CYL(0.088, 0.1, 0.1), SWEATER_D, 0, 0.85, 0);
-cp(body, new THREE.TorusGeometry(0.1, 0.03, 10, 24), SWEATER_D, 0, 0.82, 0, { r: [Math.PI / 2, 0, 0] });
-cp(body, new THREE.TorusGeometry(0.092, 0.026, 10, 24), SWEATER_D, 0, 0.88, 0, { r: [Math.PI / 2, 0, 0] });
-for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; cp(body, CAP(0.006, 0.06), '#c93a61', Math.sin(a) * 0.104, 0.85, Math.cos(a) * 0.104); }
-// 배 앞의 볼록한 캥거루 주머니(양옆 손 넣는 입구)
-cp(body, RBOX(0.22, 0.11, 0.05, 0.022), SWEATER, 0, 0.52, 0.175, { r: [-0.05, 0, 0] });
-for (const s of [1, -1]) cp(body, RBOX(0.012, 0.095, 0.03, 0.005), SWEATER_D, 0.1 * s, 0.525, 0.19, { r: [0, 0, 0.28 * s] });
-// 가슴의 노란 무늬: 지구본 탐험대다운 나침반 장미(얇게 돌출)
-{ const st = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + Math.PI / 2, r = i % 4 === 0 ? 0.062 : i % 2 === 0 ? 0.034 : 0.015; i ? st.lineTo(Math.cos(a) * r, Math.sin(a) * r) : st.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-  const sg = new THREE.ExtrudeGeometry(st, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 2 });
-  cp(body, sg, STAR, 0, 0.67, 0.172, { r: [-0.18, 0, 0] }); cp(body, CYL(0.011, 0.011, 0.012, 14), '#e8c23e', 0, 0.672, 0.186, { r: [Math.PI / 2 - 0.18, 0, 0] }); }
-// 머리: 동글동글한 얼굴, 크고 또렷한 눈, 볼 홍조, 작은 입, 귀
-const head = new THREE.Group(); head.position.set(0, 1.07, 0); body.add(head);
-cp(head, SPH(0.28), SKIN, 0, 0, 0, { s: [1.02, 0.98, 0.96] });
+// 몸통: 아랫단이 살짝 퍼지는 연노랑 셔츠 + 단추 줄
+cp(body, CYL(0.17, 0.168, 0.09, 10), SHORTS, 0, 0.42, 0, { s: [1, 1, 0.86] });
+cp(body, CYL(0.145, 0.168, 0.3, 10), SHIRT, 0, 0.64, 0, { s: [1, 1, 0.84] });
+cp(body, CYL(0.17, 0.188, 0.1, 10), SHIRT, 0, 0.5, 0, { s: [1, 1, 0.88] });
+cp(body, BOX(0.012, 0.24, 0.01), SHIRT_D, 0.012, 0.58, 0.146, { r: [-0.07, 0, 0] });
+for (let k = 0; k < 3; k++) cp(body, CYL(0.009, 0.009, 0.008, 6), '#fffaf0', 0.012, 0.66 - k * 0.075, 0.149 - k * 0.004, { r: [Math.PI / 2, 0, 0] });
+// 목과 세일러 깃(앞은 V자로 벌어지고 뒤는 네모난 깃)
+cp(body, CYL(0.055, 0.06, 0.1, 7), SKIN, 0, 0.83, 0);
+for (const s of [1, -1]) cp(body, TRI([0.02 * s, 0.0], [0.13 * s, 0.03], [0.1 * s, -0.11], 0.018), CUFF, 0, 0.805, 0.118, { r: [-0.45, 0, 0] });
+cp(body, BOX(0.24, 0.13, 0.02), CUFF, 0, 0.74, -0.135, { r: [-0.08, 0, 0] });
+// 빨간 스카프: 목에 두르고 가슴 앞에서 묶은 매듭과 늘어진 두 끝
+cp(body, new THREE.TorusGeometry(0.065, 0.02, 5, 9), SCARF, 0, 0.8, 0.0, { r: [Math.PI / 2 + 0.25, 0, 0] });
+cp(body, SPH(0.028, 6, 5), SCARF, 0, 0.74, 0.13);
+cp(body, TRI([-0.005, 0], [-0.065, -0.02], [-0.03, -0.11], 0.014), SCARF, 0, 0.74, 0.135, { r: [-0.15, 0, 0.05] });
+cp(body, TRI([0.005, 0], [0.065, -0.02], [0.035, -0.095], 0.014), '#d24f4c', 0, 0.74, 0.14, { r: [-0.15, 0, -0.05] });
+// 벨트: 갈색 띠, 네모 버클, 앞의 주머니 두 개와 옆 주머니, 왼쪽 허리에 매단 나침반
+cp(body, CYL(0.182, 0.182, 0.04, 12), LEATHER, 0, 0.455, 0, { s: [1, 1, 0.88] });
+cp(body, BOX(0.06, 0.045, 0.012), METAL, 0, 0.455, 0.165);
+cp(body, BOX(0.036, 0.025, 0.014), LEATHER, 0, 0.455, 0.168);
+const pouch = (x, z, ry) => { const g = new THREE.Group(); g.position.set(x, 0.43, z); g.rotation.y = ry; body.add(g);
+  cp(g, BOX(0.075, 0.075, 0.045), LEATHER, 0, 0, 0); cp(g, BOX(0.08, 0.03, 0.05), LEATHER_D, 0, 0.028, 0.004, { r: [0.12, 0, 0] }); cp(g, BOX(0.012, 0.012, 0.006), METAL, 0, 0.018, 0.03); };
+pouch(0.1, 0.15, 0.5); pouch(-0.1, 0.15, -0.5); pouch(-0.175, 0.0, -Math.PI / 2);
+{ const cg = new THREE.Group(); cg.position.set(0.172, 0.4, 0.06); cg.rotation.set(0, Math.PI / 2 - 0.35, 0.08); body.add(cg);
+  cp(cg, CYL(0.006, 0.006, 0.04, 4), METAL, 0, 0.045, 0);
+  cp(cg, CYL(0.04, 0.04, 0.016, 12), METAL, 0, 0, 0, { r: [Math.PI / 2, 0, 0] });
+  cp(cg, CYL(0.032, 0.032, 0.006, 12), '#fbf8ee', 0, 0, 0.007, { r: [Math.PI / 2, 0, 0] });
+  cp(cg, CONE(0.009, 0.03, 3), '#e04848', 0, 0.014, 0.012, { s: [1, 1, 0.3] });
+  cp(cg, CONE(0.009, 0.03, 3), '#3a6fd0', 0, -0.014, 0.012, { r: [0, 0, Math.PI], s: [1, 1, 0.3] });
+  cp(cg, SPH(0.008, 6, 4), METAL, 0, 0.042, 0); }
+// 배낭: 덮개와 앞주머니, 옆주머니, 어깨끈
+{ const bp = new THREE.Group(); bp.position.set(0, 0.62, -0.19); body.add(bp);
+  cp(bp, BOX(0.27, 0.27, 0.13), BAG, 0, 0, 0);
+  cp(bp, BOX(0.28, 0.1, 0.145), BAG_D, 0, 0.12, 0.002, { r: [-0.05, 0, 0] });
+  cp(bp, BOX(0.29, 0.03, 0.15), BAG_D, 0, 0.145, 0.0);
+  cp(bp, BOX(0.17, 0.12, 0.045), BAG, 0, -0.06, -0.085);
+  cp(bp, BOX(0.18, 0.045, 0.055), BAG_D, 0, -0.01, -0.087, { r: [0.15, 0, 0] });
+  for (const s of [1, -1]) { cp(bp, BOX(0.025, 0.1, 0.015), LEATHER, 0.065 * s, 0.07, -0.074); cp(bp, BOX(0.022, 0.018, 0.01), METAL, 0.065 * s, 0.025, -0.082);
+    cp(bp, BOX(0.045, 0.13, 0.09), BAG_D, 0.155 * s, -0.04, 0); cp(bp, BOX(0.05, 0.03, 0.095), BAG, 0.158 * s, 0.03, 0); }
+  cp(bp, new THREE.TorusGeometry(0.035, 0.01, 4, 8, Math.PI), LEATHER, 0, 0.16, 0.0, { r: [0, Math.PI / 2, 0] }); }
 for (const s of [1, -1]) {
-  cp(head, SPH(0.052), SKIN, 0.282 * s, -0.035, 0.0, { s: [0.55, 1, 0.85] });
-  cp(head, SPH(0.07), '#ffffff', 0.098 * s, -0.025, 0.238, { s: [0.82, 1.0, 0.38] });
-  cp(head, SPH(0.052), '#3b2318', 0.094 * s, -0.03, 0.252, { s: [0.82, 1.0, 0.36] });
-  cp(head, SPH(0.026), '#1e110b', 0.094 * s, -0.032, 0.265, { s: [0.85, 1, 0.4] });
-  cp(head, SPH(0.014), '#ffffff', 0.08 * s, -0.008, 0.274);
-  cp(head, SPH(0.007), '#ffffff', 0.108 * s, -0.052, 0.272);
-  cp(head, new THREE.TorusGeometry(0.066, 0.008, 6, 20, Math.PI * 0.85), '#2a1810', 0.098 * s, -0.025, 0.262, { r: [-0.15, 0, Math.PI * 0.075], s: [0.85, 1.05, 1] });
-  for (let k = 0; k < 2; k++) cp(head, CAP(0.004, 0.02), '#2a1810', (0.15 + k * 0.012) * s, 0.02 - k * 0.012, 0.232 - k * 0.01, { r: [0, 0, (-0.9 - k * 0.3) * s] });
-  cp(head, CAP(0.005, 0.04), '#5a3928', 0.1 * s, 0.075, 0.255, { r: [0, 0, Math.PI / 2 + 0.12 * s] });
-  cp(head, SPH(0.042), BLUSH, 0.175 * s, -0.1, 0.205, { s: [1.15, 0.55, 0.4] });
+  cp(body, BOX(0.034, 0.022, 0.32), LEATHER, 0.115 * s, 0.795, -0.01, { r: [0.12, 0, 0] });
+  cp(body, BOX(0.032, 0.25, 0.018), LEATHER, 0.11 * s, 0.66, 0.135, { r: [-0.12, 0, 0.06 * s] });
 }
-cp(head, new THREE.TorusGeometry(0.018, 0.006, 6, 12, Math.PI * 0.8), '#8a4a40', 0, -0.12, 0.258, { r: [0.15, 0, Math.PI * 1.1] });
-cp(head, SPH(0.014), '#eeb999', 0, -0.07, 0.272);
-// 머리카락: 하나로 이어진 머리 껍질(오른쪽으로 살짝 탄 가르마, 눈썹 위까지 덮는 앞머리, 귀는 드러남)
+// 머리: 각진 얼굴(턱이 살짝 갸름), 크고 동그란 눈, 웃으며 벌린 입, 볼 홍조, 귀
+const head = new THREE.Group(); head.position.set(0, 1.07, 0); body.add(head);
+const HR = 0.25;
+{ const g = new THREE.SphereGeometry(HR, 14, 11), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = y < 0 ? 1 - 0.2 * Math.pow(-y / HR, 1.6) : 1;   // 아래로 갈수록 좁아지는 턱
+    p.setXYZ(i, x * k * 1.02, y * 0.96, z * (y < 0 ? 1 - 0.08 * Math.pow(-y / HR, 2) : 1) * 0.94); }
+  g.computeVertexNormals(); cp(head, g, SKIN, 0, 0, 0); }
+// 얼굴 표면 위의 z 좌표(눈·입을 얼굴에 붙여요)
+const faceZ = (x, y) => { const yy = y / 0.96, k = yy < 0 ? 1 - 0.2 * Math.pow(-yy / HR, 1.6) : 1, xx = x / (1.02 * k); return Math.sqrt(Math.max(0, HR * HR - xx * xx - yy * yy)) * (yy < 0 ? 1 - 0.08 * Math.pow(-yy / HR, 2) : 1) * 0.94; };
+const eyeOpenR = new THREE.Group(), eyeWinkR = new THREE.Group(), eyeOpenL = new THREE.Group();
+head.add(eyeOpenR, eyeWinkR, eyeOpenL);
+for (const [g, s] of [[eyeOpenL, 1], [eyeOpenR, -1]]) {
+  const ex = 0.088 * s, ey = -0.02, ez = faceZ(ex, ey);
+  g.position.set(ex, ey, ez - 0.012); g.rotation.y = Math.atan2(ex, ez) * 0.8;
+  cp(g, SPH(0.052, 10, 8), '#ffffff', 0, 0, 0, { s: [0.82, 1.08, 0.32] });
+  cp(g, SPH(0.044, 10, 8), '#7a4526', 0, -0.006, 0.006, { s: [0.8, 1.04, 0.32] });
+  cp(g, SPH(0.024, 8, 6), '#2b160c', 0, -0.008, 0.013, { s: [0.85, 1, 0.3] });
+  cp(g, SPH(0.012, 6, 5), '#ffffff', 0.012 * s, 0.016, 0.019);
+  cp(g, SPH(0.006, 6, 4), '#ffffff', -0.014 * s, -0.026, 0.017);
+  cp(g, BOX(0.09, 0.012, 0.014), '#3a2015', 0, 0.052, 0.008, { r: [0, 0, -0.12 * s] });
+  // 눈썹
+  cp(head, BOX(0.06, 0.011, 0.01), '#6d3f26', ex * 1.04, 0.075, faceZ(ex, 0.075) + 0.004, { r: [0, Math.atan2(ex, ez) * 0.8, 0.16 * s] });
+}
+// 윙크하는 오른쪽 눈: 꼭 감아 웃는 ">" 모양
+{ const ex = -0.088, ey = -0.02, ez = faceZ(ex, ey);
+  eyeWinkR.position.set(ex, ey, ez); eyeWinkR.rotation.y = Math.atan2(ex, ez) * 0.8;
+  cp(eyeWinkR, BOX(0.06, 0.014, 0.012), '#3a2015', -0.003, 0.012, 0, { r: [0, 0, -0.35] });
+  cp(eyeWinkR, BOX(0.06, 0.014, 0.012), '#3a2015', -0.003, -0.012, 0, { r: [0, 0, 0.35] });
+  eyeWinkR.visible = false; }
+// 입: 활짝 웃으며 벌린 입(아래로 둥근 반달) + 혀
+{ const my = -0.115, mz = faceZ(0, my);
+  const sh = new THREE.Shape(); sh.moveTo(-0.048, 0); for (let i = 0; i <= 8; i++) { const a = Math.PI + i / 8 * Math.PI; sh.lineTo(Math.cos(a) * 0.048, Math.sin(a) * 0.05); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.01, bevelEnabled: false });
+  cp(head, g, '#8e2f30', 0, my + 0.012, mz - 0.006, { r: [-0.35, 0, 0] });
+  cp(head, SPH(0.026, 8, 5), '#f2848a', 0, my - 0.022, mz - 0.002, { s: [1, 0.5, 0.35] }); }
+cp(head, CONE(0.012, 0.022, 3), SKIN_D, 0, -0.06, faceZ(0, -0.06) + 0.006, { r: [Math.PI / 2, 0, 0] });
+for (const s of [1, -1]) {
+  cp(head, SPH(0.03, 7, 5), BLUSH, 0.15 * s, -0.085, faceZ(0.15, -0.085) - 0.004, { s: [1.3, 0.6, 0.35], r: [0, 0.6 * s, 0] });
+  cp(head, SPH(0.045, 6, 5), SKIN, 0.245 * s, -0.035, -0.01, { s: [0.5, 1, 0.8] });
+}
+// 머리카락: 각진 면으로 된 단발 껍질. 앞머리는 눈썹 위, 옆머리는 얼굴을 감싸 턱선까지, 끝은 삐죽삐죽해요
 const hair = new THREE.Group(); head.add(hair);
-{ const HL = [[0, 0.4], [0.08, 0.41], [0.16, 0.42], [0.26, 0.5], [0.33, 0.62], [0.42, 0.6], [0.47, 0.5], [0.53, 0.55], [0.62, 0.72], [1.0, 0.78]];
-  const PART = -0.18;
-  const hl = (ph) => { const u = Math.abs(ph) / Math.PI; for (let i = 1; i < HL.length; i++) if (u <= HL[i][0]) { const t = (u - HL[i - 1][0]) / (HL[i][0] - HL[i - 1][0]), e = t * t * (3 - 2 * t); return (HL[i - 1][1] + (HL[i][1] - HL[i - 1][1]) * e) * Math.PI; } return HL[HL.length - 1][1] * Math.PI; };
-  const NP = 96, NT = 30, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color(HAIR_HI);
-  for (let j = 0; j <= NT + 1; j++) for (let i = 0; i < NP; i++) {
-    const ph = (i / NP) * Math.PI * 2 - Math.PI, tm = hl(ph), t = Math.min(j, NT) / NT, th = t * tm, side = Math.sign(ph - PART) || 1;
-    const sweep = Math.sin((ph + side * th * 0.8) * 12) * 0.5 + 0.5;
-    let r = 0.29 + 0.02 * Math.sin(Math.min(1, th / 1.2) * Math.PI * 0.9);
-    r -= 0.004 * sweep * Math.min(1, th * 2);
-    r -= 0.012 * Math.exp(-Math.pow((ph - PART) / 0.07, 2)) * Math.max(0, 1 - th / 0.9);
-    r += 0.014 * Math.pow(t, 3) * (Math.abs(ph) < 0.6 ? 1.3 : 1);
-    if (j === NT + 1) r = 0.272;
-    const st = Math.sin(th), x = st * Math.sin(ph) * r * 1.02, y = Math.cos(th) * r * 0.98, z = st * Math.cos(ph) * r * 0.96;
-    pos.push(x, y, z); const c = cA.clone().lerp(cB, sweep * 0.3 + t * 0.15).lerp(cL, Math.max(0, 1 - th * 1.5) * 0.45); col.push(c.r, c.g, c.b); }
-  for (let j = 0; j <= NT; j++) for (let i = 0; i < NP; i++) { const a = j * NP + i, b = j * NP + (i + 1) % NP; idx.push(a, a + NP, b, b, a + NP, b + NP); }
-  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.setIndex(idx); hg.computeVertexNormals();
-  const hm = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })); hm.castShadow = true; hair.add(hm); }
-// 비대칭 앞머리: 오른쪽 가르마에서 이마 위로 부드럽게 쓸어내리는 가는 가닥들(머리 표면을 따라 붙어요)
-{ const S = (ph, th, r) => [Math.sin(th) * Math.sin(ph) * r * 1.02, Math.cos(th) * r * 0.98, Math.sin(th) * Math.cos(ph) * r * 0.96];
-  // 가닥을 촘촘히 겹쳐서 한 장으로 이어진 앞머리처럼 보이게(가닥 사이엔 옅은 결만 남아요)
-  for (let k = 0; k <= 15; k++) { const u = k / 15, pe = -1.05 + 2.2 * u, te = 1.3 - 0.16 * Math.pow(Math.abs(u - 0.45) * 2, 2) + 0.025 * Math.sin(k * 2.1), w = 0.046, p0 = -0.18 + (pe > -0.18 ? 0.05 : -0.05), pts = [];
-    for (let i = 0; i <= 4; i++) { const t = i / 4, e = t * t * (3 - 2 * t), ph = p0 + (pe - p0) * (0.3 * t + 0.7 * e), th = 0.22 + (te - 0.22) * t, r = 0.285 + 0.012 * Math.sin(t * Math.PI) + 0.006 * t;
-      pts.push([...S(ph, th, r), w * (1 - 0.6 * t * t)]); }
-    cp(hair, ttube(pts, 0.75), k % 4 === 1 ? HAIR_HI : k % 4 === 3 ? '#4f3223' : HAIR); } }
-// 정수리 바보털 두 가닥
-cp(hair, ttube([[0.06, 0.26, 0.0, 0.026], [0.09, 0.33, 0.02, 0.022], [0.14, 0.34, 0.03, 0.008]]), HAIR);
-cp(hair, ttube([[0.08, 0.25, -0.04, 0.022], [0.13, 0.3, -0.05, 0.018], [0.17, 0.28, -0.05, 0.006]]), HAIRD);
-// 핑크 머리띠: 정수리 바로 앞쪽에서 귀 위까지 둘러요
-cp(hair, new THREE.TorusGeometry(0.306, 0.024, 10, 40, Math.PI), BAND, 0, -0.03, 0.0, { r: [-0.1, 0, 0], s: [1.03, 1.0, 1] });
-// 어깨를 덮고 등 중간까지 내려오는 뒷머리: 가운데가 살짝 길고, 끝은 매끈하게 안쪽으로 둥글게 말려요 (걸을 때 출렁여요)
-const hairBack = new THREE.Group(); hairBack.position.set(0, 0.02, -0.02); hair.add(hairBack);
-{ const NU = 56, NV = 30, VC = 8, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color(HAIR_HI);
-  const P0 = 0.42, PW = 1.16;
-  // u(0~1)마다 길이가 조금씩 다름: 등 가운데가 가장 길고 옆으로 갈수록 짧아져요
-  const len = (u) => 0.4 + 0.08 * Math.sin(u * Math.PI) + 0.006 * Math.sin(u * 9);
-  const prof = (v) => { const e = v * v * (3 - 2 * v); return { rx: 0.3 + 0.055 * Math.sin(Math.min(1, v * 1.5) * Math.PI / 2) - 0.035 * v * v * v, rz: 0.29 - 0.06 * e, zc: -0.01 - 0.04 * e }; };
-  const pt = (u, v) => { const ph = Math.PI * (P0 + PW * u), p = prof(v), str = Math.sin(ph * 15 + v * 2.5) * 0.5 + 0.5, rr = 1 + 0.03 * (str - 0.5) * Math.min(1, v * 3) - 0.04 * Math.pow(v, 4);
-    return [Math.sin(ph) * p.rx * rr, -len(u) * v, Math.cos(ph) * p.rz * rr + p.zc, str]; };
-  // 밑단 말림: v=1에서 아래로 내려가다 둥글게 안쪽(등 쪽)으로 감겨 올라가요
-  const CR = 0.032;
-  const ptc = (u, k) => { const q = pt(u, 1), a = k * Math.PI * 0.95, ph = Math.PI * (P0 + PW * u), nx = Math.sin(ph), nz = Math.cos(ph), h = (1 - Math.cos(a)) * CR;
-    return [q[0] - nx * h, q[1] - Math.sin(a) * CR, q[2] - nz * h, q[3]]; };
-  for (let j = 0; j <= NV + VC; j++) for (let i = 0; i <= NU; i++) {
-    const v = Math.min(1, j / NV), u = i / NU, q = j <= NV ? pt(u, v) : ptc(u, (j - NV) / VC);
-    pos.push(q[0], q[1], q[2]);
-    const c = cA.clone().lerp(cB, (1 - q[3]) * 0.35 + v * 0.12).lerp(cL, q[3] * 0.28 * (1 - v)); col.push(c.r, c.g, c.b); }
-  for (let j = 0; j < NV + VC; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide })); m.castShadow = true; hairBack.add(m);
-  // 양옆 가장자리는 도톰하게 둘러 얇은 판처럼 보이지 않게
-  for (const u of [0, 1]) { const e = []; for (let k = 0; k <= 6; k++) { const q = k < 6 ? pt(u, 0.06 + k * 0.17) : ptc(u, 0.5); e.push([q[0] * 0.98, q[1], q[2], 0.026 + 0.008 * Math.sin(k / 6 * Math.PI)]); } cp(hairBack, ttube(e, 0.75), HAIR); }
-  // 얼굴 옆으로 흘러내려 어깨에 닿는 옆머리 다발(끝이 앞쪽으로 살짝 말림)
-  for (const s of [1, -1]) cp(hairBack, ttube([[0.255 * s, -0.04, 0.09, 0.045], [0.285 * s, -0.2, 0.06, 0.05], [0.3 * s, -0.33, 0.04, 0.042], [0.29 * s, -0.4, 0.07, 0.022], [0.27 * s, -0.4, 0.1, 0.006]], 0.6), HAIR); }
+{ // u = |방위|/π (0 앞, 1 뒤) 마다 머리카락이 내려오는 깊이(π 단위, 0.5를 넘으면 아래로 곧게 내려와요)
+  const HL = [[0, 0.405], [0.15, 0.42], [0.2, 0.5], [0.26, 0.76], [0.4, 0.78], [0.7, 0.74], [1.0, 0.72]];
+  const depth = (u) => { for (let i = 1; i < HL.length; i++) if (u <= HL[i][0]) { const t = (u - HL[i - 1][0]) / (HL[i][0] - HL[i - 1][0]), e = t * t * (3 - 2 * t); return HL[i - 1][1] + (HL[i][1] - HL[i - 1][1]) * e; } return HL[HL.length - 1][1]; };
+  const NP = 30, NT = 9, pos = [], col = [], idx = [], cA = new THREE.Color(HAIR), cB = new THREE.Color(HAIRD), cL = new THREE.Color(HAIR_HI);
+  const RH = 0.272;
+  const at = (ph, th) => { // th(라디안)를 위에서부터 재요. π/2 아래는 곧게 내려가며 살짝 안으로 모여요
+    const sp = Math.sin(ph), cpz = Math.cos(ph), puff = 1 + 0.035 * Math.sin(Math.min(th, Math.PI / 2) * 2);
+    if (th <= Math.PI / 2) return [Math.sin(th) * sp * RH * puff * 1.03, Math.cos(th) * RH, Math.sin(th) * cpz * RH * puff * 0.97];
+    const d = (th - Math.PI / 2) * RH, k = 1 - 0.09 * d / 0.2; return [sp * RH * k * 1.03, -d, cpz * RH * k * 0.97]; };
+  for (let j = 0; j <= NT; j++) for (let i = 0; i < NP; i++) {
+    const ph = (i / NP) * Math.PI * 2 - Math.PI, u = Math.abs(ph) / Math.PI;
+    const spike = (i % 2 ? 0.07 : 0) * (j === NT ? 1 : 0) * (u < 0.18 ? 0.8 : 1);
+    const th = (j / NT) * (depth(u) + spike) * Math.PI;
+    const q = at(ph, th), jit = j > 0 && j < NT ? 1 + 0.035 * Math.sin(i * 12.9898 + j * 78.233) : 1; pos.push(q[0] * jit, q[1] * (j ? jit : 1), q[2] * jit);
+    const c = cA.clone().lerp(cB, (i % 3 === 0 ? 0.35 : 0.1) + j / NT * 0.2).lerp(cL, Math.max(0, 1 - j / NT * 2.2) * 0.5); col.push(c.r, c.g, c.b); }
+  for (let j = 0; j < NT; j++) for (let i = 0; i < NP; i++) { const a = j * NP + i, b = j * NP + (i + 1) % NP; idx.push(a, a + NP, b, b, a + NP, b + NP); }
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g = g.toNonIndexed(); g.computeVertexNormals();
+  const hm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.75, side: THREE.DoubleSide })); hm.castShadow = true; hair.add(hm); }
+// 앞머리와 옆머리 끝의 굵은 삐침 가닥(각진 사각뿔)
+const lock = (parent, x, y, z, len, w, rx, rz, color = HAIR) => cp(parent, CONE(w, len, 4), color, x, y, z, { r: [Math.PI + rx, Math.PI / 4, rz], s: [1, 1, 0.55] });
+for (const [x, len, rz] of [[-0.12, 0.1, -0.35], [-0.06, 0.12, -0.15], [0.0, 0.1, 0.05], [0.06, 0.12, 0.2], [0.12, 0.09, 0.4]]) lock(hair, x, 0.12, 0.215 - Math.abs(x) * 0.3, len, 0.04, -0.35, rz, Math.abs(x) < 0.03 ? HAIR_HI : HAIR);
+for (const s of [1, -1]) { lock(hair, 0.205 * s, -0.12, 0.12, 0.12, 0.04, -0.15, 0.15 * s); lock(hair, 0.235 * s, -0.15, 0.02, 0.1, 0.045, 0, 0.25 * s, HAIRD); }
+// 뒷머리 끝: 걸을 때 살짝 들썩여요
+const hairBack = new THREE.Group(); hairBack.position.set(0, -0.08, -0.02); hair.add(hairBack);
+for (let k = -3; k <= 3; k++) { const a = k / 3 * 1.1; lock(hairBack, Math.sin(a) * 0.24, -0.08 + Math.abs(k) * 0.005, -Math.cos(a) * 0.23, 0.09, 0.045, 0.25 * Math.cos(a), -0.25 * Math.sin(a), k % 2 ? HAIRD : HAIR); }
+// 머리 위의 노란 새: 네잎클로버를 물고 앉아 고개를 까딱여요
+const bird = new THREE.Group(); bird.position.set(0.01, 0.262, -0.01); bird.rotation.y = -0.95; bird.scale.setScalar(1.2); hair.add(bird);
+const birdHead = new THREE.Group(), birdTail = new THREE.Group(), wingL = new THREE.Group(), wingR = new THREE.Group();
+{ cp(bird, SPH(0.062, 8, 6), BIRD, 0, 0.045, 0, { s: [0.85, 0.8, 1.2] });
+  cp(bird, SPH(0.045, 7, 5), '#fbe78a', 0, 0.03, 0.035, { s: [0.9, 0.8, 0.8] });
+  birdHead.position.set(0, 0.095, 0.045); bird.add(birdHead);
+  cp(birdHead, SPH(0.046, 8, 6), BIRD, 0, 0, 0);
+  cp(birdHead, CONE(0.014, 0.035, 4), BEAK, 0, -0.008, 0.05, { r: [Math.PI / 2, Math.PI / 4, 0] });
+  for (const s of [1, -1]) cp(birdHead, SPH(0.008, 5, 4), '#1d1208', 0.03 * s, 0.01, 0.026);
+  // 부리에 문 네잎클로버(잎 네 장이 하트 모양, 정면에서 잘 보이게 비스듬히)
+  const cl = new THREE.Group(); cl.position.set(0.0, -0.012, 0.072); cl.rotation.set(-0.3, 0.63, 0); birdHead.add(cl);
+  cp(cl, CYL(0.0045, 0.0045, 0.07, 4), LEAF_D, 0.0, 0.03, 0, { r: [0, 0, 0.15] });
+  const lg = new THREE.Group(); lg.position.set(-0.008, 0.08, 0); cl.add(lg);
+  for (let k = 0; k < 4; k++) { const lf = new THREE.Group(); lf.rotation.z = k * Math.PI / 2 + Math.PI / 4; lg.add(lf);
+    for (const s of [1, -1]) cp(lf, new THREE.CylinderGeometry(0.021, 0.021, 0.006, 7), k % 2 ? LEAF : '#62c25a', 0.015 * s, 0.03, 0, { r: [Math.PI / 2, 0, 0] });
+    cp(lf, CONE(0.02, 0.03, 3), k % 2 ? LEAF : '#62c25a', 0, 0.012, 0, { r: [Math.PI, 0, 0], s: [1.2, 1, 0.2] }); }
+  cp(lg, CYL(0.007, 0.007, 0.008, 6), LEAF_D, 0, 0, 0, { r: [Math.PI / 2, 0, 0] });
+  birdTail.position.set(0, 0.05, -0.06); bird.add(birdTail);
+  cp(birdTail, CONE(0.03, 0.06, 4), BIRD_D, 0, 0.01, -0.02, { r: [-Math.PI / 2 - 0.5, Math.PI / 4, 0], s: [1, 1, 0.35] });
+  for (const [w, s] of [[wingL, 1], [wingR, -1]]) { w.position.set(0.05 * s, 0.06, 0.0); bird.add(w); cp(w, SPH(0.04, 6, 4), BIRD_D, 0.004 * s, -0.01, -0.015, { s: [0.3, 0.75, 1.3] }); }
+  for (const s of [1, -1]) cp(bird, CYL(0.005, 0.005, 0.02, 4), BEAK, 0.018 * s, 0.0, 0.01); }
 // 배: 뾰족한 뱃머리와 둥근 선체의 작은 돛단배(빨간 아랫배·흰 뱃전·나무 갑판·삼각 돛·깃발·구명 튜브)
 const boat = new THREE.Group(); boat.visible = false; player.add(boat);
 {
@@ -3485,22 +3532,33 @@ function step(dt) {
   walkPhase += dt * Math.abs(curSpd) * (run ? 1.7 : 2.0);
   const amp = moving && grounded ? Math.min(1, Math.abs(curSpd) / 4) * 0.65 : 0;
   const sw = Math.sin(walkPhase) * amp;
-  // 가만히 서 있으면 두 손을 스웨터 캥거루 주머니에 쏙 넣어요(움직이면 손을 빼서 자연스럽게 흔들어요)
-  holdK += ((!moving && mode === 'walk' ? 1 : 0) - holdK) * Math.min(1, dt * 6);
+  // 가만히 서 있으면 한 손은 허리에 얹고 다른 손으로 앞을 가리키며 찡긋 윙크해요(움직이면 팔을 흔들며 걸어요)
+  holdK += ((!moving && mode === 'walk' && grounded ? 1 : 0) - holdK) * Math.min(1, dt * 5);
   // 다리: 엉덩이에서 앞뒤로 흔들고, 앞으로 내딛는 동안 무릎을 굽혀 발을 들었다가 디딜 때 펴요. 발끝은 차고 나갈 때 살짝 들려요
   const cph = Math.cos(walkPhase), kA = amp * 1.35;
-  legL.rotation.x = sw * 0.9; legR.rotation.x = -sw * 0.9;
+  legL.rotation.set(sw * 0.9, 0, 0.07 * holdK); legR.rotation.set(-sw * 0.9, 0, -0.07 * holdK);
   kneeL.rotation.x = Math.max(0, -cph) * kA + 0.05 * amp; kneeR.rotation.x = Math.max(0, cph) * kA + 0.05 * amp;
-  shoeL.rotation.x = -(legL.rotation.x + kneeL.rotation.x) * 0.8; shoeR.rotation.x = -(legR.rotation.x + kneeR.rotation.x) * 0.8;
-  body.rotation.y = sw * 0.12; body.rotation.z = Math.sin(walkPhase) * amp * 0.05; head.rotation.y = -sw * 0.08;
+  shoeL.rotation.set(-(legL.rotation.x + kneeL.rotation.x) * 0.8, 0, -0.07 * holdK); shoeR.rotation.set(-(legR.rotation.x + kneeR.rotation.x) * 0.8, 0, 0.07 * holdK);
+  body.rotation.y = sw * 0.12 + 0.12 * holdK; body.rotation.z = Math.sin(walkPhase) * amp * 0.05; head.rotation.set(0, -sw * 0.08 - 0.1 * holdK, -0.08 * holdK);
   const fk = 1 - holdK;
-  armL.rotation.set(-sw * 0.8 * fk - 0.3 * holdK, 0, 0.18 * holdK); armR.rotation.set(sw * 0.8 * fk - 0.3 * holdK, 0, -0.18 * holdK);
-  elbowL.rotation.set(-0.15 * fk - 1.0 * holdK - Math.max(0, -sw) * 0.3, 0, -1.05 * holdK); elbowR.rotation.set(-0.15 * fk - 1.0 * holdK - Math.max(0, sw) * 0.3, 0, 1.05 * holdK);
-  handL.visible = handR.visible = holdK < 0.7;
-  // 긴 뒷머리: 속도와 점프에 따라 뒤로 날리고, 걸음마다 통통 튀며 좌우로 출렁여요(스프링으로 부드럽게)
+  armL.rotation.set(-sw * 0.8 * fk - 1.68 * holdK, 0, 0.08 * fk - 0.22 * holdK); armR.rotation.set(sw * 0.8 * fk + 0.15 * holdK, 0, -0.08 * fk - 0.62 * holdK);
+  elbowL.rotation.set(-0.15 * fk - 0.2 * holdK - Math.max(0, -sw) * 0.3, 0, 0); elbowR.rotation.set(-0.15 * fk - 0.3 * holdK - Math.max(0, sw) * 0.3, 0, 1.35 * holdK);
+  handL.rotation.set(-0.15 * holdK, 0, 0); handR.rotation.set(0, 0, 0.3 * holdK);
+  pointF.scale.setScalar(Math.max(0.001, (holdK - 0.3) / 0.7));
+  // 눈: 가끔 깜빡이고, 포즈를 잡으면 오른쪽 눈을 찡긋
+  const blink = tick % 3.7 < 0.13 ? 0.12 : 1;
+  eyeWinkR.visible = holdK > 0.6; eyeOpenR.visible = !eyeWinkR.visible; eyeOpenL.scale.y = eyeOpenR.scale.y = blink;
+  // 머리 위의 새: 두리번거리고 가끔 콕 쪼고, 뛰거나 점프하면 날갯짓해요
+  const pk = tick % 4.3;
+  birdHead.rotation.set(pk < 0.5 ? Math.sin(pk / 0.5 * Math.PI) * 0.55 : 0, Math.sin(tick * 0.9) * 0.45 + Math.sin(tick * 2.3) * 0.1, 0);
+  birdTail.rotation.x = Math.sin(tick * 3.1) * 0.12;
+  const flap = !grounded ? 1 : moving && run ? 0.45 : 0, fa = flap * (0.5 + Math.sin(tick * 28) * 0.5);
+  wingL.rotation.z = fa * 0.9; wingR.rotation.z = -fa * 0.9;
+  bird.position.y = 0.262 + (grounded ? Math.abs(Math.sin(walkPhase * 2)) * 0.012 * amp : 0.025);
+  // 단발 뒷머리 끝: 속도와 점프에 따라 살짝 들썩여요(스프링으로 부드럽게)
   const hairT = Math.abs(curSpd) * 0.03 + Math.abs(Math.sin(walkPhase)) * 0.1 * amp + (grounded ? 0 : Math.max(-0.05, Math.min(0.35, -vy * 0.05 + 0.08)));
   hairV += ((hairT - hairX) * 60 - hairV * 9) * Math.min(dt, 0.05); hairX += hairV * Math.min(dt, 0.05);
-  hairBack.rotation.x = Math.max(-0.08, Math.min(0.5, hairX)); hairBack.rotation.z = Math.sin(walkPhase) * 0.06 * amp;
+  hairBack.rotation.x = -Math.max(-0.05, Math.min(0.22, hairX * 0.5)); hairBack.rotation.z = Math.sin(walkPhase) * 0.04 * amp;
   body.position.y = moving && grounded ? Math.abs(Math.sin(walkPhase)) * 0.03 : 0;
   body.rotation.x += ((moving && run ? 0.14 : 0) - body.rotation.x) * Math.min(1, dt * 8);
   boat.visible = mode === 'boat';
