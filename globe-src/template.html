@@ -106,6 +106,7 @@ body.touch.playing #joy{display:block}
 @media (max-height:520px){#seaPanel{max-height:calc(100vh - 64px);width:min(350px,calc(100vw - 24px))} #sFig{width:116px} #sNote p{font-size:12.5px}}
 /* 휴대폰: 계절 창을 열면 같은 자리의 작은 지도·확대 버튼은 잠깐 숨겨요 */
 body.touch:has(#seaPanel:not([hidden])) #miniWrap, body.touch:has(#seaPanel:not([hidden])) #zoom{display:none}
+body.hintUnder #hint{visibility:hidden}
 
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(18,24,48,.55);display:grid;place-items:center;padding:16px;z-index:20}
