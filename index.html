@@ -2703,7 +2703,7 @@ function saveLocal(mode, nick, score, school) {
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(b)); return true; } catch (e) { return false; }
 }
 async function loadLB() { // returns when the board is shown
-  const bySchool = rows => rows.filter(r => !lbSchool || rowSchool(r) === lbSchool).slice(0, 30);
+  const bySchool = rows => rows.filter(r => !lbSchool || rowSchool(r) === lbSchool).slice(0, 50);
   if (!ONLINE) { LB = bySchool(localBoard()[lbMode] || []); lbState = 'local'; renderLB(); return; }
   lbState = 'loading'; renderLB();
   try { const d = await sheetFetch({}, '?mode=' + encodeURIComponent(lbMode) + (lbSchool ? '&school=' + encodeURIComponent(lbSchool) : ''));
@@ -3058,8 +3058,15 @@ function resumeLap() {
   $('retryBtn').hidden = false; show(null); jumpQueued = false; keys.down = false; state = 'play'; last = performance.now();
 }
 function endFinish() { if (state !== 'ending') return; G.finished = true; G.cause = '모든 기후를 횡단했어요! 멋진 탐험이었어요'; gameOver(); }
+/* The ending buttons are drawn on the canvas and act on pointerdown, so the results panel opens while the finger
+   is still down. The click that follows the tap then lands on whatever panel button sits under it (often 처음 화면),
+   which used to close the panel before the score could be submitted. Swallow clicks on the panel for a moment. */
+let tapGuardUntil = 0;
+addEventListener('pointerup', () => { if (performance.now() < tapGuardUntil) tapGuardUntil = Math.max(tapGuardUntil, performance.now() + 500); }, true);
+addEventListener('click', e => { if (performance.now() < tapGuardUntil && e.target.closest && e.target.closest('.overlay')) { e.preventDefault(); e.stopPropagation(); } }, true);
 function endingClick(e) {
   if (G.endT < 2.5) return;
+  tapGuardUntil = performance.now() + 700;
   const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
   for (const bt of END_BTNS) if (x >= bt.x && x <= bt.x + bt.w && y >= bt.y && y <= bt.y + bt.h) { if (bt.id === 'go') endContinue(); else endFinish(); }
 }
@@ -3277,7 +3284,7 @@ async function showMyRank(mode, nick, school) { t10At = 0;
   const me = nick.toLowerCase(), i = LB.findIndex(r => String(r.nickname).toLowerCase() === me && (lbOldServer || rowSchool(r) === school)), st = $('lbStatus');
   if (i >= 0) { const li = $('lbList').children[i]; if (li) { li.classList.add('me'); li.scrollIntoView({ block: 'nearest' }); }
     st.classList.add('rankmsg'); st.textContent = `${nick} 님은 ${mode === 'full' ? '전체 기후 일주' : ZONES.find(z => z.id === mode).name + ' 기후'} 순위 ${i + 1}위예요!` + (i === 0 ? ' 👑' : ''); }
-  else if (lbState === 'ok' || lbState === 'local') st.classList.add('rankmsg'), st.textContent = `${nick} 님의 기록이 올라갔어요. 아직 상위 30위 안에는 없어요. 다시 도전해 봐요!`;
+  else if (lbState === 'ok' || lbState === 'local') st.classList.add('rankmsg'), st.textContent = `${nick} 님의 기록이 올라갔어요. 아직 상위 50위 안에는 없어요. 다시 도전해 봐요!`;
 }
 $('subForm').addEventListener('submit', submitScore);
 if (!ONLINE) $('lbNote').textContent = '인터넷 순위표가 연결되지 않아서 이 기기(브라우저)에 저장된 기록을 보여줘요. 같은 컴퓨터에서 한 사람들끼리 겨룰 수 있어요.';
