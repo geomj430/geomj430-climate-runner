@@ -176,6 +176,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .lb li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;background:#fdf0d5;border-radius:14px;padding:6px 12px}
 .lb li.me{background:#e3f3d6;box-shadow:inset 0 0 0 2px var(--leaf)}
 .lb .rk{font:18px var(--display);text-align:center}
+.lb .pts{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.lb .pts small{font-size:11px;color:var(--muted);font-weight:400}
 .lb img{width:32px;height:32px;border-radius:50%;background:#efe6d6}
 .lb .nm{min-width:0;display:flex;align-items:center;gap:6px}
 .lb .nm .tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2696,10 +2698,10 @@ const rowSchool = r => SCHOOLS.includes(r && r.school) ? r.school : '기타';
 const cleanNick = v => v.replace(/[\u0000-\u001f\u007f<>=+@]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 const LOCAL_KEY = 'climate-run-local-board';
 function localBoard() { try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
-function saveLocal(mode, nick, score, school) {
+function saveLocal(mode, nick, score, school, m) {
   const b = localBoard(), arr = Array.isArray(b[mode]) ? b[mode].filter(r => r && typeof r.nickname === 'string') : [];
   const i = arr.findIndex(r => r.nickname.toLowerCase() === nick.toLowerCase() && rowSchool(r) === school);
-  if (i >= 0) { if (score > Number(arr[i].score)) arr[i].score = score; } else arr.push({ nickname: nick, school, score });
+  if (i >= 0) { if (score > Number(arr[i].score)) { arr[i].score = score; arr[i].m = m; } } else arr.push({ nickname: nick, school, score, m });
   arr.sort((a, c) => Number(c.score) - Number(a.score)); b[mode] = arr.slice(0, 200);
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(b)); return true; } catch (e) { return false; }
 }
@@ -2732,7 +2734,9 @@ function lbItems(rows) {
     if (i === 0) { li.classList.add('first'); nm.insertAdjacentHTML('beforeend', CROWN); nm.title = '1등'; }
     if (!lbOldServer) { const sch = document.createElement('span'); sch.className = 'sch'; sch.textContent = rowSchool(r); nm.append(sch); }
     nm.append(tx);
-    const sc = document.createElement('b'); sc.textContent = Number(r.score).toLocaleString();
+    const sc = document.createElement('span'); sc.className = 'pts';
+    const pt = document.createElement('b'); pt.textContent = Number(r.score).toLocaleString(); sc.append(pt);
+    if (Number(r.m) > 0) { const d = document.createElement('small'); d.textContent = Number(r.m).toLocaleString() + ' m'; sc.append(d); }
     li.append(rk, nm, sc); return li;
   });
 }
@@ -2772,7 +2776,7 @@ async function submitScore(ev) {
   if (!SCHOOLS.includes(school)) { el.textContent = '소속을 골라 주세요.'; $('schoolInput').focus(); return; }
   if (!nick) { el.textContent = '닉네임을 1~12자로 적어 주세요.'; $('nickInput').focus(); return; }
   try { localStorage.setItem('climate-run-nick', nick); localStorage.setItem('climate-run-school', school); } catch (e) {}
-  if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
+  if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school, lastRun.m || 0); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
   $('subBtn').disabled = true; el.textContent = '순위표에 올리는 중이에요…';
   try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score), m: lastRun.m || 0, token: runToken || '' }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
   catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'closed' ? '포항고 기록은 12월 18일(금)부터 받아요. 다른 학교 학생은 소속을 바꿔서 올려 주세요.' : e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }

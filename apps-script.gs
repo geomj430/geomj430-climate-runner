@@ -113,14 +113,14 @@ function doGet(e) {
   const cache = CacheService.getScriptCache(), key = 'lb2_' + mode + '_' + (want || 'all'), hit = cache.get(key);
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
   const sh = sheet_(), n = sh.getLastRow() - 1;
-  const rows = n > 0 ? sh.getRange(2, 1, n, 5).getValues() : [];
+  const rows = n > 0 ? sh.getRange(2, 1, n, 8).getValues() : [];
   const best = {};
   rows.forEach(function (r) {
     const nick = cleanNick_(r[1]), m = String(r[2]), s = Number(r[3]), sc = school_(r[4]);
     if (m !== mode || !nick || !(s > 0 && s <= MAX_SCORE)) return;
     if (want && sc !== want) return;
     const k = sc + '|' + nick.toLowerCase();
-    if (!best[k] || s > best[k].score) best[k] = { nickname: nick, school: sc, score: Math.round(s) };
+    if (!best[k] || s > best[k].score) best[k] = { nickname: nick, school: sc, score: Math.round(s), m: Math.round(Number(r[7]) || 0) };
   });
   const list = Object.keys(best).map(function (k) { return best[k]; })
     .sort(function (a, b) { return b.score - a.score; }).slice(0, TOP);
