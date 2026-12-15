@@ -44,6 +44,8 @@
 
 - **지구본 탐험대(`globe.html`, `globe-src/`)는 그대로 두고**, WORLD EXPLORER는 `explorer-src/`에서만 고쳐요. `explorer-src/`는 2026-12-15에 `globe-src/`에서 갈라져 나온 복사본이고, 주인공 모델(`globe-src/character/student.glb`)만 읽어서 같이 써요.
 - 고친 뒤 `python3 explorer-src/build.py`를 실행하면 `explorer.html`이 다시 만들어져요.
+- **지금 들어 있는 RPG(2단계)**: 처음 시작하면 이름과 직업(탐험가·지리학자·기상학자·생태학자·외교관·기술자)을 골라요. 새 나라·기후·지형·바다·공항에 처음 가거나 기후 카드·랜드마크를 얻으면 경험치를 받고, 적도·회귀선·극권을 건너도 기록돼요. 레벨이 오르면 능력치와 장비를 받아요. 업적 15개와 칭호가 있어요. `C` 캐릭터 창, `I` 가방(장비 칸 5개). 캐릭터 창의 💾 저장 탭에서 기록을 파일로 내보내고 불러올 수 있어요.
+- 직업·능력치·아이템·업적의 문구와 숫자는 `explorer-src/rpg/data.js`에서 바로 고칠 수 있어요(id는 저장 기록에 남으니 바꾸지 말아 주세요).
 - 저장 칸이 따로예요(`world-explorer-v1`). 처음 열면 지구본 탐험대에서 모은 카드·랜드마크·위치를 한 번 읽어 오고, 지구본 탐험대 기록은 고치지 않아요.
 - 엔진(`explorer-src/game.js`)과 RPG(`explorer-src/rpg/`)는 `GE`(소식·조절)와 `World`(공개 API)로만 이어져요. 목록은 `game.js` 맨 위 설명에 있어요.
 - 회귀 테스트: 한 폴더에 `npm i playwright-core`를 설치하고 크롬을 준비한 뒤 `NODE_PATH=<그 폴더>/node_modules node explorer-src/tests/regression.cjs explorer.html globe.html`. 위치 판정·걷기·배·카드와 랜드마크 발견·비행·도감·저장과 새로 고침·콘솔 오류를 확인해요(`SHOTS=폴더`를 붙이면 화면 캡처도 남아요).

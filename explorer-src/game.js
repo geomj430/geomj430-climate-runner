@@ -3,8 +3,8 @@
 // GE.on(이름, 함수)로 게임 소식을 듣고, GE.mod(이름, 함수)로 이동 속도·날씨 같은 값을 조절해요.
 // 붙은 것이 없으면 아무 일도 하지 않아서, RPG 없이도 지구본 탐험대 때와 똑같이 동작해요.
 // 소식: ready(World) · start · tick(dt) · here(here) · enter({kind, value, prev}) · card({id}) · landmark({id})
-//       takeoff({from, to}) · land({ap}) · arrive({name})
-// 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로)
+//       takeoff({from, to}) · land({ap}) · arrive({name}) · escape
+// 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로) · busy() → true면 단축키를 막아요
 const GE = window.GE = window.GE || (() => {
   const ls = {}, mods = {};
   const safe = (f, a, b, c) => { try { return f(a, b, c); } catch (e) { console.error(e); return undefined; } };
@@ -3127,7 +3127,7 @@ const hereLast = { country: null, climate: null, geo: null, ocean: null };
 function hereEvents() {
   GE.emit('here', here);
   if (flight) return;
-  const now = { country: here.country || '', climate: here.code || '', geo: typeof here.geo === 'string' ? here.geo : (here.geo && here.geo.text) || '', ocean: here.ocean || '' };
+  const now = { country: here.country || '', climate: here.code || '', geo: typeof here.geo === 'string' ? here.geo : '', ocean: here.ocean || '' };   // 랜드마크 이름은 따로(landmark 소식) 알려요
   for (const k of Object.keys(now)) if (now[k] !== hereLast[k]) { const prev = hereLast[k]; hereLast[k] = now[k]; if (now[k]) GE.emit('enter', { kind: k, value: now[k], prev }); }
 }
 // ---------------------------------------------------------------- 계절 (빛·날씨·계절 창·학습 포인트)
@@ -3478,9 +3478,9 @@ mini.addEventListener('pointerdown', (e) => {
 });
 
 // ---------------------------------------------------------------- 입력
-const isTyping = () => !$('#book').hidden || !$('#start').hidden || !$('#apPanel').hidden;
+const isTyping = () => !$('#book').hidden || !$('#start').hidden || !$('#apPanel').hidden || !!GE.first('busy');   // busy: RPG 창이 열려 있으면 true
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } if (!$('#apPanel').hidden) closeAirport(); return; }
+  if (e.key === 'Escape') { if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } if (!$('#apPanel').hidden) closeAirport(); GE.emit('escape'); return; }
   if (isTyping()) return;
   const k = e.key.toLowerCase();
   keys[e.code] = true;
@@ -4132,7 +4132,8 @@ const World = window.World = {
   pos: () => ({ lat: dirLat(P), lon: dirLon(P) }),
   distKm: (lat1, lon1, lat2, lon2) => { const a = llDir(lat1, lon1, new THREE.Vector3()), b = llDir(lat2, lon2, new THREE.Vector3()); return Math.acos(clamp(a.dot(b), -1, 1)) * 6371; },
   // 그리기·알림
-  llDir: (lat, lon) => llDir(lat, lon, new THREE.Vector3()), placeOnGlobe, toon, makeTag, burst, toast, esc, sfx, tone,
+  llDir: (lat, lon) => llDir(lat, lon, new THREE.Vector3()), placeOnGlobe, toon, makeTag, burst, toast, esc, sfx, tone, confetti,
+  uiBusy: () => isTyping(), focusGame: () => canvas.focus({ preventScroll: true }),
   setWaypoint: (lat, lon, name) => setWaypoint(llDir(lat, lon, new THREE.Vector3()), name), clearWaypoint: () => { waypoint = null; pin.visible = false; renderMission(); },
   setPaused: (v) => { paused = !!v; },
   // 저장: RPG 기록은 save.rpg 에 두면 위치·카드와 함께 이 페이지 저장 칸에 저장돼요
