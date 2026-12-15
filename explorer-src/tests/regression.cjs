@@ -8,6 +8,7 @@
 // 페이지마다 아래를 확인하고, 하나라도 틀리면 종료 코드 1로 끝나요.
 //   콘솔 오류 없음 · 시작 화면 → 탐험 시작 · 위치 판정(나라·기후·고도) · 걷기와 배 전환 · 기후 카드와 랜드마크 발견
 //   · 비행기 여행 · 저장 뒤 새로 고침 · 도감 열기 · 프레임 속도
+//   WORLD EXPLORER는 여기에 더해 2단계(캐릭터·가방·저장)와 3단계(NPC·대화·퀘스트 다섯 개를 처음부터 끝까지)를 확인해요
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright-core');
@@ -193,10 +194,154 @@ async function runPage(browser, file, base) {
   }
 
   if (isExplorer) {
+    // 3단계: NPC · 대화 · 퀘스트. 순간 이동(setPos)으로 다니며 다섯 퀘스트를 처음부터 끝까지 해 봐요
+    await page.click('#bStart'); await page.waitForTimeout(800);
+    const tp = async (la, lo, ms = 900) => { await page.evaluate(([a, b]) => window.__game.setPos(a, b), [la, lo]); await page.waitForTimeout(ms); };
+    const qs = (id) => page.evaluate((i) => RPG.data.quest.list[i] || null, id);
+    const tc = () => page.evaluate(() => ({ open: RPGTalk.isOpen(), mode: RPGTalk.mode, npc: RPGTalk.npc && RPGTalk.npc.id, ch: RPGTalk.choices, p: World.paused() }));
+    const xpNow = () => page.evaluate(() => RPGChar.char.totalXp);
+    const talk = async (id, snap) => {
+      const [a, b] = await page.evaluate((i) => [RPGQuest.NPC[i].lat, RPGQuest.NPC[i].lon], id);
+      await tp(a, b, 300);
+      await page.waitForFunction((i) => RPGNpc.near && RPGNpc.near.id === i && !document.querySelector('#qAct').hidden, id, { timeout: 20000 }).catch(() => {});
+      if (snap) await shot(snap);
+      await page.keyboard.press('KeyF'); await page.waitForTimeout(250);
+      return tc();
+    };
+    const say = async (...ks) => { for (const k of ks) { await page.keyboard.press(String(k)); await page.waitForTimeout(150); } return tc(); };
+    const stepIs = (id, n, timeout = 20000) => page.waitForFunction(([i, s]) => { const q = RPG.data.quest.list[i]; return q && (s === 'done' ? q.s === 'done' : q.step === s); }, [id, n], { timeout }).then(() => true).catch(() => false);
+
+    const npcChk = await page.evaluate(() => RPGNpc.list.map((o) => [o.n.id, World.countryAt(o.n.lat, o.n.lon), World.isWater(o.n.lat, o.n.lon)]));
+    const wantC = { amadou: '니제르', fatima: '니제르', rafaela: '브라질', joao: '브라질', kaua: '브라질', tanaka: '일본', yuki: '일본', rahima: '방글라데시', karim: '방글라데시', pemba: '네팔', dawa: '네팔' };
+    ok(npcChk.length === 11 && npcChk.every(([i, c, w]) => c === wantC[i] && !w), `NPC ${npcChk.length}명 모두 땅 위, 알맞은 나라: ${npcChk.filter(([i, c, w]) => c !== wantC[i] || w).map((x) => x.join('/')).join(', ') || '이상 없음'}`);
+    ok(await page.evaluate(() => !!document.querySelector('#bQuest') && RPGQuest.marker('amadou') === '!' && RPGQuest.marker('fatima') === null), '퀘스트 버튼, 의뢰인 머리 위 ! 표시');
+
+    // ---- 사하라: 대화로 퀘스트 받기 → 숨은 오아시스 찾기 → 물 받기 → 전하기
+    let t = await talk('amadou', '8-npc');
+    ok(t.open && t.npc === 'amadou' && t.p && /새 퀘스트/.test(t.ch[0].t), `F로 아마두와 대화 시작(게임 멈춤), 첫 선택지 "${t.ch[0] && t.ch[0].t}"`);
+    await shot('9-talk');
+    const x0 = await xpNow();
+    t = await say(1, 1);   // 퀘스트 이야기 → 틀린 답(사구)
+    ok(t.mode === 'dlg' && /다시 생각/.test(t.ch[0].t), '틀린 답을 고르면 이유를 듣고 다시 생각해요');
+    t = await say(1, 2, 1);   // 다시 → 정답(오아시스) → 떠날게요
+    let q = await qs('sahara_oasis');
+    ok(!t.open && q && q.s === 'active' && q.step === 1 && (await xpNow()) - x0 >= 30, `퀘스트 받음(1→2단계), 정답 경험치 +${(await xpNow()) - x0}`);
+    const mt = await page.textContent('#mTitle');
+    ok(/사막 마을의 물/.test(mt), `아래 안내 패널: "${mt}"`);
+    await tp(18.69, 12.92, 300);
+    ok(await stepIs('sahara_oasis', 2), '숨은 오아시스(빌마) 찾음 → 3단계');
+    t = await talk('fatima'); t = await say(1, 2, 1);   // 낙타 카라반으로 옮기기
+    q = await qs('sahara_oasis');
+    ok(q.step === 3 && q.flags.caravan && (await page.evaluate(() => RPGInv.has('q_water'))), '파티마: 카라반 선택, 물 항아리 받음');
+    await page.keyboard.press('KeyI'); await page.waitForTimeout(300);
+    const qItems = await page.evaluate(() => [...document.querySelectorAll('#rpgSheet .rpg-card')].filter((e) => /퀘스트 물건/.test(e.textContent)).length);
+    const hidden = await page.evaluate(() => ![...document.querySelectorAll('#rpgSheet .rpg-card')].some((e) => /마을 숲 지도|의약품 꾸러미/.test(e.textContent)));
+    ok(qItems === 1 && hidden, `가방: 가진 퀘스트 물건만 보여요(${qItems}개)`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const x1 = await xpNow();
+    t = await talk('amadou'); t = await say(1, 1);
+    q = await qs('sahara_oasis');
+    const s1 = await page.evaluate(() => ({ water: RPGInv.count('q_water'), canteen: RPGInv.count('canteen'), a: RPGChar.char.achievements.quest1, tr: RPG.data.quest.tracked }));
+    ok(q.s === 'done' && s1.water === 0 && s1.canteen >= 1 && (await xpNow()) - x1 >= 300 && s1.a, `사하라 퀘스트 완료: 보상 +${(await xpNow()) - x1} XP, 물 항아리 건넴, 업적 '첫 임무 완수'`);
+
+    // ---- 아마존: 능력치가 모자라면 고를 수 없는 선택지, 말다툼은 다시 하기, 고른 길(표시)에 따라 달라지는 마무리
+    t = await talk('rafaela'); t = await say(1, 1, 1);
+    await tp(-9.6, -63.1, 300);
+    ok(await stepIs('amazon_forest', 2), '아마존: 벌목 현장 도착 → 3단계');
+    t = await talk('joao'); t = await say(1);
+    ok(t.ch[0].disabled && /교섭 3/.test(t.ch[0].t + JSON.stringify(t.ch)) || t.ch[0].disabled, `교섭 3이 안 되면 설득 선택지 잠김: ${JSON.stringify(t.ch.map((c) => c.disabled))}`);
+    t = await say(3, 1);   // 소리치기 → 물러난다(다시)
+    ok(!t.open && (await qs('amazon_forest')).step === 2, '소리치면 단계가 넘어가지 않아요(다시 하기)');
+    t = await talk('joao'); t = await say(1, 2, 1);   // 사진 기록
+    t = await talk('kaua'); t = await say(1, 1, 1);
+    ok((await qs('amazon_forest')).step === 4 && (await page.evaluate(() => RPGInv.has('q_map'))), '원주민 마을: 숲 지도 받음');
+    t = await talk('rafaela'); t = await say(1);
+    ok(t.ch.length === 1 && /사진/.test(t.ch[0].t), `마무리 선택지는 고른 길(사진 기록)만 보여요: ${t.ch.map((c) => c.t).join(' / ')}`);
+    t = await say(1, 1);
+    ok((await qs('amazon_forest')).s === 'done', '아마존 퀘스트 완료');
+
+    // ---- 일본: 머무르기(실제 시간), 입지 고르기(실패 → 성공)
+    t = await talk('tanaka'); t = await say(1, 1, 1);
+    await tp(31.585, 130.66, 1500);
+    const stay = await page.evaluate(() => ({ s: RPG.data.quest.list.japan_volcano.stayT || 0, h: document.querySelector('#mHint').textContent }));
+    ok(stay.s > 0 && /⏳/.test(stay.h), `사쿠라지마에서 머무는 중: "${stay.h}"`);
+    await shot('10-stay');
+    ok(await stepIs('japan_volcano', 2), '관측 장비 설치(4초 머묾) → 3단계');
+    t = await talk('yuki'); t = await say(1, 2, 1, 1, 1);   // 틀린 답(화구 쪽) → 다시 → 정답 → 찾아볼게요
+    ok((await qs('japan_volcano')).step === 3, '유키에게 대피 안내 → 입지 고르기 단계');
+    await tp(33.0, 131.0, 300);
+    await page.waitForFunction(() => !document.querySelector('#qAct').hidden && /정하기/.test(document.querySelector('#qAct').textContent), null, { timeout: 20000 }).catch(() => {});
+    await page.keyboard.press('KeyF'); await page.waitForTimeout(300);
+    let rep = await page.evaluate(() => ({ open: !document.querySelector('#qModal').hidden, r: RPGQuest.report && RPGQuest.report.r }));
+    ok(rep.open && rep.r && !rep.r.pass && rep.r.rows.length === 3, `아소산 가까이(33.0, 131.0): 입지 보고서 · 조건 ${rep.r && rep.r.n}/3 → 다시 찾기`);
+    await shot('11-site-fail');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    ok((await qs('japan_volcano')).step === 3, '실패하면 단계 그대로');
+    await tp(33.5, 130.5, 300);
+    await page.waitForFunction(() => !document.querySelector('#qAct').hidden, null, { timeout: 20000 }).catch(() => {});
+    await page.keyboard.press('KeyF'); await page.waitForTimeout(300);
+    rep = await page.evaluate(() => RPGQuest.report && RPGQuest.report.r);
+    ok(rep && rep.pass, `후쿠오카 남쪽 안쪽 땅(33.5, 130.5): ${rep && rep.rows.map((r) => `${r.name} ${r.val}${r.ok ? '✓' : '✗'}`).join(', ')}`);
+    await shot('12-site-ok');
+    await page.click('#qSheet .actions [data-close]'); await page.waitForTimeout(200);
+    t = await talk('tanaka'); t = await say(1, 1);
+    q = await qs('japan_volcano');
+    ok(q.s === 'done' && q.site && q.site.ok === 3, `일본 퀘스트 완료, 고른 곳 기록 ${JSON.stringify(q.site)}`);
+
+    // ---- 히말라야: 지역 이야기 경험치(한 번만), 필수 장비가 없으면 못 올라가요
+    t = await talk('pemba');
+    const x2 = await xpNow(); t = await say(2); const x3 = await xpNow(); t = await say(1, 2); const x4 = await xpNow();
+    ok(t.mode === 'info' && x3 > x2 && x4 === x3, `지역 이야기: 처음 +${x3 - x2} XP, 두 번째는 0`);
+    t = await say(1, 1, 1, 1);   // 다른 이야기 → 퀘스트 → 정답 → 의약품 받기
+    ok((await qs('himalaya_village')).step === 1 && (await page.evaluate(() => RPGInv.has('q_medicine'))), '히말라야 퀘스트 받음, 의약품 받음');
+    await page.evaluate(() => { RPGInv.add('boots', 1, '테스트'); RPGInv.unequip('feet'); });
+    await tp(27.805, 86.714, 2500);
+    const blk = await page.evaluate(() => ({ step: RPG.data.quest.list.himalaya_village.step, h: document.querySelector('#mHint').textContent }));
+    ok(blk.step === 1 && /등반화/.test(blk.h), `등반화 없이 남체 도착: 막힘 "${blk.h}"`);
+    await page.evaluate(() => RPGInv.equip('boots'));
+    ok(await stepIs('himalaya_village', 2, 30000), '등반화를 신고 6초 쉬기 → 다음 단계');
+    t = await talk('dawa'); t = await say(1, 1);
+    ok((await qs('himalaya_village')).s === 'done', '히말라야 퀘스트 완료');
+
+    // ---- 방글라데시
+    t = await talk('rahima'); t = await say(1, 2, 1, 1, 1);
+    await tp(23.8, 89.75, 300);
+    ok(await stepIs('bangladesh_flood', 2), '두 큰 강 합류 지점 도착 → 입지 고르기');
+    const dh = await page.evaluate(() => RPGQuest.evaluate(RPGQuest.QUEST.bangladesh_flood.steps[2], 23.78, 90.4));
+    ok(!dh.pass, `다카(강 가까운 낮은 땅)는 대피소 자리로 탈락: ${dh.rows.map((r) => `${r.val}${r.ok ? '✓' : '✗'}`).join(', ')}`);
+    await tp(22.25, 92.25, 300);
+    await page.waitForFunction(() => !document.querySelector('#qAct').hidden, null, { timeout: 20000 }).catch(() => {});
+    await page.keyboard.press('KeyF'); await page.waitForTimeout(300);
+    rep = await page.evaluate(() => RPGQuest.report && RPGQuest.report.r);
+    ok(rep && rep.pass, `언덕 땅(22.25, 92.25) 통과: ${rep && rep.rows.map((r) => `${r.val}${r.ok ? '✓' : '✗'}`).join(', ')}`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    t = await talk('karim'); t = await say(1, 1);
+    const fin = await page.evaluate(() => ({ s: RPGChar.summary(), a: RPGChar.char.achievements, tr: RPG.data.quest.tracked }));
+    ok(fin.s.quests === 5 && fin.a.quest5 && fin.a.npcAll && fin.s.met === 11, `퀘스트 5/5 완료, 만난 사람 ${fin.s.met}명, 업적 '세계를 돕는 손'·'세계의 친구'`);
+
+    // ---- 퀘스트 기록 창
+    await page.keyboard.press('KeyL'); await page.waitForTimeout(300);
+    const lg = await page.evaluate(() => ({ open: !document.querySelector('#qModal').hidden, n: document.querySelectorAll('#qSheet .q-card').length, d: document.querySelectorAll('#qSheet .q-card.done').length, p: World.paused() }));
+    ok(lg.open && lg.n === 5 && lg.d === 5 && lg.p, `L로 퀘스트 기록 창: 퀘스트 ${lg.n}개, 완료 ${lg.d}개`);
+    await shot('13-questlog');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => document.querySelector('#qModal').hidden && !World.paused()), 'Esc로 닫으면 게임 다시 움직임');
+
+    // ---- 새로 고침 뒤 퀘스트 기록 유지, v2 기록 옮기기(migrate)
+    await page.reload(); await page.waitForSelector('#start:not([hidden])', { timeout: 180000 });
+    const kept = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('world-explorer-v1')).rpg; return { v: r.v, done: Object.values(r.quest.list).filter((q) => q.s === 'done').length, met: Object.keys(r.quest.met).length }; });
+    ok(kept.v === 3 && kept.done === 5 && kept.met === 11, `새로 고침 뒤 퀘스트 기록 유지: ${JSON.stringify(kept)}`);
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('world-explorer-v1')); s.rpg.v = 2; delete s.rpg.quest; localStorage.setItem('world-explorer-v1', JSON.stringify(s)); });
+    await page.reload(); await page.waitForSelector('#start:not([hidden])', { timeout: 180000 });
+    const mig = await page.evaluate(() => ({ v: RPG.data.v, q: RPG.data.quest, c: RPG.data.char && RPG.data.char.name }));
+    ok(mig.v === 3 && mig.q && typeof mig.q.list === 'object' && mig.c === '테스트', `v2 기록 → v3로 옮김(캐릭터 그대로, 퀘스트 칸 새로 만듦)`);
+  }
+
+  if (isExplorer) {
     const ex = await page.evaluate(() => ({ world: !!window.World, rpg: !!window.RPG, ge: !!window.GE, s: JSON.parse(localStorage.getItem('world-explorer-v1') || '{}'), old: localStorage.getItem('globe-explorer-v1') }));
     ok(ex.world && ex.rpg && ex.ge, 'World API·RPG·GE 준비됨');
     ok(!!(ex.s.cards && ex.s.cards.Cfa && ex.s.lms && ex.s.lms.tajmahal), '지구본 탐험대 기록(카드 Cfa, 타지마할) 읽어 옴');
-    ok(ex.s.rpg && ex.s.rpg.v === 2, `RPG 기록 칸 만들어짐 (v${ex.s.rpg && ex.s.rpg.v})`);
+    ok(ex.s.rpg && ex.s.rpg.v === 3, `RPG 기록 칸 만들어짐 (v${ex.s.rpg && ex.s.rpg.v})`);
     const nc = Object.keys(ex.s.cards || {}).length, nl = Object.keys(ex.s.lms || {}).length;
     ok(ex.s.rpg && ex.s.rpg.log.cards === nc && ex.s.rpg.log.landmarks === nl, `RPG 발견 기록: 카드 ${ex.s.rpg && ex.s.rpg.log.cards}/${nc}, 랜드마크 ${ex.s.rpg && ex.s.rpg.log.landmarks}/${nl}`);
     ok(ex.s.rpg && ex.s.rpg.log.countries['브라질'] && ex.s.rpg.log.climates.Af, '나라·기후 첫 방문 기록(브라질, Af)');

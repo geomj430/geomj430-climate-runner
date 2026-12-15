@@ -316,7 +316,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <button class="btn primary" id="bStart">탐험 시작</button>
       <button class="btn" id="bReset" hidden>처음부터</button>
     </div>
-    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절 · <kbd>C</kbd> 캐릭터 · <kbd>I</kbd> 가방</div>
+    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절 · <kbd>C</kbd> 캐릭터 · <kbd>I</kbd> 가방 · <kbd>L</kbd> 퀘스트 · <kbd>F</kbd> 대화</div>
     <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
   </div>
 </div>
@@ -1060,6 +1060,7 @@ window.GAME_CONF = {"saveKey": "world-explorer-v1", "importKey": "globe-explorer
 // 소식: ready(World) · start · tick(dt) · here(here) · enter({kind, value, prev}) · card({id}) · landmark({id})
 //       takeoff({from, to}) · land({ap}) · arrive({name}) · escape
 // 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로) · busy() → true면 단축키를 막아요
+//       mission(목적지 이름) → {title, hint}면 아래 안내 패널을 그 글로 채워요
 const GE = window.GE = window.GE || (() => {
   const ls = {}, mods = {};
   const safe = (f, a, b, c) => { try { return f(a, b, c); } catch (e) { console.error(e); return undefined; } };
@@ -4352,6 +4353,8 @@ $('#sPlay').onclick = () => {
 function renderMission() {
   if (flight) { $('#mTitle').textContent = `✈️ ${flight.from ? flight.from.city + ' → ' : ''}${flight.to.city}`; $('#mHint').textContent = '비행 중 · 아래로 지나가는 바다와 기후를 살펴보세요'; return; }
   if (nearAp && !waypoint) { $('#mTitle').textContent = `✈️ ${nearAp.userData.ap.name}`; $('#mHint').textContent = '✈️ 비행기 타기 버튼을 누르면 다른 대륙의 공항으로 날아가요'; return; }
+  const qm = GE.has('mission') && GE.first('mission', waypoint && waypoint.name);   // 퀘스트가 안내 패널을 쓸 때 {title, hint}
+  if (qm) { $('#mTitle').textContent = qm.title; $('#mHint').textContent = qm.hint || ''; return; }
   if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
   else { $('#mTitle').textContent = '🧭 자유 탐험'; $('#mHint').textContent = '미니맵이나 🌍 지구본에서 누른 곳이 목적지가 돼요'; }
 }
@@ -5190,6 +5193,8 @@ const World = window.World = {
   llDir: (lat, lon) => llDir(lat, lon, new THREE.Vector3()), placeOnGlobe, toon, makeTag, burst, toast, esc, sfx, tone, confetti,
   uiBusy: () => isTyping(), focusGame: () => canvas.focus({ preventScroll: true }),
   setWaypoint: (lat, lon, name) => setWaypoint(llDir(lat, lon, new THREE.Vector3()), name), clearWaypoint: () => { waypoint = null; pin.visible = false; renderMission(); },
+  waypoint: () => (waypoint ? { name: waypoint.name, lat: dirLat(waypoint.dir), lon: dirLon(waypoint.dir) } : null), renderMission: () => renderMission(),
+  volcanoes: GEO_VOLCANOES, player, globeView: () => globeView,
   setPaused: (v) => { paused = !!v; },
   // 저장: RPG 기록은 save.rpg 에 두면 위치·카드와 함께 이 페이지 저장 칸에 저장돼요
   save: () => save, persist,
@@ -5297,21 +5302,291 @@ const RPG_ACHIEVEMENTS = [
 ];
 const RPG_DEFAULT_TITLE = '신입 탐험가';
 
+// ---------------------------------------------------------------- WORLD EXPLORER: NPC · 대화 · 퀘스트 내용 (선생님이 직접 고칠 수 있는 내용)
+// 위치는 실제 위도·경도예요. id는 저장 기록에 남으니 한번 정한 뒤에는 바꾸지 말아 주세요.
+//
+// NPC: { id, place(마을 이름), name, role, region, lat, lon, look, greet, info:[{tag, q, a}] }
+//   look: 옷 색(cloth)·피부(skin)·모자(hat: turban|cap|helmet|conical|beanie|hood|none)·모자 색(hatColor)
+//   info: 퀘스트와 상관없이 물어볼 수 있는 지역 이야기(자연환경·산업·문화·경제). 처음 들으면 경험치를 조금 받아요
+// 퀘스트: { id, region, title, giver, level(권장), concepts, summary, steps, reward }
+//   step.type: talk(대화) · goto(그곳에 가기, stay초 동안 머물기, needEquip 장비 필요) · site(입지 고르기: factors 가운데 pass개 이상 맞아야 해요)
+//   입지 조건 kind: volcanoFar(활화산에서 km 이상) · coastFar(바다에서 km 이상) · riverFar(큰 강에서 km 이상) · elev(해발 min~max m, 땅 높이 자료는 25m 단위)
+// 대화: { start, nodes: { 이름: { t: NPC가 하는 말, c: [선택지] } } }
+//   선택지: { t, go(다음 말) | end(대화 끝), done(이 단계 완료), retry(나중에 다시), set(표시), give/take(아이템), xp, why(고른 뒤 보여 줄 설명),
+//            need: { stat, min } | { job } | { flag } | { item } }
+
+const RPG_NPCS = [
+  // ---- 사하라(니제르)
+  { id: 'amadou', place: '아가데즈', name: '아마두', role: '유목민(투아레그)', region: 'sahara', lat: 16.97, lon: 7.99, look: { cloth: '#2f5fa8', skin: '#7a4b2a', hat: 'turban', hatColor: '#1f3f7a' },
+    greet: '아가데즈에 온 걸 환영하오. 사막에서는 물이 곧 생명이라오.',
+    info: [
+      { tag: '자연환경', q: '이 지역의 자연환경은 어떤가요?', a: '사하라 남쪽 가장자리, 사헬과 맞닿은 곳이오. 1년 강수량이 200mm도 안 되고, 낮엔 40℃가 넘다가 밤엔 쌀쌀해지지. 구름이 적어 낮에 데워진 땅이 밤에 열을 빨리 잃기 때문이오.' },
+      { tag: '문화', q: '왜 얼굴과 머리를 천으로 감싸나요?', a: '터번과 헐렁한 옷은 강한 햇볕과 모래바람을 막고 땀이 너무 빨리 마르지 않게 해 준다오. 건조 기후에 맞춘 옷차림이지.' },
+      { tag: '경제', q: '사람들은 무엇을 해서 살아가나요?', a: '낙타·염소를 몰고 물과 풀을 찾아 옮겨 다니는 유목을 하오. 옛날부터 낙타 대상(카라반)이 소금과 대추야자를 실어 날랐지.' },
+    ] },
+  { id: 'fatima', place: '빌마 오아시스', name: '파티마', role: '오아시스 농부', region: 'sahara', lat: 18.69, lon: 12.92, look: { cloth: '#c2562f', skin: '#6b4024', hat: 'hood', hatColor: '#e0a23a' },
+    greet: '빌마 오아시스예요. 카우아르 절벽 아래로 지하수가 솟아 이 마을이 살아 있어요.',
+    info: [
+      { tag: '자연환경', q: '사막 한가운데 어떻게 물이 있나요?', a: '먼 옛날 비가 많던 시절 땅속에 스며든 물(지하수)이 있어요. 땅이 낮은 절벽 아래쪽은 지하수가 지표 가까이 올라와 샘과 오아시스가 생겨요.' },
+      { tag: '산업', q: '여기서는 무엇을 기르나요?', a: '대추야자를 키워요. 대추야자 그늘 아래에서 채소와 곡식도 기르지요. 소금도 캐서 카라반에 팔아요.' },
+    ] },
+  // ---- 아마존(브라질)
+  { id: 'rafaela', place: '마나우스', name: '하파엘라', role: '생태학자', region: 'amazon', lat: -3.1, lon: -60.02, look: { cloth: '#3f8f4f', skin: '#c99a73', hat: 'cap', hatColor: '#2f6f3f' },
+    greet: '마나우스 연구소에 잘 왔어요! 아마존강과 네그루강이 만나는 곳이에요.',
+    info: [
+      { tag: '자연환경', q: '아마존 열대 우림은 어떤 곳인가요?', a: '1년 내내 덥고 비가 많아요. 오후마다 스콜이 쏟아지죠. 세계에서 생물 종이 가장 많은 곳 가운데 하나이고, 나무들이 층을 이루며 빽빽하게 자라요.' },
+      { tag: '자연환경', q: '숲이 왜 중요한가요?', a: '나무가 내뿜는 수증기가 다시 비가 되어 내리고, 많은 탄소를 저장해요. 숲이 사라지면 비가 줄고 기후 변화가 더 빨라질 수 있어요.' },
+      { tag: '경제', q: '숲은 왜 사라지고 있나요?', a: '소를 키울 목초지와 콩(대두) 밭을 만들려고, 또 값비싼 나무를 베려고 숲을 태우거나 베어 내기 때문이에요. 길이 뚫리면 그 길을 따라 개간이 퍼져요.' },
+    ] },
+  { id: 'joao', place: '혼도니아 벌목 현장', name: '주앙', role: '벌목업자', region: 'amazon', lat: -9.6, lon: -63.1, look: { cloth: '#8a5a2b', skin: '#b5835a', hat: 'helmet', hatColor: '#f2c230' },
+    greet: '여긴 일하는 곳이오. 볼일이 있으면 빨리 말하시오.',
+    info: [
+      { tag: '경제', q: '왜 나무를 베나요?', a: '이 일 말고는 돈벌이가 마땅치 않소. 나무를 팔고, 베어 낸 땅은 목장 주인에게 넘기지. 가족을 먹여 살려야 하오.' },
+    ] },
+  { id: 'kaua', place: '강가 원주민 마을', name: '카우아', role: '원주민 마을 지도자', region: 'amazon', lat: -6.4, lon: -62.3, look: { cloth: '#d9822b', skin: '#a8714a', hat: 'none' },
+    greet: '강가 우리 마을에 온 손님을 환영합니다.',
+    info: [
+      { tag: '문화', q: '마을 사람들은 어떻게 살아가나요?', a: '강에서 물고기를 잡고, 숲에서 열매를 모으고, 작은 밭을 일궈 카사바를 기릅니다. 몇 해 쓰고 나면 밭을 쉬게 해서 숲이 다시 자라게 하지요.' },
+      { tag: '자연환경', q: '숲이 사라지면 마을은 어떻게 되나요?', a: '물고기와 열매가 줄고, 강물이 흙탕물이 됩니다. 숲은 우리에게 집이자 시장이자 약국입니다.' },
+    ] },
+  // ---- 일본(가고시마)
+  // 가고시마만과 사쿠라지마는 0.25° 격자에서 바다로 칠해져 있어서, 두 사람은 바로 옆 땅(만의 서쪽·동쪽 기슭)에 서 있어요
+  { id: 'tanaka', place: '가고시마', name: '다나카', role: '가고시마시 방재 담당', region: 'japan', lat: 31.6, lon: 130.45, look: { cloth: '#e8e8e8', skin: '#e3bf9a', hat: 'helmet', hatColor: '#ffffff' },
+    greet: '가고시마에 오신 것을 환영합니다. 바다 건너 보이는 산이 사쿠라지마예요.',
+    info: [
+      { tag: '자연환경', q: '일본에는 왜 화산과 지진이 많나요?', a: '일본은 태평양판·필리핀판·유라시아판·북아메리카판이 만나는 경계에 있어요. 환태평양 조산대의 일부라서 화산 활동과 지진이 잦아요.' },
+      { tag: '문화', q: '화산재가 내리면 어떻게 하나요?', a: '가고시마에서는 집 앞에 쌓인 화산재를 전용 봉투에 담아 정해진 곳에 내놓아요. 날씨 예보처럼 화산재가 어느 쪽으로 날릴지도 알려 줘요.' },
+      { tag: '경제', q: '화산은 나쁘기만 한가요?', a: '아니에요. 온천과 관광 자원이 되고, 화산재가 쌓인 땅에서는 고구마 같은 작물을 길러요. 지열로 전기를 만들기도 해요.' },
+    ] },
+  { id: 'yuki', place: '사쿠라지마 동쪽 기슭', name: '유키', role: '사쿠라지마 주민', region: 'japan', lat: 31.58, lon: 130.8, look: { cloth: '#d65a7a', skin: '#e8c4a2', hat: 'none' },
+    greet: '어머, 탐사대 분이세요? 오늘도 산이 연기를 뿜고 있네요.',
+    info: [
+      { tag: '산업', q: '여기서는 무엇을 기르나요?', a: '세계에서 가장 큰 무로 알려진 사쿠라지마 무와, 작고 단 귤을 길러요. 화산재 흙에서 잘 자란답니다.' },
+      { tag: '자연환경', q: '사쿠라지마는 섬인가요?', a: '이름은 섬(지마)이지만, 1914년 큰 분화 때 흘러내린 용암이 바다를 메워서 동쪽의 오스미반도와 땅으로 이어졌어요. 화산이 지형을 바꾼 거예요.' },
+    ] },
+  // ---- 방글라데시
+  { id: 'rahima', place: '다카', name: '라히마', role: '구호 활동가', region: 'bangladesh', lat: 23.78, lon: 90.4, look: { cloth: '#1f8a70', skin: '#8a5a3a', hat: 'hood', hatColor: '#2fb38f' },
+    greet: '다카에 잘 왔어요. 곧 우기가 오면 할 일이 아주 많아져요.',
+    info: [
+      { tag: '자연환경', q: '방글라데시 땅은 어떤가요?', a: '갠지스강·브라마푸트라강·메그나강이 실어 온 흙이 쌓여 만든 세계 최대 규모의 삼각주예요. 국토 대부분이 해발 10m도 안 될 만큼 낮고 평평해요.' },
+      { tag: '산업', q: '사람들은 무엇을 해서 살아가나요?', a: '기름진 충적토에서 벼농사를 짓고, 황마를 길러요. 도시에서는 옷을 만드는 공장이 많아 세계 여러 나라로 수출해요.' },
+      { tag: '자연환경', q: '바닷가는 어떤 위험이 있나요?', a: '벵골만에서 발생하는 사이클론이 해일을 몰고 와요. 그래서 해안 마을마다 높이 지은 사이클론 대피소가 있어요.' },
+    ] },
+  { id: 'karim', place: '시라즈간지', name: '카림', role: '강가 마을 농부', region: 'bangladesh', lat: 24.45, lon: 89.7, look: { cloth: '#e9e3d2', skin: '#7a4b2a', hat: 'none' },
+    greet: '자무나강 가의 시라즈간지예요. 강이 해마다 땅을 깎고 또 새로 만들어요.',
+    info: [
+      { tag: '자연환경', q: '강 가운데 섬에도 사람이 사나요?', a: '네, 강이 실어 온 모래와 흙이 쌓인 섬(차르)에 살아요. 땅이 기름지지만 홍수 때마다 물에 잠기고 섬 모양이 바뀌어요.' },
+    ] },
+  // ---- 히말라야(네팔)
+  { id: 'pemba', place: '카트만두', name: '펨바', role: '셰르파 산악 가이드', region: 'himalaya', lat: 27.71, lon: 85.32, look: { cloth: '#c23b3b', skin: '#9a6a45', hat: 'beanie', hatColor: '#f2c230' },
+    greet: '나마스테! 카트만두에서 히말라야로 가는 길을 안내하는 펨바예요.',
+    info: [
+      { tag: '자연환경', q: '히말라야는 어떻게 생겼나요?', a: '인도판이 유라시아판 쪽으로 밀고 올라오면서 땅이 솟아 만들어진 신기 습곡 산지예요. 지금도 조금씩 높아지고 있어요.' },
+      { tag: '문화', q: '셰르파는 어떤 사람들인가요?', a: '쿰부 지역 높은 마을에 사는 민족이에요. 높은 곳에 익숙해서 등반 안내와 짐 나르는 일로 유명해졌어요.' },
+      { tag: '산업', q: '산 위에서는 어떻게 농사를 짓나요?', a: '비탈을 계단처럼 깎은 계단식 논밭에서 감자·보리를 길러요. 더 높은 곳에서는 추위와 고산 기후에 강한 야크를 키워요.' },
+    ] },
+  { id: 'dawa', place: '딩보체', name: '다와', role: '고산 마을 주민', region: 'himalaya', lat: 27.89, lon: 86.83, look: { cloth: '#6a4c93', skin: '#8f5f3d', hat: 'beanie', hatColor: '#e85d75' },
+    greet: '해발 4,400m 딩보체에 어서 와요. 숨이 차죠? 천천히 숨 쉬어요.',
+    info: [
+      { tag: '자연환경', q: '여기는 왜 이렇게 춥고 숨이 차나요?', a: '높이 올라갈수록 기온이 낮아지고(100m에 약 0.6℃) 공기가 희박해져요. 여기는 바닷가보다 산소가 40%쯤 적어요.' },
+    ] },
+];
+
+// 퀘스트 아이템(가방에 들어가요)
+RPG_ITEMS.push(
+  { id: 'q_water', name: '오아시스 물 항아리', icon: '🏺', quest: true, d: '빌마 오아시스의 맑은 지하수예요. 아가데즈의 아마두에게 전해 주세요.', geo: '지하수와 오아시스' },
+  { id: 'q_map', name: '마을 숲 지도', icon: '📜', quest: true, d: '원주민 마을 사람들이 직접 그린 숲 지도예요. 지켜야 할 숲의 경계가 그려져 있어요.', geo: '삼림 보전과 원주민의 권리' },
+  { id: 'q_relief', name: '구호 물품 꾸러미', icon: '📦', quest: true, d: '정수 알약, 비상 식량, 방수 천이 들어 있어요.', geo: '홍수 피해와 구호' },
+  { id: 'q_medicine', name: '의약품 꾸러미', icon: '💊', quest: true, d: '고산 마을 보건소에 전할 약이에요.', geo: '고산 지역의 생활' },
+);
+
+const RPG_QUESTS = [
+  { id: 'sahara_oasis', region: 'sahara', regionName: '사하라 · 니제르', title: '사막 마을의 물', giver: 'amadou', level: 1,
+    concepts: ['건조 기후', '오아시스와 지하수', '유목과 대상 무역'],
+    summary: '아가데즈의 우물이 말라 간다. 사막 어딘가의 오아시스를 찾아 물을 가져오자.',
+    steps: [
+      { type: 'talk', npc: 'amadou', dialog: 'sahara_1', hint: '아가데즈의 유목민 아마두와 이야기해요' },
+      { type: 'goto', lat: 18.69, lon: 12.92, km: 60, name: '오아시스', hidden: true, recommend: ['canteen', 'sunhat'],
+        hint: '아가데즈에서 동쪽으로 테네레 사막을 건너, 카우아르 절벽 아래 낮은 땅(북위 약 18.7°, 동경 약 12.9°)에서 오아시스를 찾아요' },
+      { type: 'talk', npc: 'fatima', dialog: 'sahara_2', hint: '빌마 오아시스의 농부 파티마와 이야기해요' },
+      { type: 'talk', npc: 'amadou', dialog: 'sahara_3', need: 'q_water', hint: '물 항아리를 아가데즈의 아마두에게 전해요' },
+    ],
+    reward: { xp: 300, items: ['canteen'] } },
+
+  { id: 'amazon_forest', region: 'amazon', regionName: '아마존 · 브라질', title: '숲을 지키는 사람들', giver: 'rafaela', level: 2,
+    concepts: ['열대 우림', '삼림 파괴의 원인', '지속 가능한 발전'],
+    summary: '위성 사진에 숲이 물고기 뼈 모양으로 사라지는 곳이 보인다. 현장에 가서 문제를 해결하자.',
+    steps: [
+      { type: 'talk', npc: 'rafaela', dialog: 'amazon_1', hint: '마나우스의 생태학자 하파엘라와 이야기해요' },
+      { type: 'goto', lat: -9.6, lon: -63.1, km: 40, name: '벌목 현장(혼도니아)', recommend: ['raincoat'], hint: '남쪽 혼도니아주의 벌목 현장으로 가요' },
+      { type: 'talk', npc: 'joao', dialog: 'amazon_2', hint: '벌목업자 주앙과 이야기해요' },
+      { type: 'talk', npc: 'kaua', dialog: 'amazon_3', hint: '강가 원주민 마을의 지도자 카우아를 만나요' },
+      { type: 'talk', npc: 'rafaela', dialog: 'amazon_4', need: 'q_map', hint: '마나우스의 하파엘라에게 돌아가 알려요' },
+    ],
+    reward: { xp: 350, items: ['raincoat'] } },
+
+  { id: 'japan_volcano', region: 'japan', regionName: '일본 · 가고시마', title: '화산 곁의 도시', giver: 'tanaka', level: 2,
+    concepts: ['판의 경계와 환태평양 조산대', '화산 재해와 대피', '안전한 입지'],
+    summary: '사쿠라지마의 분화 경보가 올랐다. 주민 대피를 돕고, 새 주거 단지를 지을 안전한 곳을 고르자.',
+    steps: [
+      { type: 'talk', npc: 'tanaka', dialog: 'japan_1', hint: '가고시마시 방재 담당 다나카와 이야기해요' },
+      { type: 'goto', lat: 31.585, lon: 130.657, km: 25, name: '사쿠라지마 관측 지점', stay: 4, stayText: '화산 관측 장비를 설치하는 중', hint: '사쿠라지마 화산 가까이 가서 관측 장비를 설치해요(잠시 머물러요)' },
+      { type: 'talk', npc: 'yuki', dialog: 'japan_2', hint: '사쿠라지마 주민 유키에게 대피를 알려요' },
+      { type: 'site', name: '새 주거 단지', country: '일본', pass: 3,
+        factors: [{ kind: 'volcanoFar', km: 40 }, { kind: 'coastFar', km: 15 }, { kind: 'elev', min: 5, max: 400 }],
+        hint: '일본 땅에서 새 주거 단지를 지을 곳에 서서 [여기로 정하기]를 눌러요. 화산·바다·지형을 생각해요' },
+      { type: 'talk', npc: 'tanaka', dialog: 'japan_3', hint: '다나카에게 고른 곳을 보고해요' },
+    ],
+    reward: { xp: 350, items: ['medkit'] } },
+
+  { id: 'bangladesh_flood', region: 'bangladesh', regionName: '방글라데시', title: '물의 나라에서 살아가기', giver: 'rahima', level: 2,
+    concepts: ['계절풍(몬순)', '삼각주와 하천 범람', '벼농사', '사이클론'],
+    summary: '우기가 다가온다. 홍수의 원인을 알아보고, 안전한 대피소 자리를 고르고, 강가 마을에 구호 물품을 전하자.',
+    steps: [
+      { type: 'talk', npc: 'rahima', dialog: 'bangla_1', hint: '다카의 구호 활동가 라히마와 이야기해요' },
+      { type: 'goto', lat: 23.8, lon: 89.75, km: 35, name: '갠지스강·자무나강 합류 지점', hint: '갠지스강(파드마강)과 브라마푸트라강(자무나강)이 만나는 곳을 살펴봐요' },
+      { type: 'site', name: '홍수 대피소', country: '방글라데시', pass: 2,
+        factors: [{ kind: 'riverFar', km: 20 }, { kind: 'coastFar', km: 60 }, { kind: 'elev', min: 50, max: 2000 }],
+        hint: '방글라데시 땅에서 대피소를 지을 곳에 서서 [여기로 정하기]를 눌러요. 큰 강·바다·땅 높이를 생각해요' },
+      { type: 'talk', npc: 'karim', dialog: 'bangla_2', need: 'q_relief', hint: '시라즈간지 강가 마을의 카림에게 구호 물품을 전해요' },
+    ],
+    reward: { xp: 350, items: ['ration'] } },
+
+  { id: 'himalaya_village', region: 'himalaya', regionName: '히말라야 · 네팔', title: '높은 마을로 가는 길', giver: 'pemba', level: 3,
+    concepts: ['신기 습곡 산지', '고도와 기온·기압', '고산 적응', '계단식 경작'],
+    summary: '해발 4,400m 딩보체 마을 보건소에 약이 떨어졌다. 고산병을 조심하며 의약품을 전하자.',
+    steps: [
+      { type: 'talk', npc: 'pemba', dialog: 'hima_1', hint: '카트만두의 산악 가이드 펨바와 이야기해요' },
+      { type: 'goto', lat: 27.805, lon: 86.714, km: 25, name: '남체 바자르(해발 약 3,440m)', needEquip: ['boots'], stay: 6, stayText: '하룻밤 쉬며 고도에 적응하는 중',
+        hint: '등반화를 신고 남체 바자르까지 올라가 하룻밤 쉬며 몸을 적응시켜요' },
+      { type: 'talk', npc: 'dawa', dialog: 'hima_2', need: 'q_medicine', hint: '딩보체 마을의 다와에게 의약품을 전해요' },
+    ],
+    reward: { xp: 400, items: ['climbkit'] } },
+];
+
+const RPG_DIALOGS = {
+  // ---------------- 사하라
+  sahara_1: { start: 'a', nodes: {
+    a: { t: '마을 우물의 물이 해마다 줄더니 이제 거의 말라 버렸소. 탐사대라면 물을 찾는 법을 알겠지? 어디서 물을 찾아야 하겠소?', c: [
+      { t: '높은 모래 언덕(사구) 꼭대기를 파 본다', go: 'w1' },
+      { t: '절벽 아래 낮은 땅에서 지하수가 솟는 오아시스를 찾는다', go: 'ok', xp: 30 },
+      { t: '비가 올 때까지 마을에서 기다린다', go: 'w2' } ] },
+    w1: { t: '모래 언덕은 물이 금방 빠져나가고 햇볕에 다 말라 버린다오. 물은 땅이 낮아 지하수가 가까운 곳에 있지.', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    w2: { t: '여기는 1년 강수량이 200mm도 안 되오. 증발하는 물이 내리는 비보다 훨씬 많아서 기다리기만 하면 마을이 버티지 못하오.', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    ok: { t: '바로 그거요! 동쪽으로 테네레 사막을 건너면 카우아르 절벽 아래에 오아시스가 있다고 들었소. 물통과 모자를 꼭 챙기시오.', c: [{ t: '오아시스를 찾아 떠날게요', done: true }] },
+  } },
+  sahara_2: { start: 'a', nodes: {
+    a: { t: '아가데즈 마을이 물이 부족하다고요? 이 물을 나눠 드릴게요. 그런데 이 무거운 물을 어떻게 옮기죠?', c: [
+      { t: '트럭에 싣고 사막길로 빠르게 옮긴다', go: 'truck', set: 'truck' },
+      { t: '오래전부터 이 길을 다닌 낙타 대상(카라반)과 함께 옮긴다', go: 'caravan', set: 'caravan', xp: 20 } ] },
+    truck: { t: '빠르긴 하지만 기름값이 많이 들고 모래 구덩이에 빠지기 쉬워요. 그래도 급할 땐 좋은 방법이죠. 여기 물 항아리예요.', c: [{ t: '고마워요. 꼭 전할게요', give: 'q_water', done: true }] },
+    caravan: { t: '좋은 생각이에요! 낙타는 며칠 동안 물을 마시지 않고도 걸을 수 있어요. 빌마와 아가데즈 사이는 옛날부터 소금 카라반이 다니던 길이에요. 대추야자도 조금 챙겨 갈래요?', c: [{ t: '고마워요. 꼭 전할게요', give: 'q_water', done: true }] },
+  } },
+  sahara_3: { start: 'a', nodes: {
+    a: { t: '이 물은… 정말 오아시스의 물이구려! 앞으로는 지하수를 아껴 쓰는 법도 함께 배워야겠소. 지하수는 한번 쓰면 다시 차오르는 데 아주 오래 걸리니까.', c: [
+      { t: '물 항아리를 건넨다', take: 'q_water', done: true } ] },
+  } },
+  // ---------------- 아마존
+  amazon_1: { start: 'a', nodes: {
+    a: { t: '이 위성 사진 좀 보세요. 길을 따라 숲이 물고기 뼈 모양으로 사라지고 있어요. 남쪽 혼도니아주예요. 숲이 왜 이렇게 사라질까요?', c: [
+      { t: '목장과 콩밭을 만들고 나무를 팔려고 숲을 베기 때문이다', go: 'ok', xp: 30 },
+      { t: '나무가 너무 늙어서 저절로 쓰러진다', go: 'no' } ] },
+    no: { t: '열대 우림은 늙은 나무가 쓰러지면 그 자리에 새 나무가 자라요. 사진처럼 길을 따라 반듯하게 사라지는 건 사람이 벤 흔적이에요.', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    ok: { t: '맞아요. 현장에 가서 무슨 일이 벌어지는지 직접 확인해 주세요. 비가 자주 쏟아지니 우비를 챙기고요!', c: [{ t: '혼도니아로 가 볼게요', done: true }] },
+  } },
+  amazon_2: { start: 'a', nodes: {
+    a: { t: '탐사대가 여기까지 웬일이오? 나도 먹고살려고 하는 일이오.', c: [
+      { t: '허가받은 나무만 골라 베고 다시 심는 인증 임업을 함께 알아보자고 설득한다', need: { stat: 'talk', min: 3 }, go: 'talk', set: 'persuaded', xp: 40 },
+      { t: '베어 낸 자리와 트럭을 사진으로 기록해 둔다', go: 'photo', set: 'evidence' },
+      { t: '"당장 그만두세요!"라고 소리친다', go: 'angry' } ] },
+    talk: { t: '…인증받은 나무는 더 비싸게 팔린다고? 가족을 먹여 살릴 수만 있다면 생각해 보겠소. 근처 원주민 마을과도 이야기해 보시오.', c: [{ t: '원주민 마을로 가 볼게요', done: true }] },
+    photo: { t: '흥, 마음대로 하시오. (기록이 쌓이면 당국이 단속할 근거가 돼요.) 북쪽 강가 원주민 마을 사람들이 숲을 잘 안다오.', c: [{ t: '원주민 마을로 가 볼게요', done: true }] },
+    angry: { t: '소리친다고 달라질 건 없소! 돌아가시오. (말다툼만으로는 문제가 풀리지 않아요. 다른 방법을 생각해 봐요.)', c: [{ t: '물러난다', retry: true }] },
+  } },
+  amazon_3: { start: 'a', nodes: {
+    a: { t: '우리 조상들은 이 숲에서 수천 년을 살았습니다. 숲을 지키려면 어디가 우리 땅이고 어디를 지켜야 하는지 알려야 합니다.', c: [
+      { t: '마을 사람들과 함께 숲 지도를 그린다', go: 'map', xp: 20 } ] },
+    map: { t: '이 지도를 생태학자에게 전해 주세요. 지도가 있으면 정부도 보호 구역을 지킬 수 있습니다.', c: [{ t: '꼭 전할게요', give: 'q_map', done: true }] },
+  } },
+  amazon_4: { start: 'a', nodes: {
+    a: { t: '돌아왔군요! 현장은 어땠나요?', c: [
+      { t: '벌목업자가 인증 임업을 생각해 보겠다고 했어요', need: { flag: 'persuaded' }, go: 'good', xp: 80 },
+      { t: '벌목 현장을 사진으로 기록했어요', need: { flag: 'evidence' }, go: 'ev', xp: 40 } ] },
+    good: { t: '대단해요! 숲을 지키면서 주민도 먹고살 수 있는 길, 그게 지속 가능한 발전이에요. 원주민 지도도 정부에 함께 전할게요.', c: [{ t: '숲 지도를 건넨다', take: 'q_map', done: true }] },
+    ev: { t: '이 기록과 원주민 지도가 있으면 불법 벌목을 단속하고 보호 구역을 지킬 수 있어요. 수고했어요!', c: [{ t: '숲 지도를 건넨다', take: 'q_map', done: true }] },
+  } },
+  // ---------------- 일본
+  japan_1: { start: 'a', nodes: {
+    a: { t: '사쿠라지마의 분화 경보 단계가 올라갔어요. 먼저 화산 가까이에 관측 장비를 설치해야 해요. 그 전에, 화산재가 쏟아질 때 시민들에게 무엇을 준비하라고 알려야 할까요?', c: [
+      { t: '마스크와 우산, 화산재를 담을 봉투를 준비하고 창문을 닫는다', go: 'ok', xp: 30 },
+      { t: '화산재는 해롭지 않으니 평소처럼 지낸다', go: 'no' } ] },
+    no: { t: '화산재는 아주 작은 유리 조각 같아서 눈과 호흡기를 다치게 하고, 쌓이면 지붕이 무너지거나 길이 미끄러워져요.', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    ok: { t: '정확해요. 이제 사쿠라지마로 가서 관측 장비를 설치해 주세요. 섬과 시내 사이는 페리가 24시간 오가요.', c: [{ t: '관측 장비를 설치하러 갈게요', done: true }] },
+  } },
+  japan_2: { start: 'a', nodes: {
+    a: { t: '대피하라고요? 어디로 어떻게 가야 하죠?', c: [
+      { t: '정해진 대피 경로로 항구에 가서 페리와 버스로 섬 밖으로 나간다', go: 'ok', xp: 30 },
+      { t: '화구 쪽 높은 곳으로 올라가 상황을 지켜본다', go: 'no1' },
+      { t: '집 안에 그대로 머문다', go: 'no2' } ] },
+    no1: { t: '화구 가까이는 화산탄과 화쇄류가 덮쳐 올 수 있는 가장 위험한 곳이에요!', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    no2: { t: '분화가 커지면 집이 화산재와 돌에 부서질 수도 있어요. 미리 정해 둔 길로 섬을 떠나는 게 안전해요.', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    ok: { t: '고마워요! 항구로 가서 이웃들과 함께 페리를 탈게요. 그런데 다시 집을 짓는다면 어디가 안전할까요? 다나카 씨가 새 주거 단지 자리를 찾고 있대요.', c: [{ t: '안전한 자리를 찾아볼게요', done: true }] },
+  } },
+  japan_3: { start: 'a', nodes: {
+    a: { t: '고른 곳을 확인했어요. 화산에서 멀고, 해일이 닿기 어렵고, 너무 험하지 않은 땅이 좋아요. 일본처럼 판 경계에 있는 나라는 어디에 사느냐가 곧 안전이에요.', c: [{ t: '보고를 마친다', done: true }] },
+  } },
+  // ---------------- 방글라데시
+  bangla_1: { start: 'a', nodes: {
+    a: { t: '해마다 6월부터 9월까지 이 나라의 3분의 1이 물에 잠기기도 해요. 왜 그럴까요?', c: [
+      { t: '여름 계절풍이 큰비를 몰고 오고, 히말라야 눈 녹은 물까지 큰 강 세 개로 모여 낮은 삼각주로 흘러들기 때문이다', go: 'ok', xp: 40 },
+      { t: '겨울에 북쪽에서 찬 바람이 불어 비가 많이 오기 때문이다', go: 'no' } ] },
+    no: { t: '겨울 계절풍은 대륙에서 불어오는 건조한 바람이라 비가 적어요. 비는 바다에서 불어오는 여름 계절풍이 가져와요.', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    ok: { t: '맞아요. 그래서 이곳 농부들은 우기가 시작될 때(6~7월) 벼를 심어요. 홍수가 실어 온 흙이 논을 기름지게 하거든요. 먼저 두 큰 강이 만나는 곳을 살펴보고, 홍수 대피소 자리도 골라 주세요. 이 구호 물품도 강가 마을에 전해 주세요.', c: [{ t: '구호 물품을 받는다', give: 'q_relief', done: true }] },
+  } },
+  bangla_2: { start: 'a', nodes: {
+    a: { t: '구호 물품이군요, 정말 고마워요! 우리는 집을 흙을 높이 쌓은 둔덕 위에 짓고, 물이 들어오면 가축과 함께 대피소로 가요. 홍수는 무섭지만 기름진 흙도 가져다줘요.', c: [
+      { t: '구호 물품을 건넨다', take: 'q_relief', done: true } ] },
+  } },
+  // ---------------- 히말라야
+  hima_1: { start: 'a', nodes: {
+    a: { t: '딩보체 보건소에 약을 전해야 해요. 해발 4,400m까지 올라가야 하죠. 높은 곳에 오를 때 가장 중요한 건 뭘까요?', c: [
+      { t: '중간 마을에서 쉬어 가며 천천히 올라 몸을 고도에 적응시킨다', go: 'ok', xp: 40 },
+      { t: '공기가 희박해지기 전에 최대한 빨리 올라간다', go: 'no' } ] },
+    no: { t: '너무 빨리 오르면 몸이 적응하지 못해 두통·구토가 나는 고산병에 걸려요. 심하면 목숨이 위험해요.', c: [{ t: '다시 생각해 볼게요', go: 'a' }] },
+    ok: { t: '훌륭해요! 남체 바자르에서 하룻밤 쉬어 가요. 비탈이 가파르니 등반화를 꼭 신어요. 여기 의약품이에요.', c: [{ t: '의약품을 받는다', give: 'q_medicine', done: true }] },
+  } },
+  hima_2: { start: 'a', nodes: {
+    a: { t: '약이 왔군요! 이 높이에서는 감자와 보리 정도만 자라고, 물건은 야크나 사람이 등에 지고 날라야 해요. 정말 고마워요.', c: [
+      { t: '의약품을 건넨다', take: 'q_medicine', done: true } ] },
+  } },
+};
+
+// 퀘스트 업적(캐릭터 창 업적 칸에 함께 보여요)
+RPG_ACHIEVEMENTS.push(
+  { id: 'quest1', icon: '📜', name: '첫 임무 완수', d: '퀘스트 하나를 끝까지 해내요.', title: '현장 요원', xp: 50, test: (s) => s.quests >= 1 },
+  { id: 'quest5', icon: '🌏', name: '세계를 돕는 손', d: '다섯 지역의 퀘스트를 모두 해내요.', title: '탐사대 정예 요원', xp: 300, test: (s) => s.quests >= RPG_QUESTS.length },
+  { id: 'npcAll', icon: '🤝', name: '세계의 친구', d: `세계 곳곳의 사람 ${RPG_NPCS.length}명을 모두 만나요.`, title: '세계의 친구', xp: 100, test: (s) => s.met >= RPG_NPCS.length },
+);
+// 지역 이야기를 처음 들을 때 받는 경험치(지식 능력치만큼 더 받아요)
+RPG_XP.info = 10;
+
 // ---------------------------------------------------------------- WORLD EXPLORER: RPG 공용 바탕 (explorer.html에만 들어가요)
 // 엔진(game.js)과는 window.GE(소식·조절)와 World(공개 API)로만 이어져요.
 // RPG 기록은 World.save().rpg 에 두고, 고친 뒤 RPG.persist()를 부르면 이 페이지의 저장 칸(world-explorer-v1)에 함께 저장돼요.
-// RPG 안의 소식은 GE에 'rpg:' 이름으로 흘려요: rpg:ready · rpg:xp · rpg:level · rpg:item · rpg:achieve · rpg:change
+// RPG 안의 소식은 GE에 'rpg:' 이름으로 흘려요: rpg:ready · rpg:xp · rpg:level · rpg:item · rpg:achieve · rpg:change · rpg:quest · rpg:talk
 const RPG = window.RPG = (() => {
-  const VERSION = 2;
+  const VERSION = 3;
   const blankLog = () => ({ cards: 0, landmarks: 0, countries: {}, climates: {}, geos: {}, oceans: {}, airports: {}, continents: {}, marks: {} });
   const blankInv = () => ({ items: {}, equip: {}, got: {} });
-  const blank = () => ({ v: VERSION, created: Date.now(), log: blankLog(), char: null, inv: blankInv() });
+  const blankQ = () => ({ list: {}, tracked: null, met: {}, heard: {} });   // 3단계: 퀘스트 진행·추적 중인 퀘스트·만난 사람·들은 이야기
+  const blank = () => ({ v: VERSION, created: Date.now(), log: blankLog(), char: null, inv: blankInv(), quest: blankQ() });
   // 예전 형식의 기록을 지금 형식으로 옮겨요(형식이 바뀔 때마다 한 단계씩 더해요). 모르는 값은 지우지 않아요
   function migrate(r) {
     if (!r || typeof r !== 'object') return blank();
     r.log = Object.assign(blankLog(), r.log || {});
     if (!(r.v >= 2)) { r.char = r.char || null; }        // v1 → v2: 캐릭터·인벤토리 칸이 생겼어요
     r.inv = Object.assign(blankInv(), r.inv || {});
+    r.quest = Object.assign(blankQ(), r.quest || {});   // v2 → v3: 퀘스트 칸이 생겼어요
     if (r.char) r.char = Object.assign({ level: 1, xp: 0, totalXp: 0, free: 0, stats: {}, titles: [], achievements: {} }, r.char);
     r.v = VERSION;
     return r;
@@ -5414,7 +5689,8 @@ const RPGChar = window.RPGChar = (() => {
     return { countries: Object.keys(L.countries).length, climates: Object.keys(L.climates).length, geos: Object.keys(L.geos).length,
       oceans: Object.keys(L.oceans).length, cards: L.cards, landmarks: L.landmarks, airports: Object.keys(L.airports).length,
       continents: conts.length, continents6: conts.filter((k) => k !== 'antarctica').length, level: c ? c.level : 0,
-      equator: !!L.marks.equator, polar: !!(L.marks.arcticN || L.marks.arcticS) };
+      equator: !!L.marks.equator, polar: !!(L.marks.arcticN || L.marks.arcticS),
+      quests: Object.values(d.quest.list).filter((q) => q.s === 'done').length, met: Object.keys(d.quest.met).length };
   }
   function checkAchievements() {
     const c = C(); if (!c) return;
@@ -5531,6 +5807,620 @@ const RPGInv = window.RPGInv = (() => {
   RPG.on('reward', (e) => add(e.id, 1, e.why));
 
   return { ITEM, count, has, equipped, isEquipped, add, remove, equip, unequip, use, get inv() { return I(); } };
+})();
+
+// ---------------------------------------------------------------- WORLD EXPLORER: 퀘스트 엔진 · 입지 고르기 · 퀘스트 기록 창(L)
+// 기록: RPG.data.quest = { list: {퀘스트 id: {s:'active'|'done', step, flags, xp, t0, done, site}}, tracked, met: {NPC id: 날짜}, heard: {NPC id: [들은 이야기 번호]} }
+// 단계(step) 종류: talk(대화) · goto(그곳에 가기) · site(입지 고르기). 내용은 quests-data.js에 있어요.
+const RPGQuest = window.RPGQuest = (() => {
+  const QUEST = Object.fromEntries(RPG_QUESTS.map((q) => [q.id, q]));
+  const NPC = Object.fromEntries(RPG_NPCS.map((n) => [n.id, n]));
+  const W = () => RPG.world, Q = () => (RPG.data ? RPG.data.quest : null);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const $ = (s) => document.querySelector(s);
+
+  const st = (id) => (Q() && Q().list[id]) || null;
+  const status = (id) => { const s = st(id); return s ? s.s : 'avail'; };   // avail(받을 수 있음) · active(진행 중) · done(완료)
+  const stepOf = (id) => { const s = st(id); return s && s.s === 'active' ? QUEST[id].steps[s.step] : null; };
+  const itemName = (id) => { const it = RPGInv.ITEM[id]; return it ? `${it.icon} ${it.name}` : id; };
+  // 지식(mind) 능력치만큼 퀘스트 경험치를 더 받아요(1점마다 +2%)
+  const xp = (n, why, opt) => RPGChar.gain(Math.round(n * (1 + 0.02 * RPGChar.stat('mind'))), why, opt);
+
+  // ---------------------------------------------------------------- 진행
+  // 이 NPC와 나눌 수 있는 퀘스트 이야기: 새로 받을 퀘스트(start) 또는 지금 단계가 이 NPC와의 대화(talk)
+  function talksFor(npcId) {
+    const out = [];
+    if (!Q() || !RPGChar.char) return out;
+    for (const q of RPG_QUESTS) {
+      const s = st(q.id);
+      if (!s) { if (q.steps[0].type === 'talk' && q.steps[0].npc === npcId) out.push({ q, step: q.steps[0], kind: 'start' }); continue; }
+      if (s.s !== 'active') continue;
+      const stp = q.steps[s.step];
+      if (stp.type === 'talk' && stp.npc === npcId) out.push({ q, step: stp, kind: 'talk' });
+    }
+    return out;
+  }
+  // 머리 위 표시: ? 지금 할 일이 이 사람에게 있어요 · ! 새 퀘스트를 줄 수 있어요
+  function marker(npcId) { const t = talksFor(npcId); return t.some((x) => x.kind === 'talk') ? '?' : t.length ? '!' : null; }
+
+  function accept(id) {
+    const q = QUEST[id]; if (!q || st(id)) return;
+    Q().list[id] = { s: 'active', step: 0, flags: {}, xp: {}, t0: RPG.today() };
+    Q().tracked = id;
+    RPG.persist(); RPG.emit('quest', { id, kind: 'accept' });
+    W().toast(`📜 새 퀘스트 · <b>${esc(q.title)}</b>`, `${esc(q.regionName)} · ${esc(q.summary)} · L 퀘스트 기록`, 'disc');
+  }
+  function advance(id) {
+    const q = QUEST[id], s = st(id); if (!s || s.s !== 'active') return;
+    s.step++; s.stayT = 0;
+    if (s.step >= q.steps.length) return complete(id);
+    RPG.persist(); RPG.emit('quest', { id, kind: 'step', step: s.step });
+    W().sfx.stamp();
+    const nx = q.steps[s.step];
+    let tip = '';
+    if (nx.recommend) { const miss = nx.recommend.filter((i) => !RPGInv.isEquipped(i)); if (miss.length) tip = ` · 추천 장비: ${miss.map(itemName).join(', ')}`; }
+    W().toast(`📜 ${esc(q.title)} · ${s.step + 1}/${q.steps.length}단계`, esc(nx.hint + tip));
+    if (!Q().tracked || Q().tracked === id) track(id); else refresh();
+  }
+  function complete(id) {
+    const q = QUEST[id], s = st(id);
+    s.s = 'done'; s.done = RPG.today(); delete s.stayT;
+    if (Q().tracked === id) Q().tracked = null;
+    RPG.persist();
+    const got = xp(q.reward.xp, `퀘스트 완료: ${q.title}`);
+    for (const it of q.reward.items || []) RPGInv.add(it, 1, `퀘스트 보상: ${q.title}`);
+    RPGChar.checkAchievements();
+    RPG.emit('quest', { id, kind: 'done' });
+    W().toast(`🏅 퀘스트 완료! <b>${esc(q.title)}</b>`, `+${got} XP${(q.reward.items || []).length ? ' · ' + q.reward.items.map(itemName).join(', ') : ''} · 배운 개념: ${esc(q.concepts.join(', '))}`, 'disc');
+    W().confetti(); W().sfx.mission();
+    const next = RPG_QUESTS.find((x) => status(x.id) === 'active');
+    track(next ? next.id : null);
+  }
+  // 대화에서 고른 선택지의 효과(표시·아이템·경험치)를 기록해요. 경험치는 같은 선택지에서 한 번만 받아요
+  function flag(id, f) { const s = st(id); if (s) { s.flags[f] = true; RPG.persist(); } }
+  const hasFlag = (id, f) => !!(st(id) && st(id).flags[f]);
+  function choiceXp(id, key, n, why) {
+    const s = st(id); if (!s || s.xp[key]) return 0;
+    s.xp[key] = true; RPG.persist(); return xp(n, why);
+  }
+
+  // ---------------------------------------------------------------- 길 안내(목적지 핀과 아래 안내 패널)
+  function target(id) {
+    const stp = id && stepOf(id); if (!stp) return null;
+    if (stp.type === 'talk') { const n = NPC[stp.npc]; return { lat: n.lat, lon: n.lon, name: `${n.name} · ${n.place}` }; }
+    if (stp.type === 'goto' && !stp.hidden) return { lat: stp.lat, lon: stp.lon, name: stp.name };
+    return null;   // 숨은 장소와 입지 고르기는 핀 없이 설명만 보여 줘요
+  }
+  const ourName = (name) => RPG_NPCS.some((n) => name === `${n.name} · ${n.place}`) || RPG_QUESTS.some((q) => q.steps.some((s) => s.name === name));
+  function track(id) {
+    if (!Q()) return;
+    Q().tracked = id && status(id) === 'active' ? id : null; RPG.persist();
+    const t = target(Q().tracked);
+    if (t) W().setWaypoint(t.lat, t.lon, t.name);
+    else { const wp = W().waypoint(); if (wp && ourName(wp.name)) W().clearWaypoint(); }
+    refresh();
+  }
+  // 의뢰인에게 길 안내(아직 받지 않은 퀘스트)
+  function guideTo(npcId) { const n = NPC[npcId]; if (n) W().setWaypoint(n.lat, n.lon, `${n.name} · ${n.place}`); }
+  let blocked = '';
+  GE.mod('mission', (wpName) => {
+    const id = Q() && Q().tracked, stp = id && stepOf(id); if (!stp) return null;
+    const t = target(id);
+    if (wpName && (!t || wpName !== t.name)) return null;   // 직접 고른 목적지가 있으면 그것을 보여 줘요
+    const q = QUEST[id], s = st(id);
+    let hint = stp.hint;
+    if (stp.type === 'talk' && stp.need && !RPGInv.has(stp.need)) hint = `${itemName(stp.need)}이(가) 필요해요 · ${hint}`;
+    if (stp.type === 'goto' && s.stayT > 0) hint = `⏳ ${stp.stayText || '머무는 중'} ${Math.min(stp.stay, Math.floor(s.stayT))}/${stp.stay}초 · 이곳을 떠나지 마세요`;
+    else if (stp.type === 'goto' && blocked) hint = blocked;
+    return { title: `📜 ${q.title} (${s.step + 1}/${q.steps.length})`, hint };
+  });
+  function refresh() { if (W()) W().renderMission(); RPG.emit('change'); if (isOpen()) render(); }
+
+  // ---------------------------------------------------------------- 장소 도착(goto): 실제 시간으로 머문 시간을 재요
+  let lastT = 0, warnT = 0;
+  GE.on('tick', () => {
+    const now = performance.now(), real = lastT ? Math.min(0.5, (now - lastT) / 1000) : 0; lastT = now;
+    if (!Q() || !RPGChar.char || W().paused() || W().flight() || W().globeView()) return;
+    const p = W().pos();
+    let blk = '';
+    for (const q of RPG_QUESTS) {
+      const s = st(q.id); if (!s || s.s !== 'active') continue;
+      const stp = q.steps[s.step]; if (stp.type !== 'goto') continue;
+      if (W().distKm(p.lat, p.lon, stp.lat, stp.lon) > stp.km) { if (s.stayT) { s.stayT = 0; refresh(); } continue; }
+      const miss = (stp.needEquip || []).filter((i) => !RPGInv.isEquipped(i));
+      if (miss.length) {
+        blk = `${miss.map(itemName).join(', ')}을(를) 착용해야 더 오를 수 있어요 · 가방(I)에서 끼워요`;
+        if (now - warnT > 8000) { warnT = now; W().toast(`⛔ ${esc(stp.name)}`, esc(blk)); W().sfx.wrong(); }
+        continue;
+      }
+      if (stp.stay) {
+        const before = Math.floor(s.stayT || 0); s.stayT = (s.stayT || 0) + real;
+        if (Math.floor(s.stayT) !== before) W().renderMission();
+        if (s.stayT < stp.stay) continue;
+      }
+      reached(q, stp);
+    }
+    if (blk !== blocked) { blocked = blk; W().renderMission(); }
+  });
+  function reached(q, stp) {
+    if (stp.hidden) { W().toast(`🏝️ 숨은 장소 발견! <b>${esc(stp.name)}</b>`, '지리 단서를 따라 찾아냈어요', 'disc'); xp(50, `숨은 장소: ${stp.name}`); }
+    else W().toast(`📍 ${esc(stp.name)} 도착`, esc(q.title));
+    advance(q.id);
+  }
+
+  // ---------------------------------------------------------------- 입지 고르기(site): 서 있는 곳의 지리 조건을 재요
+  const FACTOR = {
+    volcanoFar: { icon: '🌋', name: '활화산에서 떨어진 거리', unit: 'km',
+      ok: '분화 때 화산재·화산탄·화쇄류가 닿기 어려워요', no: (f) => `활화산 ${f.km}km 안쪽은 분화하면 화산재와 화쇄류 피해를 입기 쉬워요` },
+    coastFar: { icon: '🌊', name: '바다에서 떨어진 거리', unit: 'km',
+      ok: '지진 해일(쓰나미)과 폭풍 해일이 닿기 어려워요', no: (f) => `바다에서 ${f.km}km 안쪽의 낮은 땅은 지진 해일·폭풍 해일에 잠기기 쉬워요` },
+    riverFar: { icon: '🏞️', name: '큰 강에서 떨어진 거리', unit: 'km',
+      ok: '우기에 강물이 넘쳐도 물이 덜 닿아요', no: (f) => `큰 강에서 ${f.km}km 안쪽은 강물이 넘칠 때 가장 먼저 잠겨요` },
+    elev: { icon: '⛰️', name: '땅 높이(해발)', unit: 'm',
+      ok: '물에 잠길 걱정이 적고, 너무 험하지 않아 짓고 오가기 좋아요', no: (f, v) => (v < f.min ? `해발 ${f.min}m보다 낮은 땅은 물이 고이고 잠기기 쉬워요` : `해발 ${f.max}m보다 높은 곳은 너무 험해 짓고 오가기 어려워요`) },
+  };
+  const ringPts = (lat, lon, km, n = 24) => { const deg = km / 111.2, k = Math.max(0.05, Math.cos(lat * World.DEG)), out = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; out.push([lat + Math.sin(a) * deg, lon + (Math.cos(a) * deg) / k]); } return out; };
+  function coastKm(lat, lon, max = 150) {
+    if (W().isWater(lat, lon)) return 0;
+    for (let km = 5; km <= max; km += 5) if (ringPts(lat, lon, km).some(([a, b]) => W().isWater(a, b))) return km;
+    return Infinity;
+  }
+  function riverKm(lat, lon, maxKm = 100) {
+    let hi = maxKm / 111.2; if (!W().riverNear(lat, lon, hi)) return Infinity;
+    let lo = 0; for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (W().riverNear(lat, lon, m)) hi = m; else lo = m; }
+    const rv = W().riverNear(lat, lon, hi); return { km: hi * 111.2, name: rv ? rv.n : '' };
+  }
+  function measure(f, lat, lon) {
+    if (f.kind === 'volcanoFar') { let best = Infinity, nm = ''; for (const v of W().volcanoes) { const d = W().distKm(lat, lon, v.lat, v.lon); if (d < best) { best = d; nm = v.name; } } return { v: best, note: nm ? `가장 가까운 활화산: ${nm}` : '' }; }
+    if (f.kind === 'coastFar') return { v: coastKm(lat, lon) };
+    if (f.kind === 'riverFar') { const r = riverKm(lat, lon); return r === Infinity ? { v: Infinity } : { v: r.km, note: r.name ? `가장 가까운 강: ${r.name}` : '' }; }
+    if (f.kind === 'elev') return { v: W().elevMeters(lat, lon) };
+    return { v: NaN };
+  }
+  function evaluate(stp, lat, lon) {
+    const country = W().countryAt(lat, lon);
+    const rows = stp.factors.map((f) => {
+      const m = measure(f, lat, lon), def = FACTOR[f.kind];
+      const ok = f.kind === 'elev' ? m.v >= f.min && m.v <= f.max : m.v >= f.km;
+      const val = m.v === Infinity ? `${f.kind === 'coastFar' ? 150 : 100}km 넘게` : f.kind === 'elev' && m.v > 0 && m.v <= 25 ? '25m 이하' : `${Math.round(m.v).toLocaleString('ko-KR')}${def.unit}`;
+      const want = f.kind === 'elev' ? `${f.min}~${f.max.toLocaleString('ko-KR')}m` : `${f.km}km 이상`;
+      return { kind: f.kind, icon: def.icon, name: def.name, ok, val, want, note: m.note || '', why: ok ? def.ok : def.no(f, m.v) };
+    });
+    const n = rows.filter((r) => r.ok).length;
+    return { country, inCountry: country === stp.country, rows, n, pass: country === stp.country && n >= (stp.pass || rows.length), need: stp.pass || rows.length };
+  }
+  // 지금 할 일이 입지 고르기인 퀘스트(서 있는 나라와 같을 때)
+  function siteHere() {
+    if (!Q() || !RPGChar.char) return null;
+    const country = W().here().country;
+    for (const q of RPG_QUESTS) { const stp = stepOf(q.id); if (stp && stp.type === 'site' && country === stp.country) return { q, step: stp }; }
+    return null;
+  }
+  let report = null;
+  function chooseSite() {
+    const sh = siteHere(); if (!sh) return null;
+    const p = W().pos(), r = evaluate(sh.step, p.lat, p.lon), s = st(sh.q.id);
+    s.tries = (s.tries || 0) + 1;
+    report = { q: sh.q, step: sh.step, r, lat: p.lat, lon: p.lon };
+    if (r.pass) {
+      s.site = { lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3), ok: r.n, tries: s.tries };
+      xp(40 * r.n, `입지 고르기: ${sh.step.name}`);
+      RPG.persist();
+    } else RPG.persist();
+    open('report');
+    if (r.pass) W().sfx.right(); else W().sfx.wrong();
+    return r;
+  }
+
+  // ---------------------------------------------------------------- 창: 퀘스트 기록 · 입지 보고서
+  const css = document.createElement('style');
+  css.textContent = `
+#qModal .sheet{width:min(760px,100%)}
+.q-card{border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:#fffdf7;margin:8px 0;line-height:1.5;font-size:14px}
+.q-card.active{border-color:#e6c25a;background:#fff6da}
+.q-card.done{opacity:.8;background:#f2f7ee;border-color:#b9d6a8}
+.q-card .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.q-card .hd b{font:18px var(--display);font-weight:400}
+.q-card .rg{font-size:12.5px;color:var(--muted)}
+.q-card .chip{font-size:12px;border-radius:999px;padding:0 8px;background:#e8f3ff;border:1px solid #b8d4f0}
+.q-card .chip.c{background:#eef7e6;border-color:#c3dfb0}
+.q-card .chip.on{background:#ffe9a8;border-color:#e6c25a}
+.q-card ol{margin:6px 0 4px;padding-left:22px}
+.q-card li{margin:2px 0}
+.q-card li.d{color:var(--muted);text-decoration:line-through}
+.q-card li.n{font-weight:700}
+.q-card .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.q-card .acts .btn{font-size:13px;padding:3px 10px}
+.q-rep{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+.q-rep td{border-bottom:1px dashed var(--line);padding:6px 4px;vertical-align:top}
+.q-rep td.v{font:16px var(--display);white-space:nowrap;text-align:right}
+.q-rep small{display:block;color:var(--muted)}
+.q-res{font:20px var(--display);text-align:center;margin:8px 0}
+.q-npcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+`;
+  document.head.appendChild(css);
+  const modal = document.createElement('div');
+  modal.id = 'qModal'; modal.className = 'modal'; modal.hidden = true;
+  modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+  modal.innerHTML = '<div class="sheet" id="qSheet"></div>';
+  document.body.appendChild(modal);
+  let view = 'log';
+  const isOpen = () => !modal.hidden;
+  GE.mod('busy', () => (isOpen() ? true : null));
+  function open(v = 'log') {
+    if (!W() || !RPGChar.char) return;
+    view = v; render(); modal.hidden = false; W().setPaused(true);
+    modal.setAttribute('aria-label', v === 'report' ? '입지 보고서' : '퀘스트 기록');
+  }
+  function close() { if (!isOpen()) return; modal.hidden = true; W().setPaused(false); W().focusGame(); if (view === 'report' && report && report.r.pass) { const q = report.q; report = null; advance(q.id); } }
+  function render() { $('#qSheet').innerHTML = view === 'report' ? reportHTML() : logHTML(); }
+  const closeBtn = () => `<button class="btn close" data-close aria-label="닫기">✕</button>`;
+  function stepLine(q, stp, i, cur, done) {
+    if (done || i < cur) return `<li class="d">${esc(stp.hint)}</li>`;
+    if (i === cur) return `<li class="n">▶ ${esc(stp.hint)}${stp.need && !RPGInv.has(stp.need) && stp.type === 'talk' ? ` <span class="chip">${esc(itemName(stp.need))} 필요</span>` : ''}${stp.recommend ? ` <span class="chip">추천 장비: ${esc(stp.recommend.map(itemName).join(', '))}</span>` : ''}${stp.needEquip ? ` <span class="chip on">필수 장비: ${esc(stp.needEquip.map(itemName).join(', '))}</span>` : ''}</li>`;
+    return `<li style="color:var(--muted)">…</li>`;
+  }
+  function questCard(q) {
+    const s = st(q.id), stt = status(q.id), giver = NPC[q.giver], lv = RPGChar.char.level;
+    const tr = Q().tracked === q.id;
+    let h = `<div class="q-card ${stt}" data-q="${q.id}"><div class="hd"><b>${stt === 'done' ? '🏅' : '📜'} ${esc(q.title)}</b><span class="rg">${esc(q.regionName)} · 권장 Lv.${q.level}${stt === 'avail' && lv < q.level ? ' (조금 어려울 수 있어요)' : ''}</span>
+      ${stt === 'active' ? `<span class="chip on">${tr ? '📍 추적 중' : '진행 중'} ${s.step + 1}/${q.steps.length}</span>` : stt === 'done' ? `<span class="chip c">${s.done} 완료</span>` : '<span class="chip">받을 수 있어요</span>'}</div>
+      <div>${esc(q.summary)}</div><div class="rpg-chips" style="margin:4px 0">${q.concepts.map((c) => `<span class="chip c">📘 ${esc(c)}</span>`).join(' ')}</div>`;
+    if (stt === 'avail') h += `<div>🧭 의뢰인: <b>${esc(giver.name)}</b>(${esc(giver.role)}) · ${esc(giver.place)}, ${esc(W().countryAt(giver.lat, giver.lon) || q.regionName)}</div>`;
+    else h += `<ol>${q.steps.map((stp, i) => stepLine(q, stp, i, s.step, stt === 'done')).join('')}</ol>`;
+    if (stt === 'done' && s.site) h += `<div>📍 고른 곳: 위도 ${s.site.lat}°, 경도 ${s.site.lon}° · 조건 ${s.site.ok}개 충족</div>`;
+    h += `<div>🎁 보상: ⭐ ${q.reward.xp} XP${(q.reward.items || []).length ? ' · ' + esc(q.reward.items.map(itemName).join(', ')) : ''}</div><div class="acts">`;
+    if (stt === 'avail') h += `<button class="btn" data-guide="${giver.id}">📍 의뢰인에게 길 안내</button>`;
+    if (stt === 'active') h += tr ? `<button class="btn" data-untrack>추적 그만하기</button>` : `<button class="btn primary" data-track="${q.id}">📍 이 퀘스트 추적</button>`;
+    return h + `</div></div>`;
+  }
+  function logHTML() {
+    const order = { active: 0, avail: 1, done: 2 };
+    const list = [...RPG_QUESTS].sort((a, b) => order[status(a.id)] - order[status(b.id)]);
+    const nd = list.filter((q) => status(q.id) === 'done').length, met = Q().met, heard = Q().heard;
+    return `${closeBtn()}<h2>📜 퀘스트 기록 <small style="font:15px var(--body);color:var(--muted)">완료 ${nd}/${RPG_QUESTS.length}</small></h2>
+      <p>세계 곳곳의 사람들이 지리 지식이 필요한 문제를 안고 있어요. 머리 위에 <b style="color:#d99a00">!</b>가 뜬 사람에게 다가가 <b>F</b>(💬 대화)로 이야기를 나눠요. <b style="color:#2f7fd0">?</b>는 지금 할 일이 그 사람에게 있다는 뜻이에요.</p>
+      ${list.map(questCard).join('')}
+      <h3>🤝 만난 사람 ${Object.keys(met).length}/${RPG_NPCS.length}</h3><div class="q-npcs">${RPG_NPCS.map((n) => met[n.id]
+        ? `<div class="rpg-card"><b>${esc(n.name)}</b> <small style="color:var(--muted)">${esc(n.role)}</small><br>📍 ${esc(n.place)} · 💡 이야기 ${(heard[n.id] || []).length}/${n.info.length}</div>`
+        : `<div class="rpg-card no"><b>???</b><br>📍 ${esc(n.place)}</div>`).join('')}</div>`;
+  }
+  function reportHTML() {
+    const { q, step, r } = report;
+    const rows = r.rows.map((x) => `<tr><td>${x.ok ? '✅' : '❌'} ${x.icon} <b>${esc(x.name)}</b><small>${esc(x.why)}${x.note ? ` · ${esc(x.note)}` : ''}</small></td><td class="v">${esc(x.val)}<small>기준 ${esc(x.want)}</small></td></tr>`).join('');
+    const res = !r.inCountry ? `🚫 ${esc(step.country)} 땅에서 골라야 해요`
+      : r.pass ? `🎉 좋은 자리예요! 조건 ${r.n}/${r.rows.length}개 충족`
+      : `🤔 조건이 ${r.n}/${r.rows.length}개만 맞아요 · ${r.need}개 이상 맞는 곳을 찾아봐요`;
+    return `${closeBtn()}<h2>📍 ${esc(step.name)} 입지 보고서</h2><p>${esc(q.title)} · 지금 선 곳: ${esc(r.country || '바다')} (위도 ${report.lat.toFixed(2)}°, 경도 ${report.lon.toFixed(2)}°)</p>
+      <table class="q-rep">${rows}</table><div class="q-res">${res}</div>
+      ${r.pass ? '<p>안전한 입지는 한 가지 조건만이 아니라 화산·바다·강·땅 높이를 함께 따져서 골라요.</p>' : '<p>미니맵과 지도(M)로 지형과 강·바다의 위치를 살펴보고, 다른 곳으로 옮겨서 다시 [여기로 정하기]를 눌러 보세요.</p>'}
+      <div class="actions" style="justify-content:center"><button class="btn primary" data-close>${r.pass ? '확정하고 보고하러 가기' : '다른 곳 찾아보기'}</button></div>`;
+  }
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) return close();
+    const t = e.target.closest('button'); if (!t) return;
+    const d = t.dataset;
+    if (t.hasAttribute('data-close')) return close();
+    if (d.track) { track(d.track); return; }
+    if (t.hasAttribute('data-untrack')) { track(null); return; }
+    if (d.guide) { guideTo(d.guide); close(); W().toast('📍 의뢰인에게 길 안내를 시작해요', '화면 아래 화살표를 따라가요'); }
+  });
+  GE.on('escape', () => { if (isOpen()) close(); });
+  addEventListener('keydown', (e) => {
+    if (!W() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isOpen()) { if (e.code === 'KeyL' && view === 'log') close(); return; }
+    if (W().uiBusy() || $('#hud').hidden) return;
+    if (e.code === 'KeyL') open('log');
+  });
+  function mountHud() {
+    const tools = $('#tools'); if (!tools || $('#bQuest')) return;
+    const b = document.createElement('button'); b.className = 'btn'; b.id = 'bQuest'; b.title = '퀘스트 기록 (L)'; b.innerHTML = '📜<span class="lbl"> 퀘스트</span>';
+    const bag = $('#bBag'); if (bag) bag.after(b); else tools.prepend(b);
+    b.onclick = () => open('log');
+  }
+  RPG.on('ready', () => { setTimeout(mountHud, 0); });
+  GE.on('start', () => { mountHud(); const id = Q() && Q().tracked; if (id) track(id); else W().renderMission(); });
+  RPG.on('created', () => setTimeout(() => W().toast('📜 퀘스트를 받아 보세요', 'L 퀘스트 기록에서 의뢰인에게 길 안내를 받을 수 있어요'), 3600));
+
+  return { QUEST, NPC, status, stepOf, talksFor, marker, accept, advance, flag, hasFlag, choiceXp, track, guideTo, target, evaluate, siteHere, chooseSite,
+    open, close, isOpen, get state() { return Q(); }, get report() { return report; } };
+})();
+
+// ---------------------------------------------------------------- WORLD EXPLORER: NPC 모형 · 머리 위 표시(! ?) · 가까이 가면 대화(F)
+// 모형은 THREE 기본 도형으로 만든 작은 사람이에요(옷·피부·모자 색은 quests-data.js의 look).
+// 아래 가운데 [행동 버튼]: 가까운 사람이 있으면 💬 대화, 입지 고르기 단계면 📍 여기로 정하기. 키보드 F(첫째)·G(둘째)로도 눌러요.
+const RPGNpc = window.RPGNpc = (() => {
+  const $ = (s) => document.querySelector(s);
+  const W = () => RPG.world;
+  const TALK_R = 1.6;    // 이만큼(화면 단위, 약 50km) 가까우면 말을 걸 수 있어요
+  const SHOW_R = 70;     // 이 안쪽에 있으면 이름표와 표시를 보여 줘요
+  const npcs = [];       // { n, g, body, tag, mark, d }
+  let near = null, act = null;
+
+  // ---------------------------------------------------------------- 모형
+  function figure(n) {
+    const T = W().THREE, toon = W().toon, g = new T.Group(), body = new T.Group(); g.add(body);
+    const L = n.look || {}, cloth = L.cloth || '#4a7bd0', skin = L.skin || '#c99a73', dark = '#3b3330';
+    const P = (geo, c, x, y, z, r) => { const m = new T.Mesh(geo, toon(c)); m.position.set(x, y, z); if (r) m.rotation.set(r[0], r[1], r[2]); m.castShadow = true; body.add(m); return m; };
+    P(new T.CylinderGeometry(0.07, 0.08, 0.5, 6), dark, -0.11, 0.25, 0);     // 다리
+    P(new T.CylinderGeometry(0.07, 0.08, 0.5, 6), dark, 0.11, 0.25, 0);
+    P(new T.CylinderGeometry(0.2, 0.27, 0.62, 8), cloth, 0, 0.78, 0);       // 몸통(옷)
+    const armL = P(new T.CylinderGeometry(0.055, 0.06, 0.5, 6), cloth, -0.3, 0.8, 0, [0, 0, 0.18]);
+    const armR = P(new T.CylinderGeometry(0.055, 0.06, 0.5, 6), cloth, 0.3, 0.8, 0, [0, 0, -0.18]);
+    P(new T.IcosahedronGeometry(0.2, 1), skin, 0, 1.3, 0);                  // 머리
+    P(new T.IcosahedronGeometry(0.03, 0), '#222', -0.07, 1.33, 0.18); P(new T.IcosahedronGeometry(0.03, 0), '#222', 0.07, 1.33, 0.18);   // 눈(앞이 +z)
+    const hc = L.hatColor || cloth;
+    if (L.hat === 'turban') { P(new T.CylinderGeometry(0.21, 0.22, 0.2, 10), hc, 0, 1.44, 0); P(new T.CylinderGeometry(0.17, 0.2, 0.18, 8), hc, 0, 1.2, 0.03); }
+    else if (L.hat === 'cap') { P(new T.SphereGeometry(0.21, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hc, 0, 1.36, 0); P(new T.BoxGeometry(0.26, 0.03, 0.16), hc, 0, 1.37, 0.22); }
+    else if (L.hat === 'helmet') { P(new T.SphereGeometry(0.23, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hc, 0, 1.35, 0); P(new T.CylinderGeometry(0.29, 0.29, 0.03, 12), hc, 0, 1.36, 0); }
+    else if (L.hat === 'conical') P(new T.ConeGeometry(0.36, 0.2, 12), hc, 0, 1.52, 0);
+    else if (L.hat === 'beanie') { P(new T.SphereGeometry(0.215, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), hc, 0, 1.36, 0); P(new T.IcosahedronGeometry(0.06, 0), '#fff', 0, 1.6, 0); }
+    else if (L.hat === 'hood') P(new T.SphereGeometry(0.235, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), hc, 0, 1.31, -0.02, [-0.25, 0, 0]);
+    else P(new T.SphereGeometry(0.21, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2.4), '#2b211c', 0, 1.33, -0.01);   // 머리카락
+    body.scale.setScalar(1.4);
+    return { g, body, armL, armR };
+  }
+  // 머리 위 표시: ! 새 퀘스트 · ? 지금 할 일 · 말풍선 그냥 이야기
+  const markTex = {};
+  function markMat(kind) {
+    if (markTex[kind]) return markTex[kind];
+    const T = W().THREE, cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    const col = { '!': '#f2b31b', '?': '#3b8fe0', '…': '#9a8f80' }[kind];
+    g.fillStyle = 'rgba(91,70,54,.25)'; g.beginPath(); g.arc(64, 70, 50, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff8e7'; g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(64, 62, 48, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = col; g.font = '80px Jua, "Gowun Dodum", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(kind, 64, 68);
+    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace;
+    return (markTex[kind] = new T.SpriteMaterial({ map: t, depthWrite: false, fog: false, transparent: true }));
+  }
+  // 바다 칸(또는 나라 경계 밖)에 걸리면 가까운 땅으로 조금 옮겨요(0.25° 격자에서 해안 마을이 물로 칠해진 경우)
+  function landFix(n) {
+    const ok = (la, lo) => !W().isWater(la, lo) && !!W().countryAt(la, lo);
+    if (ok(n.lat, n.lon)) return;
+    const k = Math.cos(n.lat * W().DEG);
+    for (let r = 0.05; r <= 0.6; r += 0.05) for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, la = n.lat + Math.sin(a) * r, lo = n.lon + (Math.cos(a) * r) / k;
+      if (ok(la, lo)) { n.lat = +la.toFixed(3); n.lon = +lo.toFixed(3); return; }
+    }
+  }
+  function build() {
+    if (npcs.length) return;
+    for (const n of RPG_NPCS) {
+      landFix(n);
+      const f = figure(n);
+      W().placeOnGlobe(f.g, n.lat, n.lon, 0, 0);
+      W().scene.add(f.g);
+      const tag = W().makeTag(`${n.name} · ${n.role}`, '#fff3e0', '#7a4a1c'); tag.position.y = 2.7; tag.scale.multiplyScalar(0.8); f.g.add(tag);
+      const T = W().THREE, mark = new T.Sprite(markMat('!')); mark.layers.set(1); mark.renderOrder = 6; mark.visible = false; mark.position.y = 3.6; f.g.add(mark);
+      npcs.push({ n, ...f, tag, mark, kind: null, ph: Math.random() * 6, d: 1e9 });
+    }
+  }
+
+  // ---------------------------------------------------------------- 매 프레임: 표시·바라보기·가까운 사람
+  const tmp = () => new (W().THREE.Vector3)();
+  let v0 = null, t = 0;
+  GE.on('tick', (dt) => {
+    if (!W() || !npcs.length) return;
+    v0 = v0 || tmp(); t += dt;
+    const pp = W().player.position, gv = W().globeView();
+    let best = null;
+    for (const o of npcs) {
+      o.d = o.g.position.distanceTo(pp);
+      const show = !gv && o.d < SHOW_R;
+      o.g.visible = !gv && o.d < SHOW_R * 1.6;
+      o.tag.visible = show && o.d < 30;
+      const kind = RPGChar.char ? RPGQuest.marker(o.n.id) : null;
+      if (kind !== o.kind) { o.kind = kind; if (kind) o.mark.material = markMat(kind); }
+      o.mark.visible = show && !!kind;
+      if (o.mark.visible) { o.mark.position.y = 3.6 + Math.sin(t * 2 + o.ph) * 0.2; o.mark.scale.setScalar(1.1 + Math.min(1, o.d / 50) * 2.4); }
+      if (o.d < 12) {
+        // 가까이 오면 탐험가 쪽으로 돌아서 손을 흔들어요
+        v0.copy(pp); o.g.worldToLocal(v0);
+        const want = Math.atan2(v0.x, v0.z); let dy = want - o.body.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        o.body.rotation.y += dy * Math.min(1, dt * 4);
+        o.armR.rotation.z = o.d < TALK_R ? -2.4 + Math.sin(t * 6) * 0.35 : -0.18;
+      } else o.armR.rotation.z = -0.18;
+      if (o.d < TALK_R && (!best || o.d < best.d)) best = o;
+    }
+    near = !gv && !W().flight() && W().mode() !== 'boat' ? best : null;
+    updateAct();
+  });
+
+  // ---------------------------------------------------------------- 행동 버튼(첫째 F, 둘째 G)
+  function mountAct() {
+    if (act) return;
+    const css = document.createElement('style');
+    css.textContent = `#qAct{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(12px,env(safe-area-inset-bottom)) + 80px);display:flex;gap:8px;z-index:4}
+#qAct .btn{font:18px var(--display);padding:8px 18px;animation:pop .3s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.2);white-space:nowrap}
+#qAct kbd{font:12px var(--body);color:#5b4636;background:#fff;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:6px;vertical-align:2px}
+@media (max-width:640px){#qAct{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 150px);flex-direction:column}#qAct .btn{font-size:16px}}`;
+    document.head.appendChild(css);
+    act = document.createElement('div'); act.id = 'qAct'; act.hidden = true;
+    $('#hud').appendChild(act);
+    act.onclick = (e) => { const b = e.target.closest('button'); if (b) doAct(+b.dataset.i); };
+  }
+  const KEYS = ['F', 'G'];
+  let actKey = '';
+  function current() {
+    const out = [];
+    if (!RPGChar.char || W().paused() || W().uiBusy()) return out;
+    if (near) out.push({ k: 'talk:' + near.n.id, label: `💬 ${W().esc(near.n.name)}와(과) 대화`, fn: () => RPGTalk.open(near.n) });
+    const sh = RPGQuest.siteHere();
+    if (sh && !W().flight() && W().mode() !== 'boat') out.push({ k: 'site:' + sh.q.id, label: `📍 ${W().esc(sh.step.name)} 자리를 여기로 정하기`, fn: () => RPGQuest.chooseSite() });
+    return out;
+  }
+  function updateAct() {
+    if (!act) return;
+    const list = $('#hud').hidden ? [] : current(), k = list.map((a) => a.k).join('|');
+    if (k === actKey) return;
+    actKey = k; act.hidden = !list.length;
+    act.innerHTML = list.map((a, i) => `<button class="btn ${i ? '' : 'primary'}" data-i="${i}">${a.label}<kbd>${KEYS[i]}</kbd></button>`).join('');
+  }
+  function doAct(i = 0) {
+    const a = current()[i]; if (!a) return false;
+    a.fn(); actKey = '#'; updateAct();
+    return true;
+  }
+  addEventListener('keydown', (e) => {
+    if (!W() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const i = e.code === 'KeyF' ? 0 : e.code === 'KeyG' ? 1 : -1; if (i < 0) return;
+    if (W().uiBusy() || $('#hud').hidden) return;
+    if (doAct(i)) e.preventDefault();
+  });
+
+  RPG.on('ready', () => { build(); mountAct(); });
+  return { list: npcs, get near() { return near ? near.n : null; }, doAct };
+})();
+
+// ---------------------------------------------------------------- WORLD EXPLORER: 대화 창
+// 처음 화면: 인사 → [퀘스트 이야기] · [지역 이야기(자연환경·산업·문화·경제)] · [작별].
+// 퀘스트 대화에서 고른 선택지의 효과(표시·아이템·경험치)는 그 단계를 끝내는 선택지(done)를 고를 때 한꺼번에 기록돼요.
+// 그래서 중간에 대화를 닫으면 아무것도 바뀌지 않고, 같은 정답을 여러 번 골라 경험치를 모을 수도 없어요.
+// 단축키: 숫자 1~9 선택, Esc 닫기
+const RPGTalk = window.RPGTalk = (() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const W = () => RPG.world;
+  const css = document.createElement('style');
+  css.textContent = `
+#talkBox{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(760px,calc(100vw - 20px));max-height:min(78vh,640px);overflow:auto;z-index:30;
+  background:#fffdf5;border:3px solid #e6c25a;border-bottom-width:6px;border-radius:20px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.28);animation:pop .25s ease-out}
+#talkBox .who{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+#talkBox .face{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:24px var(--display);color:#fff;border:3px solid #fff;box-shadow:0 0 0 2px #e6c25a;flex:none}
+#talkBox .nm{font:20px var(--display)}
+#talkBox .rl{font-size:13px;color:var(--muted)}
+#talkBox .say{font-size:16.5px;line-height:1.6;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:4px 0 10px}
+#talkBox .why{display:block;font-size:13.5px;color:#3c7a4a;margin-top:6px}
+#talkBox .chs{display:grid;gap:6px}
+#talkBox .ch{text-align:left;font:15px var(--body);line-height:1.45;padding:7px 12px;border-radius:12px;display:flex;gap:8px;align-items:baseline}
+#talkBox .ch .k{font:13px var(--display);color:var(--muted);min-width:14px}
+#talkBox .ch[disabled]{opacity:.55;cursor:not-allowed}
+#talkBox .ch .req{margin-left:auto;font-size:12px;background:#f1e9da;border-radius:999px;padding:0 8px;white-space:nowrap}
+#talkBox .ch .req.ok{background:#e4f3dc;color:#2f6b3a}
+#talkBox .ch.q{border-color:#e6c25a;background:#fff6da}
+#talkBox .ch.heard{color:var(--muted)}
+#talkShade{position:fixed;inset:0;background:rgba(40,30,20,.18);z-index:29}
+`;
+  document.head.appendChild(css);
+  const shade = document.createElement('div'); shade.id = 'talkShade'; shade.hidden = true;
+  const box = document.createElement('div'); box.id = 'talkBox'; box.hidden = true;
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  document.body.append(shade, box);
+
+  let npc = null, mode = 'root', cur = null, dlg = null, node = null, say = '', why = '', pend = null, choices = [];
+  const isOpen = () => !box.hidden;
+  GE.mod('busy', () => (isOpen() ? true : null));
+
+  function open(n) {
+    if (!W() || !RPGChar.char || isOpen()) return;
+    npc = n; mode = 'root'; say = n.greet; why = '';
+    const Q = RPG.data.quest;
+    if (!Q.met[n.id]) { Q.met[n.id] = RPG.today(); RPG.persist(); RPGChar.checkAchievements(); }
+    RPG.emit('talk', { id: n.id });
+    box.setAttribute('aria-label', `${n.name}와(과) 대화`);
+    render(); box.hidden = false; shade.hidden = false; W().setPaused(true); W().sfx.open();
+  }
+  function close() {
+    if (!isOpen()) return;
+    box.hidden = true; shade.hidden = true; npc = null; cur = null; pend = null; W().setPaused(false); W().focusGame();
+  }
+
+  // ---------------------------------------------------------------- 선택지 조건
+  function reqOf(c) {
+    const n = c.need; if (!n) return null;
+    if (n.stat) { const s = RPG_STATS.find((x) => x.id === n.stat); return { ok: RPGChar.stat(n.stat) >= n.min, label: `${s.icon} ${s.name} ${n.min} 필요` }; }
+    if (n.job) { const j = RPGChar.JOB[n.job]; return { ok: RPGChar.char.job === n.job, label: `${j.icon} ${j.name}만` }; }
+    if (n.flag) return { ok: !!(pend && pend.flags[n.flag]) || RPGQuest.hasFlag(cur.q.id, n.flag), hide: true };
+    if (n.item) { const it = RPGInv.ITEM[n.item]; return { ok: RPGInv.has(n.item), label: `${it.icon} ${it.name} 필요` }; }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- 그리기
+  function render() {
+    const look = npc.look || {};
+    choices = [];
+    if (mode === 'root') {
+      for (const tq of RPGQuest.talksFor(npc.id)) {
+        const label = tq.kind === 'start' ? `📜 [새 퀘스트] ${tq.q.title}` : `📜 [${tq.q.title}] 이야기하기`;
+        choices.push({ t: label, cls: 'q', fn: () => startQuestTalk(tq) });
+      }
+      const heard = RPG.data.quest.heard[npc.id] || [];
+      npc.info.forEach((inf, i) => choices.push({ t: `💡 ${inf.tag} · ${inf.q}`, cls: heard.includes(i) ? 'heard' : '', fn: () => info(i) }));
+      choices.push({ t: '👋 다음에 또 만나요', fn: close });
+    } else if (mode === 'info') {
+      choices.push({ t: '다른 이야기도 들려주세요', fn: () => { mode = 'root'; say = '또 무엇이 궁금한가요?'; why = ''; render(); } });
+      choices.push({ t: '👋 고마워요, 다음에 또 만나요', fn: close });
+    } else if (mode === 'need') {
+      choices.push({ t: '알겠어요, 가져올게요', fn: close });
+    } else if (mode === 'dlg') {
+      node.c.forEach((c, i) => {
+        const r = reqOf(c);
+        if (r && r.hide && !r.ok) return;
+        choices.push({ t: c.t, req: r && !r.hide ? r : null, disabled: !!(r && !r.ok), fn: () => pick(c, i) });
+      });
+    }
+    box.innerHTML = `<div class="who"><span class="face" style="background:${esc(look.cloth || '#8a6')}">${esc(npc.name[0])}</span><div><div class="nm">${esc(npc.name)}</div><div class="rl">${esc(npc.role)} · ${esc(npc.place)}</div></div>
+      <button class="btn close" data-close aria-label="대화 닫기" style="margin-left:auto">✕</button></div>
+      ${cur && mode !== 'root' ? `<div class="rl" style="margin-bottom:4px">📜 ${esc(cur.q.title)} · ${esc(cur.q.regionName)}</div>` : ''}
+      <div class="say">${esc(say)}${why ? `<span class="why">📘 ${esc(why)}</span>` : ''}</div>
+      <div class="chs">${choices.map((c, i) => `<button class="btn ch ${c.cls || ''}" data-i="${i}" ${c.disabled ? 'disabled' : ''}><span class="k">${i + 1}</span><span>${esc(c.t)}</span>${c.req ? `<span class="req ${c.req.ok ? 'ok' : ''}">${esc(c.req.label)}</span>` : ''}</button>`).join('')}</div>`;
+  }
+  function info(i) {
+    const inf = npc.info[i], Q = RPG.data.quest, heard = (Q.heard[npc.id] = Q.heard[npc.id] || []);
+    mode = 'info'; say = inf.a; why = '';
+    if (!heard.includes(i)) {
+      heard.push(i); RPG.persist();
+      RPGChar.gain(Math.round(RPG_XP.info * (1 + 0.02 * RPGChar.stat('mind'))), `${npc.name}의 이야기 · ${inf.tag}`);
+    }
+    render();
+  }
+  function startQuestTalk(tq) {
+    cur = tq; why = '';
+    if (tq.kind === 'talk' && tq.step.need && !RPGInv.has(tq.step.need)) {
+      const it = RPGInv.ITEM[tq.step.need];
+      mode = 'need'; say = `${it.icon} ${it.name}을(를) 가져와 주세요. 그게 있어야 이야기를 이어 갈 수 있어요.`; render(); return;
+    }
+    dlg = RPG_DIALOGS[tq.step.dialog]; pend = { flags: {}, xp: [], give: [], take: [] };
+    go(dlg.start);
+  }
+  function go(k) { node = dlg.nodes[k]; mode = 'dlg'; say = node.t; render(); }
+  function pick(c, i) {
+    if (c.set) pend.flags[c.set] = true;
+    if (c.xp) pend.xp.push({ key: `${cur.step.dialog}.${Object.keys(dlg.nodes).find((k) => dlg.nodes[k] === node)}.${i}`, n: c.xp });
+    if (c.give) pend.give.push(c.give);
+    if (c.take) pend.take.push(c.take);
+    why = c.why || '';
+    if (c.retry) { W().toast('💭 다른 방법을 생각해 봐요', '다시 말을 걸면 처음부터 이야기할 수 있어요'); return close(); }
+    if (c.done) return finish();
+    if (c.go) { const w = why; go(c.go); why = w; if (w) render(); return; }
+    if (c.end) { mode = 'root'; cur = null; say = '또 무엇이 궁금한가요?'; render(); }
+  }
+  // 단계를 끝내요: 퀘스트 받기 → 표시·아이템·경험치 기록 → 다음 단계
+  function finish() {
+    const { q } = cur, p = pend;
+    if (cur.kind === 'start') RPGQuest.accept(q.id);
+    for (const f of Object.keys(p.flags)) RPGQuest.flag(q.id, f);
+    for (const x of p.xp) RPGQuest.choiceXp(q.id, x.key, x.n, `${q.title} · 지리 지식`);
+    for (const id of p.take) RPGInv.remove(id, 1);
+    for (const id of p.give) RPGInv.add(id, 1, `퀘스트: ${q.title}`);
+    close();
+    RPGQuest.advance(q.id);
+  }
+
+  // ---------------------------------------------------------------- 누르기
+  box.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-close')) return close();
+    const c = choices[+t.dataset.i]; if (c && !c.disabled) c.fn();
+  });
+  shade.addEventListener('click', () => close());
+  GE.on('escape', () => { if (isOpen()) close(); });
+  addEventListener('keydown', (e) => {
+    if (!isOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= choices.length) { e.preventDefault(); const c = choices[n - 1]; if (!c.disabled) c.fn(); }
+  });
+
+  return { open, close, isOpen, get npc() { return npc; }, get mode() { return mode; }, get choices() { return choices.map((c) => ({ t: c.t, disabled: !!c.disabled })); }, choose: (i) => { const c = choices[i]; if (c && !c.disabled) c.fn(); } };
 })();
 
 // ---------------------------------------------------------------- WORLD EXPLORER: RPG 화면 (캐릭터 만들기 · 캐릭터 창 · 가방 · 경험치 알림)
@@ -5701,11 +6591,12 @@ const RPGUI = window.RPGUI = (() => {
     const items = [...RPG_ITEMS].sort((a, b) => (RPGInv.has(b.id) - RPGInv.has(a.id)));
     for (const it of items) {
       const n = RPGInv.count(it.id), eq = RPGInv.isEquipped(it.id);
+      if (!n && it.quest) continue;   // 퀘스트 물건은 가지고 있을 때만 보여요
       if (!n) { h += `<div class="rpg-card no"><div class="top"><span class="em">❔</span><b>${esc(it.name)}</b></div>${it.env ? `<span class="env">${esc(it.env)}</span>` : ''}<span class="geo">${howToGet(it.id)}</span></div>`; continue; }
       const acts = it.slot ? (eq ? `<button class="btn" data-unequip="${it.slot}">빼기</button>` : `<button class="btn" data-equip="${it.id}">${RPG_SLOTS.find((s) => s.id === it.slot).name} 칸에 끼우기</button>`)
         : it.use ? `<button class="btn" data-use="${it.id}" ${GE.has('rpg:use') ? '' : 'disabled title="생존 시스템과 함께 쓸 수 있어요"'}>사용</button>` : '';
       h += `<div class="rpg-card ${eq ? 'eq' : ''}"><div class="top"><span class="em">${it.icon}</span><b>${esc(it.name)}</b><span class="n">${it.stack ? '×' + n : eq ? '착용 중' : ''}</span></div>
-        ${it.env ? `<span class="env">🌍 ${esc(it.env)}</span>` : ''}<div>${esc(it.d)}</div><span class="geo">📘 관련 개념: ${esc(it.geo)}</span><div class="acts">${acts}</div></div>`;
+        ${it.env ? `<span class="env">🌍 ${esc(it.env)}</span>` : ''}${it.quest ? '<span class="env" style="background:#fff0c2">📜 퀘스트 물건</span>' : ''}<div>${esc(it.d)}</div><span class="geo">📘 관련 개념: ${esc(it.geo)}</span><div class="acts">${acts}</div></div>`;
     }
     return h + `</div>`;
   }
