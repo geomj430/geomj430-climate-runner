@@ -3405,10 +3405,25 @@ function drawMini() {
   const tg = waypoint;
   if (tg) { const [x, y] = mxy(dirLat(tg.dir), dirLon(tg.dir)); mg.strokeStyle = '#e63946'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, 9 + Math.sin(performance.now() / 200) * 2, 0, 7); mg.stroke(); }
   // 공항(작은 주황 점)과 비행 중이면 비행 경로(대권 항로)
+  // 미니맵 그림은 화면에서 반으로 줄어 보여서 선을 굵게 그려요. 어두운 테두리 위에 지나온 길은 노란 실선, 남은 길은 흘러가는 흰 점선
   if (flight) {
-    mg.setLineDash([5, 4]); mg.strokeStyle = '#f08a3a'; mg.lineWidth = 2; mg.beginPath(); let lx = null;
-    for (let i = 0; i <= 60; i++) { const v = tmpV3.copy(flight.A).applyAxisAngle(flight.axis, flight.ang * i / 60), [x, y] = mxy(dirLat(v), dirLon(v)); if (lx === null || Math.abs(x - lx) > 220) mg.moveTo(x, y); else mg.lineTo(x, y); lx = x; }
-    mg.stroke(); mg.setLineDash([]);
+    const now = performance.now(), f = flight;
+    const route = (u0, u1) => {
+      mg.beginPath(); let lx = null; const n = Math.max(2, Math.ceil(80 * (u1 - u0)));
+      for (let i = 0; i <= n; i++) { const v = tmpV3.copy(f.A).applyAxisAngle(f.axis, f.ang * (u0 + (u1 - u0) * i / n)), [x, y] = mxy(dirLat(v), dirLon(v)); if (lx === null || Math.abs(x - lx) > 220) mg.moveTo(x, y); else mg.lineTo(x, y); lx = x; }
+    };
+    mg.save(); mg.lineCap = 'round'; mg.lineJoin = 'round';
+    route(0, 1); mg.strokeStyle = 'rgba(16,24,48,.85)'; mg.lineWidth = 10; mg.stroke();
+    if (f.f > 0.002) { route(0, f.f); mg.strokeStyle = '#ffd23f'; mg.lineWidth = 6; mg.stroke(); }
+    if (f.f < 0.998) {
+      route(f.f, 1); mg.strokeStyle = '#ff7a1a'; mg.lineWidth = 6; mg.stroke();
+      mg.setLineDash([10, 9]); mg.lineDashOffset = -now / 40; mg.strokeStyle = '#fff'; mg.lineWidth = 4; mg.stroke(); mg.setLineDash([]);
+    }
+    // 도착 공항은 깜빡이는 고리로 표시해요
+    const [bx, by] = mxy(f.to.lat, f.to.lon), pr = 11 + Math.sin(now / 180) * 3;
+    mg.strokeStyle = 'rgba(16,24,48,.85)'; mg.lineWidth = 7; mg.beginPath(); mg.arc(bx, by, pr, 0, 7); mg.stroke();
+    mg.strokeStyle = '#ffd23f'; mg.lineWidth = 4; mg.beginPath(); mg.arc(bx, by, pr, 0, 7); mg.stroke();
+    mg.restore();
   }
   for (const ap of AIRPORTS) { const [x, y] = mxy(ap.lat, ap.lon); mg.fillStyle = '#fff1e2'; mg.strokeStyle = '#b5502a'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); mg.stroke(); }
   const [px, py] = mxy(here.lat, here.lon);
@@ -3539,8 +3554,8 @@ function openAirport(g) {
     <p>어느 공항으로 날아갈까요? 비행기는 지구 위 두 곳을 잇는 가장 짧은 길(<b>대권 항로</b>)로 날아가요. 날아가는 동안 아래로 지나가는 바다와 기후를 살펴보세요.</p><div class="aplist">`;
   for (const o of apGroups) {
     if (o === g) continue;
-    const b = o.userData.ap, km = realKm(ap, b), code = apClimate(b);
-    html += `<button class="apbtn" data-fly="${b.id}"><span class="apc">${b.id}</span><span class="apn"><b>${esc(b.name)}</b><small>${esc(b.city)} · ${esc(b.country)}</small><small class="apd">✈️ ${kmStr(km)} · 약 ${flyHours(km)}시간</small></span>${code ? `<span class="chip" style="${kChip(code)}" title="${esc(kname(code))}">${code}</span>` : ''}</button>`;
+    const b = o.userData.ap, km = realKm(ap, b);
+    html += `<button class="apbtn" data-fly="${b.id}"><span class="apc">${b.id}</span><span class="apn"><b>${esc(b.name)}</b><small>${esc(b.city)} · ${esc(b.country)}</small><small class="apd">✈️ ${kmStr(km)} · 약 ${flyHours(km)}시간</small></span></button>`;
   }
   html += `</div><div class="actions"><button class="btn" data-close>다음에 탈게요</button></div>`;
   $('#apSheet').innerHTML = html; $('#apPanel').hidden = false;
@@ -3848,6 +3863,7 @@ function loop() {
     saveTimer += 1;
     if (saveTimer > 20 && !flight) { saveTimer = 0; save.pos = { p: P.toArray(), f: F.toArray() }; persist(); }
   }
+  else if (flight && !$('#hud').hidden) drawMini(); // 비행 중엔 경로 점선이 부드럽게 흐르도록 매 프레임 그려요
   measureFps((now - (lastFrame || now)) / 1000); lastFrame = now;
   post.render(camera.position.distanceTo(player.position), !globeView && camera.position.length() < R + 45);
 }
