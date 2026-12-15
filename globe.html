@@ -84,6 +84,29 @@ body.touch.playing #joy{display:block}
 #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,248,231,.92);border:2px solid var(--line)}
 #hint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%);font:14px var(--display);color:#fff;text-shadow:0 1px 3px rgba(40,60,90,.8);white-space:nowrap;pointer-events:none;opacity:.9}
 
+/* 계절 창 */
+#seaPanel{width:min(370px,calc(100vw - 24px));padding:8px 12px 10px;font-size:13.5px;line-height:1.45;max-height:calc(100vh - 90px);overflow:auto}
+#seaPanel .sh{display:flex;align-items:baseline;gap:8px}
+#seaPanel .sh b#sMon{font:22px var(--display);font-weight:400}
+#seaPanel .sh span{flex:1;font-size:13.5px}
+#seaPanel .sh b{font-family:var(--display);font-weight:400;color:#c0613a}
+#sClose{font-size:12px;padding:2px 8px;border-bottom-width:2px}
+#seaPanel .srow{display:flex;align-items:center;gap:6px;margin-top:4px}
+#seaPanel .srow .btn{padding:2px 9px;font-size:13px;border-bottom-width:2px}
+#sRange{flex:1;accent-color:#e0663a;height:22px}
+#seaPanel .smonths{display:flex;justify-content:space-between;margin:0 40px 0 40px;font-size:10.5px;color:var(--muted)}
+#seaPanel .srow2{display:flex;gap:6px;margin:6px 0 4px}
+#seaPanel .srow2 .btn{font-size:13px;padding:3px 10px;border-bottom-width:3px}
+#seaPanel .sbody{display:flex;gap:8px;align-items:center;background:#fffdf5;border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+#sFig{flex:none;width:150px}
+#sFig svg{display:block;width:100%;height:auto}
+#sHere{font-size:13px;line-height:1.5}
+#sHere small{color:var(--muted)}
+#sNote p{margin:6px 0 0;font-size:13px;line-height:1.5;background:#eef6ff;border:1px dashed #9cbce0;border-radius:10px;padding:5px 8px}
+@media (max-height:520px){#seaPanel{max-height:calc(100vh - 64px);width:min(350px,calc(100vw - 24px))} #sFig{width:116px} #sNote p{font-size:12.5px}}
+/* 휴대폰: 계절 창을 열면 같은 자리의 작은 지도·확대 버튼은 잠깐 숨겨요 */
+body.touch:has(#seaPanel:not([hidden])) #miniWrap, body.touch:has(#seaPanel:not([hidden])) #zoom{display:none}
+
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(18,24,48,.55);display:grid;place-items:center;padding:16px;z-index:20}
 .sheet{background:var(--panel);border:3px solid var(--line);border-bottom-width:6px;border-radius:22px;width:min(600px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;position:relative;-webkit-user-select:text;user-select:text}
@@ -247,9 +270,18 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
     <div id="tools">
       <button class="btn fly" id="bFly" title="비행기 타기" hidden>✈️<span class="lbl"> 비행기 타기</span></button>
       <button class="btn" id="bBook" title="도감 (J)">📖<span class="lbl"> 도감</span></button>
+      <button class="btn" id="bSea" title="계절 (K)">🗓️<span class="lbl"> 계절</span></button>
       <button class="btn" id="bGlobe" title="지구본 보기 (M)">🌍<span class="lbl"> 지구본</span></button>
       <button class="btn" id="bFx" title="화면 효과">✨<span class="lbl"> 화면 효과</span></button>
       <button class="btn" id="bSound" title="소리">🔊</button>
+    </div>
+    <div id="seaPanel" class="panel" hidden role="region" aria-label="계절">
+      <div class="sh"><b id="sMon">1월</b><span id="sHemi"></span><button class="btn" id="sClose" aria-label="계절 창 닫기">✕</button></div>
+      <div class="srow"><button class="btn" id="sPrev" aria-label="이전 달">◀</button><input type="range" id="sRange" min="1" max="12" step="1" aria-label="달 고르기"><button class="btn" id="sNext" aria-label="다음 달">▶</button></div>
+      <div class="smonths" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+      <div class="srow2"><button class="btn" id="sPlay">▶ 계절 흐르기</button><button class="btn" id="sNow">오늘 날짜로</button></div>
+      <div class="sbody"><div id="sFig"></div><div id="sHere"></div></div>
+      <div id="sNote"></div>
     </div>
   </div>
   <div id="mission" class="panel">
@@ -285,7 +317,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <button class="btn primary" id="bStart">탐험 시작</button>
       <button class="btn" id="bReset" hidden>처음부터</button>
     </div>
-    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감</div>
+    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절</div>
     <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
   </div>
 </div>
@@ -1310,6 +1342,104 @@ function oceanName(lat, lon) {
 }
 const countryKo = (i) => (i ? COUNTRY_KO[COUNTRIES[i - 1]] || COUNTRIES[i - 1] : '');
 
+// ---------------------------------------------------------------- 계절
+// 지구 자전축이 23.5° 기울어 공전하므로 달마다 태양이 머리 위에 오는 위도(태양 적위)가 남북으로 옮겨 가요.
+// 그래서 북반구와 남반구는 계절이 반대이고, 극지방에는 백야·극야가 생기고, 계절풍(몬순) 지역은 우기·건기가 나뉘어요.
+// SEA.m: 0 = 1월 1일 ~ 12 = 12월 31일 (소수까지, 부드럽게 바뀌어요)
+const SEA = { m: new Date().getMonth() + Math.min(0.95, (new Date().getDate() - 0.5) / 31), target: null, play: false };
+const TAU = Math.PI * 2;
+// 기후(쾨펜 31가지)마다: 가장 추운 달·가장 더운 달 평균 기온(대략), 겨울 건기 정도, 여름 건기 정도, 낙엽수 비율
+const SEA_K = {
+  Af: [25, 27, 0, 0, 0], Am: [24, 28, 0.35, 0, 0], Aw: [22, 29, 0.85, 0, 0], As: [22, 28, 0, 0.75, 0],
+  BWh: [14, 34, 0, 0, 0], BWk: [-1, 26, 0, 0, 0], BSh: [18, 31, 0.6, 0, 0], BSk: [-2, 23, 0.3, 0.2, 0],
+  Csa: [9, 26, 0, 0.75, 0.1], Csb: [8, 19, 0, 0.55, 0.1], Csc: [2, 12, 0, 0.3, 0],
+  Cwa: [8, 27, 0.45, 0, 0.45], Cwb: [10, 20, 0.5, 0, 0.3], Cwc: [2, 12, 0.3, 0, 0.1],
+  Cfa: [4, 26, 0, 0, 0.6], Cfb: [3, 17, 0, 0, 0.45], Cfc: [-1, 11, 0, 0, 0.1],
+  ET: [-22, 5, 0, 0, 0], EF: [-35, -8, 0, 0, 0]
+};
+for (const a of 'swf') {
+  const dw = a === 'w' ? 0.25 : 0, ds = a === 's' ? 0.35 : 0;
+  SEA_K['D' + a + 'a'] = [-6, 24, dw, ds, 0.6]; SEA_K['D' + a + 'b'] = [-12, 18, dw, ds, 0.5];
+  SEA_K['D' + a + 'c'] = [-22, 14, dw, ds, 0.2]; SEA_K['D' + a + 'd'] = [-38, 12, dw, ds, 0.25];
+}
+// 칸마다 계절 자료: R = 눈 덮임 문턱, G = 겨울 건기, B = 여름 건기, A = 낙엽수
+const SEA_DATA = new Uint8Array(WW * WH * 4);
+for (let y = 0; y < WH; y++) {
+  const lat = 90 - (y + 0.5) / 4, al = Math.abs(lat);
+  for (let x = 0; x < WW; x++) {
+    const ci = y * WW + x, k = KC[ci], o = ci * 4;
+    if (!k) { SEA_DATA[o] = 255; continue; }
+    const s = SEA_K[CLASSES[k - 1]] || [10, 20, 0, 0, 0];
+    // 찬 사막·스텝은 넓게 퍼져 있어 위도에 따라 겨울 추위가 많이 달라요(몽골·카자흐스탄은 춥고 에스파냐는 덜 추워요)
+    const mid = (s[0] + s[1]) / 2 - (CLASSES[k - 1][2] === 'k' && CLASSES[k - 1][0] === 'B' ? (al - 40) * 0.8 : 0), amp = Math.max(1, (s[1] - s[0]) / 2), e = ELEV[ci] / 248;
+    // 추운 달 기온이 -1℃보다 낮은 달은 눈이 쌓여요. 높은 산은 겨울에 눈이 더 내려와요
+    let thr = (mid + 1) / amp + (vnoise(x * 0.18, y * 0.18) - 0.5) * 0.3 - smooth(0.4, 0.7, e) * 0.6 * smooth(15, 35, al);
+    if (CLASSES[k - 1] === 'EF') thr = -1;
+    SEA_DATA[o] = clamp(Math.round(((thr + 1) / 2.5) * 255), 0, 255);
+    SEA_DATA[o + 1] = s[2] * 255; SEA_DATA[o + 2] = s[3] * 255; SEA_DATA[o + 3] = lat < 0 ? 0 : s[4] * 255; // 남반구 숲은 대부분 늘푸른 나무(유칼립투스 등)
+  }
+}
+const seaTex = new THREE.DataTexture(SEA_DATA, WW, WH, THREE.RGBAFormat);
+seaTex.magFilter = seaTex.minFilter = THREE.LinearFilter; seaTex.generateMipmaps = false; seaTex.needsUpdate = true;
+const seaU = { tSea: { value: seaTex }, uMon: { value: SEA.m }, uDec: { value: 0 } };
+// 태양 적위(°): 6월 하순 +23.4(북회귀선), 12월 하순 -23.4(남회귀선), 3·9월 0(적도)
+const declOf = (m) => -23.44 * Math.cos((TAU * (m * 30.44 + 10)) / 365);
+// 반구별 '겨울 한가운데'로부터의 가까움(1 = 한겨울, -1 = 한여름)
+const coldPhase = (lat, m) => Math.cos((TAU * (m - 0.5 - (lat < 0 ? 6 : 0))) / 12);
+function seaAt(lat, lon, m = SEA.m) {
+  const o = cell(lat, lon) * 4, hs = lat < 0 ? 6 : 0;
+  const thr = (SEA_DATA[o] / 255) * 2.5 - 1, c = coldPhase(lat, m);
+  const dm = ((m - 9.7 - hs + 18) % 12) - 6;
+  return {
+    snow: smooth(thr - 0.05, thr + 0.45, c),
+    dryW: (SEA_DATA[o + 1] / 255) * smooth(0, 0.7, Math.cos((TAU * (m - 2 - hs)) / 12)),
+    dryS: (SEA_DATA[o + 2] / 255) * smooth(0, 0.7, Math.cos((TAU * (m - 7.5 - hs)) / 12)),
+    aut: (SEA_DATA[o + 3] / 255) * Math.exp((-dm * dm) / 0.8),
+    decid: SEA_DATA[o + 3] / 255
+  };
+}
+// 낮 길이(시간)와 한낮 해 높이(°)
+function sunInfo(lat, m = SEA.m) {
+  const d = declOf(m), x = -Math.tan(lat * DEG) * Math.tan(d * DEG);
+  const day = x <= -1 ? 24 : x >= 1 ? 0 : (2 * Math.acos(x)) / DEG / 15;
+  return { decl: d, day, noon: 90 - Math.abs(lat - d) };
+}
+// 계절에 따라 늘었다 줄었다 하는 바다 얼음(해빙). 북극해는 3월에 가장 넓고 9월에 가장 좁아요(남극해는 반대)
+function seaIceEdge(lat, lon, m = SEA.m) {
+  if (lat >= 0) {
+    let e = 71.5 + 8.5 * Math.cos((TAU * (m - 8.5)) / 12);
+    if (lon > -30 && lon < 60) e += 7 * smooth(-30, -15, lon) * (1 - smooth(40, 60, lon)); // 따뜻한 북대서양 해류: 노르웨이 앞바다는 잘 안 얼어요
+    if (lon > 135 && lon < 165) e -= 9 * smooth(135, 142, lon) * (1 - smooth(155, 165, lon)); // 오호츠크해·베링해는 겨울에 남쪽까지 얼어요
+    return e;
+  }
+  return -65.5 + 5.5 * Math.cos((TAU * (m - 8.7)) / 12);
+}
+const seaIceNow = (lat, lon) => { const n = (vnoise((lon + 180) * 0.12, lat * 0.25) - 0.5) * 4; return lat >= 0 ? lat > seaIceEdge(lat, lon) + n : lat < seaIceEdge(lat, lon) - n; };
+// 셰이더에서 쓰는 같은 계산(GLSL). p = 위·경도(°)
+const SEA_GLSL = `
+uniform sampler2D tSea; uniform float uMon; uniform float uDec;
+float seaHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float seaNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(seaHash(i), seaHash(i + vec2(1., 0.)), f.x), mix(seaHash(i + vec2(0., 1.)), seaHash(i + vec2(1., 1.)), f.x), f.y); }
+// x = 눈, y = 건기(마른 풀), z = 단풍, w = 잎 진 겨울
+vec4 seaState(vec2 p){
+  vec4 sd = texture2D(tSea, vec2(p.y / 360. + .5, .5 - p.x / 180.));
+  float hs = p.x < 0. ? 6. : 0.;
+  float c = cos(6.2831853 * (uMon - .5 - hs) / 12.);
+  float thr = sd.r * 2.5 - 1.;
+  float snow = smoothstep(thr - .05, thr + .45, c);
+  float dry = max(sd.g * smoothstep(0., .7, cos(6.2831853 * (uMon - 2. - hs) / 12.)), sd.b * smoothstep(0., .7, cos(6.2831853 * (uMon - 7.5 - hs) / 12.)));
+  float dm = mod(uMon - 9.7 - hs + 18., 12.) - 6.;
+  float aut = sd.a * exp(-dm * dm / .8);
+  float bare = sd.a * smoothstep(.2, .75, c);
+  return vec4(snow, dry, aut, bare);
+}
+// 우기(건기가 있는 기후의 비 오는 계절)에는 들판이 푸르러져요
+float seaWet(vec2 p){
+  vec4 sd = texture2D(tSea, vec2(p.y / 360. + .5, .5 - p.x / 180.));
+  float hs = p.x < 0. ? 6. : 0.;
+  return max(sd.g * smoothstep(0., .7, cos(6.2831853 * (uMon - 7.5 - hs) / 12.)), sd.b * smoothstep(0., .7, cos(6.2831853 * (uMon - 1. - hs) / 12.)));
+}`;
 // ---------------------------------------------------------------- 렌더러
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, alpha: true, powerPreference: 'high-performance' });
@@ -1610,6 +1740,29 @@ function riverNear(lat, lon, maxD) {
 const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: canvasTex(landCv), flatShading: true, roughness: 0.95, metalness: 0 }));
 terrain.receiveShadow = true;
 scene.add(terrain);
+// 계절에 따라 땅 색이 바뀌어요: 겨울 눈, 건기의 마른 풀, 가을 단풍, 잎 진 겨울 숲
+terrain.material.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, seaU);
+  sh.fragmentShader = SEA_GLSL + '\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    vec2 ll = vec2(vMapUv.y * 180. - 90., vMapUv.x * 360. - 180.);
+    vec4 st = seaState(ll);
+    vec3 col = diffuseColor.rgb;
+    float lum = dot(col, vec3(.2126, .7152, .0722));
+    float veg = smoothstep(-.01, .04, col.g - max(col.r, col.b) * .92);          // 풀·숲이 있는 곳
+    float keep = (col.r > col.g * 1.05 && lum < .06) ? 1. : 0.;                    // 국경선은 그대로 보여요
+    float al = abs(ll.x);
+    keep = max(keep, step(abs(al - 66.56), .32) + step(abs(al - 23.44), .32) + step(al, .32)); // 회귀선·극권·적도 점선도 그대로
+    keep = min(keep, 1.);
+    col = mix(col, vec3(.13, .30, .05) * (.8 + .6 * lum), seaWet(ll) * .45 * (1. - st.x)); // 우기: 푸른 들판
+    col = mix(col, vec3(.56, .42, .19) * (.85 + .3 * lum), st.y * veg * .75);      // 건기: 누렇게 마른 풀
+    col = mix(col, vec3(.62, .22, .035), st.z * veg * .7);                         // 가을 단풍
+    col = mix(col, vec3(.30, .24, .13), st.w * veg * .45 * (1. - st.x));           // 잎 진 겨울 숲
+    float sn = st.x * (.82 + .18 * seaNoise(ll * 3.));
+    col = mix(col, vec3(.88, .92, .97), smoothstep(.15, .6, sn) * .95);            // 눈
+    diffuseColor.rgb = mix(col, diffuseColor.rgb, keep);
+  }`);
+};
 // 물: 반투명한 각진 물결이 천천히 출렁여요
 // 작은 섬 모형: 같은 높이 함수로 촘촘한 원판을 만들어 그려요(모래빛 사막 섬)
 for (const q of SMALL_ISLES) {
@@ -1713,7 +1866,26 @@ for (const q of SMALL_ISLES) {
 const waterU = { value: 0 };
 const waterMat = new THREE.MeshStandardMaterial({ map: canvasTex(oceanCv), flatShading: true, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.86 });
 waterMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uTime = waterU;
+  sh.uniforms.uTime = waterU; Object.assign(sh.uniforms, seaU);
+  // 계절에 따라 넓어졌다 좁아지는 바다 얼음(seaIceEdge와 같은 계산)
+  sh.fragmentShader = SEA_GLSL + '\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    float la = vMapUv.y * 180. - 90., lo = vMapUv.x * 360. - 180.;
+    float n = (seaNoise(vec2((lo + 180.) * .12, la * .25)) - .5) * 4.;
+    float ice;
+    if (la >= 0.) {
+      float e = 71.5 + 8.5 * cos(6.2831853 * (uMon - 8.5) / 12.);
+      e += 7. * smoothstep(-30., -15., lo) * (1. - smoothstep(40., 60., lo));
+      e -= 9. * smoothstep(135., 142., lo) * (1. - smoothstep(155., 165., lo));
+      ice = smoothstep(e + n - .3, e + n + .3, la);
+    } else {
+      float e = -65.5 + 5.5 * cos(6.2831853 * (uMon - 8.7) / 12.);
+      ice = smoothstep(-e + n - .3, -e + n + .3, -la);
+    }
+    float f = .9 + .1 * seaNoise(vec2(lo, la) * 4.);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .93, .96) * f, ice);
+    diffuseColor.a = mix(diffuseColor.a, 1., ice * .8);
+  }`);
   sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     float wv = sin(position.x * 0.9 + uTime * 1.3) * 0.5 + sin(position.z * 1.1 - uTime * 1.1) * 0.5 + sin(position.y * 1.3 + uTime * 0.8) * 0.4;
     transformed += normalize(position) * wv * 0.07;`);
@@ -1758,6 +1930,26 @@ const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 96, 48), new THRE
   side: THREE.BackSide, transparent: true, depthWrite: false, fog: false
 }));
 scene.add(atmo);
+// 지구본 보기의 낮과 밤: 햇빛을 받지 못하는 쪽을 어둡게 덮고, 태양이 머리 위에 오는 위도(태양 적위)에 노란 선을 그어요
+const nightU = { uSun: { value: new THREE.Vector3(1, 0, 0) }, uDec: seaU.uDec };
+const nightMesh = new THREE.Mesh(new THREE.SphereGeometry(R + 2, 128, 64), new THREE.ShaderMaterial({
+  uniforms: nightU,
+  vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 uSun; uniform float uDec; varying vec3 vP;
+    void main(){
+      vec3 n = normalize(vP); float d = dot(n, uSun);
+      float night = 1. - smoothstep(-.06, .05, d);
+      float lat = asin(clamp(n.y, -1., 1.)) * 57.29578;
+      float line = (1. - smoothstep(.25, .6, abs(lat - uDec))) * smoothstep(-.1, .1, d);
+      vec3 col = mix(vec3(.005, .012, .06), vec3(1., .84, .25), line);
+      gl_FragColor = vec4(col, max(night * .72, line * .9));
+    }`,
+  transparent: true, depthWrite: false, depthTest: false, fog: false,
+  // 화면의 투명도(알파)는 그대로 두고 색만 어둡게 해요(알파가 줄면 뒤 배경 하늘빛이 비쳐 회색으로 보여요)
+  blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor
+}));
+nightMesh.renderOrder = 2; nightMesh.visible = false;
+scene.add(nightMesh);
 
 // ---------------------------------------------------------------- 지오메트리 도우미
 function colored(geo, color) {
@@ -1833,6 +2025,16 @@ const VEG = {
   Cfa: [['decid', 0.55], ['conifer', 0.1]], Cfb: [['decid', 0.45], ['conifer', 0.18]], Cfc: [['conifer', 0.35]],
   ET: [['tundra', 0.18], ['rock', 0.05], ['snowcon', 0.02]], EF: [['ice', 0.025]]
 };
+// 나무 면마다 계절 표시: 1 = 낙엽수 잎(단풍·잎 짐), 2 = 건기에 마르는 잎(사바나·관목·올리브), 3 = 늘푸른 잎·바위(눈만 쌓여요), 0 = 줄기
+{
+  const KIND = { decid: 1, acacia: 2, shrub: 2, olive: 2, rain: 3, palm: 3, conifer: 3, snowcon: 3, tundra: 3, rock: 3, cactus: 0, ice: 0 };
+  const tr = new THREE.Color(TRUNK);
+  for (const [name, geo] of Object.entries(TREE_TYPES)) {
+    const c = geo.attributes.color, n = c.count, a = new Float32Array(n);
+    for (let i = 0; i < n; i++) a[i] = Math.abs(c.getX(i) - tr.r) + Math.abs(c.getY(i) - tr.g) + Math.abs(c.getZ(i) - tr.b) < 0.02 ? 0 : KIND[name] || 0;
+    geo.setAttribute('aSea', new THREE.BufferAttribute(a, 1));
+  }
+}
 for (const a of 'swf') for (const b of 'abcd') VEG['D' + a + b] = b === 'a' || b === 'b' ? [['decid', 0.22], ['conifer', 0.5]] : [['conifer', 0.4], ['snowcon', 0.35]];
 function addTrees() {
   const N = LOW ? 130000 : 260000;
@@ -1863,13 +2065,27 @@ function addTrees() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
   // 카메라와 캐릭터 사이를 가리는 나무는 잠깐 숨겨요
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, treeU);
-    sh.vertexShader = 'uniform vec3 uCam; uniform vec3 uPly; varying float vHide;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(sh.uniforms, treeU, seaU);
+    sh.vertexShader = 'uniform vec3 uCam; uniform vec3 uPly; varying float vHide; attribute float aSea; varying vec4 vSea;\n' + SEA_GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 org = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
       vec3 sg = uPly - uCam; float tt = clamp(dot(org - uCam, sg) / max(dot(sg, sg), 1e-4), 0.0, 1.0);
       float dd = length(org - (uCam + sg * tt));
-      vHide = ((tt > 0.02 && tt < 0.97 && dd < 1.4) || length(org - uCam) < 1.6) ? 1.0 : 0.0;`);
-    sh.fragmentShader = 'varying float vHide;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (vHide > 0.5) discard;');
+      vHide = ((tt > 0.02 && tt < 0.97 && dd < 1.4) || length(org - uCam) < 1.6) ? 1.0 : 0.0;
+      // 계절: 나무가 선 곳의 계절 상태로 눈·단풍·잎 짐·마름을 정해요
+      vSea = vec4(0.);
+      if (aSea > 0.5) {
+        vec3 od = normalize(org);
+        vec4 st = seaState(vec2(asin(clamp(od.y, -1., 1.)) * 57.29578, atan(od.x, od.z) * 57.29578));
+        float up = dot(normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal), od);
+        vSea.x = st.x * smoothstep(.3, .8, up) * .9;
+        if (aSea < 1.5) { vSea.z = smoothstep(0., .25, st.z) * .9; vSea.w = smoothstep(0., .2, st.w) * .85 * (1. - st.x * .5); }
+        else if (aSea < 2.5) vSea.y = st.y * .9;
+      }`);
+    sh.fragmentShader = 'varying float vHide; varying vec4 vSea;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (vHide > 0.5) discard;').replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .40, .17), vSea.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.75, .20, .03), vSea.z);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .17, .10), vSea.w * (1. - vSea.z));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.90, .94, .98), vSea.x);`);
   };
   for (const key in lists) {
     const L = lists[key], type = key.split('|')[0];
@@ -3888,11 +4104,6 @@ const wTex = { rain: dotTex('rain'), dot: dotTex('dot') };
 const wMat = new THREE.PointsMaterial({ size: 0.35, map: wTex.dot, transparent: true, depthWrite: false, opacity: 0 });
 const wPts = new THREE.Points(wGeo, wMat); wPts.frustumCulled = false; weather.add(wPts);
 let wKind = 'none', wAmt = 0, wTarget = 0;
-// 기후별 날씨 효과: 냉대·한대는 눈보라, 사막·스텝은 모래바람, 열대 우림·몬순은 비, 서안 해양성은 안개
-function weatherFor(code) {
-  return ({ Af: ['rain', 0.9], Am: ['rain', 0.75], BW: ['dust', 0.9], BS: ['dust', 0.35], Cfb: ['fog', 0.85],
-    Dw: ['blizzard', 0.6], Df: ['blizzard', 0.7], ET: ['blizzard', 0.8], EF: ['blizzard', 1.0], H: ['snow', 0.35] })[code] || ['none', 0];
-}
 // 종류별 모습: 입자 크기·색, 떨어지는 속도, 바람, 화면 색감, 안개 거리
 const WX = {
   none: { size: 0.3, color: '#ffffff', fall: 2, drift: 0.5, op: 1, tint: '#ffffff', ta: 0, fog: '#d6e6ef', near: 0, far: 0 },
@@ -4035,7 +4246,7 @@ function updateHere() {
   const lake = lakeAt(lat, lon);
   here.ocean = onWater ? (lake && !straitAt(lat, lon) ? lake.name.replace(/\(.*\)/, '') : oceanName(lat, lon)) : '';
   here.elev = onWater ? 0 : Math.round(elevMeters(lat, lon) / 50) * 50;
-  here.terrain = onWater ? (lake ? '호수 위를 항해 중' : isSeaIce(lat, lon) ? '바다 얼음(해빙) 사이를 항해 중' : '바다 위를 항해 중') : terrainLabel(lat, lon, code, here.elev);
+  here.terrain = onWater ? (lake ? '호수 위를 항해 중' : isSeaIce(lat, lon) || seaIceNow(lat, lon) ? '바다 얼음(해빙) 사이를 항해 중' : '바다 위를 항해 중') : terrainLabel(lat, lon, code, here.elev);
   here.geo = geoNameAt(lat, lon);
   // HUD
   $('#lPlace').textContent = onWater ? `🌊 ${here.ocean}` : `📍 ${here.country || (lat < -60 ? '남극' : '이름 없는 땅')}`;
@@ -4053,11 +4264,173 @@ function updateHere() {
   }
   $('#lTerrain').innerHTML = esc(onWater ? here.terrain : `해발 약 ${here.elev.toLocaleString('ko-KR')}m · ${here.terrain}`) + (here.geo ? ` · <b class="geo">${here.geo.icon ? lmIconHTML(here.geo.icon) + ' ' + esc(here.geo.text) : esc(here.geo)}</b>` : '');
   // 날씨
-  const [kind, amt] = weatherFor(here.code);
+  const [kind, amt] = weatherFor(here.code, lat, lon);
   if (kind !== wKind) { if (wAmt < 0.05) { wKind = kind; const p = WX[kind]; wMat.map = kind === 'rain' ? wTex.rain : wTex.dot; wMat.color.set(p.color); wMat.size = p.size; wMat.needsUpdate = true; $('#wx').style.background = p.tint; wTarget = amt; } else wTarget = 0; }
   else wTarget = amt;
+  updateSeasonHud();
   updateMusic();
 }
+// ---------------------------------------------------------------- 계절 (빛·날씨·계절 창·학습 포인트)
+const MON_SEASON = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여름', '여름', '가을', '가을', '가을', '겨울'];
+const monIdx = (m = SEA.m) => ((Math.floor(m) % 12) + 12) % 12;
+const hemiSeason = (north, m = SEA.m) => MON_SEASON[north ? monIdx(m) : (monIdx(m) + 6) % 12];
+const ASIA_MONSOON = (lat, lon) => lat > 0 && lat < 45 && lon > 60 && lon < 150;
+// 이곳의 계절 이름: 열대는 우기·건기로, 그 밖은 봄·여름·가을·겨울로 불러요
+function localSeason(lat, lon, code) {
+  if (Math.abs(lat) < 23.44 && code) {
+    if (code === 'Af') return '늘 여름';
+    const s = seaAt(lat, lon);
+    if (s.dryW + s.dryS > 0.2) return '건기';
+    if (['Am', 'Aw', 'Cw', 'BS'].includes(code)) return '우기';
+    return '늘 여름';
+  }
+  return hemiSeason(lat >= 0);
+}
+// 빛: 한낮 해 높이에 따라 햇빛 각도·밝기·색이 바뀌고, 극야에는 어스름한 푸른빛이 돼요
+const SUN_DAY = new THREE.Color(0xfff2de), SUN_LOW = new THREE.Color(0xffcf98), SUN_NIGHT = new THREE.Color(0x9fb3ff);
+const HEMI_DAY = new THREE.Color(0xdcefff), HEMI_NIGHT = new THREE.Color(0x6577b8);
+const FOG_DAY = new THREE.Color('#d6e6ef'), FOG_NIGHT = new THREE.Color('#34436e');
+const mixHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+let skyKey = -1;
+function seasonLight() {
+  const si = sunInfo(dirLat(P));
+  const nf = globeView ? 0 : Math.max(1 - smooth(-5, 2, si.noon), si.day <= 0.05 ? 0.8 : 0);   // 극야일수록 1
+  const low = globeView ? 0 : (1 - smooth(8, 40, si.noon)) * (1 - nf);
+  sun.intensity = 2.4 * (1 - 0.85 * nf) * (1 - 0.25 * low);
+  sun.color.copy(SUN_DAY).lerp(SUN_LOW, low).lerp(SUN_NIGHT, nf);
+  hemi.intensity = 1.3 * (1 - 0.55 * nf); hemi.color.copy(HEMI_DAY).lerp(HEMI_NIGHT, nf);
+  amb.intensity = 0.35 * (1 - 0.2 * nf);
+  FOG_BASE.copy(FOG_DAY).lerp(FOG_NIGHT, nf);
+  const k = Math.round(nf * 20);
+  if (k !== skyKey) {
+    skyKey = k; const t = k / 20;
+    document.body.style.background = !k ? '' : `radial-gradient(ellipse 90% 22% at 55% 16%,rgba(110,255,180,${(0.32 * smooth(0.5, 1, t)).toFixed(3)}),rgba(110,255,180,0) 70%),linear-gradient(180deg,${mixHex('#86bde3', '#0e1636', t)} 0%,${mixHex('#b9d9ec', '#25346a', t)} 45%,${mixHex('#dfeaf0', '#4d5d92', t)} 100%) fixed`;
+  }
+  return { noon: globeView ? 52 : si.noon, nf };
+}
+// 계절에 맞는 날씨(비·눈·모래바람·안개)
+function weatherFor(code, lat = here.lat, lon = here.lon) {
+  if (!code) return ['none', 0];
+  const s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), dry = s.dryW + s.dryS;
+  switch (code) {
+    case 'Af': return ['rain', 0.9];
+    case 'Am': return dry > 0.15 ? ['none', 0] : ['rain', 0.8];
+    case 'Aw': return dry > 0.25 ? ['none', 0] : ['rain', 0.6];
+    case 'BW': return ['dust', 0.9];
+    case 'BS': return ['dust', 0.35];
+    case 'Cs': return summer < -0.3 ? ['rain', 0.4] : ['none', 0];
+    case 'Cw': return dry > 0.2 ? ['none', 0] : ['rain', 0.6];
+    case 'Cfa': return ASIA_MONSOON(lat, lon) && summer > 0.45 ? ['rain', 0.65] : ['none', 0];
+    case 'Cfb': return ['fog', 0.85];
+    case 'Df': case 'Dw': return s.snow > 0.4 ? ['blizzard', code === 'Df' ? 0.7 : 0.6] : ASIA_MONSOON(lat, lon) && summer > 0.45 ? ['rain', 0.45] : ['none', 0];
+    case 'ET': return s.snow > 0.3 ? ['blizzard', 0.8] : ['none', 0];
+    case 'EF': return ['blizzard', 1.0];
+    case 'H': return s.snow > 0.3 ? ['snow', 0.35] : ['none', 0];
+  }
+  return ['none', 0];
+}
+// 이곳의 계절 학습 포인트
+function seasonNotes(lat, lon, code) {
+  const N = [], si = sunInfo(lat), s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), dry = s.dryW + s.dryS, mon = ASIA_MONSOON(lat, lon);
+  if (si.day >= 23.95) N.push('☀️ <b>백야</b>: 해가 하루 종일 지지 않아요. 자전축이 기울어 여름 쪽 극지방은 지구가 한 바퀴 돌아도 계속 햇빛을 받아요.');
+  else if (si.day <= 0.05) N.push('🌙 <b>극야</b>: 하루 종일 해가 뜨지 않아 어둑해요. 겨울 쪽 극지방은 지구가 돌아도 햇빛이 닿지 않아요. 밤하늘에 오로라가 보이기도 해요.');
+  if (!code) {
+    if (here.onWater && seaIceNow(lat, lon)) N.push('🧊 <b>바다 얼음(해빙)</b>: 겨울에 바닷물이 얼어 넓어지고 여름에 녹아 줄어들어요. 북극해는 3월에 가장 넓고 9월에 가장 좁아요.');
+    else N.push('🌊 바다는 땅보다 천천히 데워지고 식어서, 바닷가는 여름과 겨울의 기온 차가 작아요.');
+    return N;
+  }
+  if (code === 'EF') N.push('🧊 <b>빙설 기후</b>: 가장 따뜻한 달도 0℃ 아래라 1년 내내 얼음으로 덮여 있어요.');
+  else if (s.snow > 0.4) N.push(code === 'ET' ? '❄️ <b>툰드라의 긴 겨울</b>: 땅이 눈과 얼음으로 덮이고, 땅속은 1년 내내 얼어 있어요(영구 동토층).' : (code === 'Df' || code === 'Dw' ? '❄️ <b>눈 덮인 겨울</b>: 가장 추운 달이 -3℃보다 낮은 냉대 기후는 겨울 내내 눈이 녹지 않아요.' : '❄️ <b>눈 덮인 겨울</b>: 겨울 기온이 영하로 내려가 땅에 눈이 쌓였어요.'));
+  else if (code === 'ET') N.push('🌱 <b>툰드라의 짧은 여름</b>: 땅 겉부분만 살짝 녹아 이끼와 키 작은 풀이 자라요.');
+  if (mon) N.push(summer > 0.3 ? '🌧️ <b>여름 계절풍(몬순)</b>: 바다에서 덥고 습한 바람이 대륙으로 불어와 비가 많이 와요. 우리나라의 장마도 이때예요.' : summer < -0.3 ? '🌬️ <b>겨울 계절풍</b>: 차갑고 건조한 바람이 대륙(시베리아)에서 바다 쪽으로 불어요. 그래서 겨울은 춥고 맑은 날이 많아요.' : '🍃 계절풍이 방향을 바꾸는 때예요. 여름엔 바다→대륙, 겨울엔 대륙→바다로 불어요.');
+  if (code === 'Af') N.push('🌴 <b>열대 우림</b>: 1년 내내 덥고 비가 많아 계절 변화가 거의 없어요. 대신 오후에 소나기(스콜)가 자주 와요.');
+  if (code === 'Am' || code === 'Aw' || code === 'Cw') N.push(dry > 0.2 ? '🍂 <b>건기</b>: 비가 거의 오지 않아 풀이 누렇게 말라요. 사바나의 동물들은 물을 찾아 먼 길을 떠나요.' : '🌧️ <b>우기</b>: 태양이 머리 위로 오는 때라 공기가 데워져 비구름이 생기고 비가 많이 와요. 풀이 푸르게 자라요.');
+  if (code === 'Cs') N.push(summer > 0.2 ? '☀️ <b>지중해성 기후의 여름</b>: 고기압이 머물러 덥고 비가 거의 안 와요. 들판이 누렇고, 올리브·포도처럼 가뭄에 강한 나무를 길러요.' : '🌦️ <b>지중해성 기후의 겨울</b>: 온화하고 비가 내려 들판이 다시 푸르러요.');
+  if ((code === 'Cfa' || code === 'Cfb' || code === 'Df' || code === 'Dw') && s.decid > 0.1) {
+    if (s.aut > 0.3) N.push('🍁 <b>가을 단풍</b>: 낮이 짧아지고 기온이 내려가면 낙엽수의 잎이 붉고 노랗게 물들어요.');
+    else if (summer < -0.4 && s.snow < 0.4) N.push('🌳 <b>잎 진 겨울 숲</b>: 낙엽수는 추운 겨울을 견디려고 잎을 떨궈요.');
+    else if (summer > 0.4) N.push('🌿 <b>여름</b>: 해가 높이 뜨고 낮이 길어 숲이 가장 푸르러요.');
+  }
+  if (code === 'Cfb') N.push('🌫️ <b>서안 해양성 기후</b>: 바다에서 부는 편서풍 덕분에 겨울에도 따뜻하고 여름에도 시원해요. 계절 차이가 작아요.');
+  if (code === 'BW') N.push('🏜️ <b>사막</b>: 1년 내내 비가 거의 없어요. 계절 차이보다 낮과 밤의 기온 차가 더 커요.');
+  if (code === 'H') N.push('🏔️ <b>고산 기후</b>: 높이 올라갈수록 기온이 낮아져, 적도 근처라도 1년 내내 봄처럼 선선하거나 꼭대기에 눈이 쌓여요.');
+  return N;
+}
+// 해와 지구 그림: 왼쪽에서 햇빛이 오고, 자전축이 기울어진 만큼 낮(밝은 쪽)과 밤(어두운 쪽)이 나뉘어요. 빨간 선이 지금 있는 위도예요
+function sunSVG(lat, decl) {
+  const cx = 92, cy = 54, r = 38, a = decl * DEG, ax = [-Math.sin(a), -Math.cos(a)], pp = [Math.cos(a), -Math.sin(a)];
+  const latLine = (phi, col, w, dash = '') => { const f = phi * DEG, ox = cx + ax[0] * r * Math.sin(f), oy = cy + ax[1] * r * Math.sin(f), hl = r * Math.cos(f);
+    return `<line x1="${(ox - pp[0] * hl).toFixed(1)}" y1="${(oy - pp[1] * hl).toFixed(1)}" x2="${(ox + pp[0] * hl).toFixed(1)}" y2="${(oy + pp[1] * hl).toFixed(1)}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`; };
+  const f = lat * DEG, nx = cx + ax[0] * r * Math.sin(f) - pp[0] * r * Math.cos(f), ny = cy + ax[1] * r * Math.sin(f) - pp[1] * r * Math.cos(f);
+  let rays = ''; for (const y of [24, 40, 54, 68, 84]) rays += `<line x1="6" y1="${y}" x2="36" y2="${y}" stroke="#f2b632" stroke-width="2"/><path d="M36 ${y - 3} L41 ${y} L36 ${y + 3}" fill="#f2b632"/>`;
+  return `<svg viewBox="0 0 184 108" aria-label="햇빛과 기울어진 지구">
+    ${rays}<text x="8" y="105" font-size="10" fill="#b07a12">햇빛</text>
+    <clipPath id="sclip"><circle cx="${cx}" cy="${cy}" r="${r}"/></clipPath>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#7cc4e8"/>
+    <rect x="${cx}" y="${cy - r}" width="${r}" height="${2 * r}" fill="#1d2b55" opacity=".72" clip-path="url(#sclip)"/>
+    <g clip-path="url(#sclip)">${latLine(0, '#ff6b6b', 1.2, '3 2')}${latLine(23.44, '#ffa94d', 1, '3 2')}${latLine(-23.44, '#ffa94d', 1, '3 2')}${latLine(66.56, '#74c0fc', 1, '3 2')}${latLine(-66.56, '#74c0fc', 1, '3 2')}${latLine(lat, '#e0344a', 2.6)}</g>
+    <line x1="${(cx - ax[0] * (r + 9)).toFixed(1)}" y1="${(cy - ax[1] * (r + 9)).toFixed(1)}" x2="${(cx + ax[0] * (r + 9)).toFixed(1)}" y2="${(cy + ax[1] * (r + 9)).toFixed(1)}" stroke="#5b4636" stroke-width="1.6"/>
+    <text x="${(cx + ax[0] * (r + 16) - 4).toFixed(1)}" y="${(cy + ax[1] * (r + 16) + 4).toFixed(1)}" font-size="11" fill="#5b4636">N</text>
+    <circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="4" fill="#e0344a" stroke="#fff" stroke-width="1.5"/>
+    <text x="${cx - 26}" y="105" font-size="11" fill="#b07a12">낮</text><text x="${cx + 16}" y="105" font-size="11" fill="#1d2b55">밤</text>
+  </svg>`;
+}
+let seaLastKey = '', seaToastT = 0, seaHemi = null, seaPolar = null;
+function updateSeasonHud(force) {
+  const lat = here.lat, lon = here.lon, code = here.code, mi = monIdx(), si = sunInfo(lat), ls = localSeason(lat, lon, code);
+  $('#bSea').innerHTML = `🗓️<span class="lbl"> ${mi + 1}월 · ${ls}</span>`;
+  $('#bSea').title = `계절 (${mi + 1}월, 이곳은 ${ls})`;
+  // 반구가 바뀌거나 백야·극야 지역에 들어서면 알려 줘요
+  const hemi = lat > 0.5 ? 'N' : lat < -0.5 ? 'S' : seaHemi, polar = si.day >= 23.95 ? 'day' : si.day <= 0.05 ? 'night' : '';
+  const now = performance.now();
+  if (seaHemi && hemi !== seaHemi && now - seaToastT > 4000 && !SEA.play) {
+    seaToastT = now;
+    toast(`🌏 ${hemi === 'S' ? '남반구' : '북반구'}에 들어왔어요`, `지금 ${mi + 1}월: 북반구는 ${hemiSeason(true)}, 남반구는 ${hemiSeason(false)}이에요. 두 반구는 계절이 반대예요!`);
+  } else if (seaPolar !== null && polar !== seaPolar && polar && now - seaToastT > 4000 && !SEA.play) {
+    seaToastT = now;
+    toast(polar === 'day' ? '☀️ 백야: 해가 지지 않아요' : '🌙 극야: 해가 뜨지 않아요', polar === 'day' ? '여름 쪽 극지방은 하루 종일 낮이에요' : '겨울 쪽 극지방은 하루 종일 밤이에요. 오로라가 보일지도 몰라요');
+  }
+  seaHemi = hemi; seaPolar = polar;
+  if ($('#seaPanel').hidden) return;
+  const key = [mi, Math.round(lat * 2), Math.round(lon), code, here.onWater].join();
+  if (!force && key === seaLastKey) return;
+  seaLastKey = key;
+  $('#sRange').value = mi + 1;
+  $('#sMon').textContent = `${mi + 1}월`;
+  $('#sHemi').innerHTML = `북반구 <b>${hemiSeason(true)}</b> · 남반구 <b>${hemiSeason(false)}</b>`;
+  const dayTxt = si.day >= 23.95 ? '24시간(백야)' : si.day <= 0.05 ? '0시간(극야)' : `약 ${si.day.toFixed(1)}시간`;
+  const subsolar = Math.abs(si.decl) < 1 ? '적도' : `${Math.abs(si.decl).toFixed(1)}°${si.decl > 0 ? 'N' : 'S'}`;
+  $('#sFig').innerHTML = sunSVG(lat, si.decl);
+  $('#sHere').innerHTML = `<b>이곳 ${fmtLat(lat)}</b>: ${ls}<br>낮 길이 ${dayTxt} · 한낮 해 높이 ${si.noon > 0 ? Math.round(si.noon) + '°' : '지평선 아래'}<br><small>태양이 머리 위에 오는 곳: ${subsolar}</small>`;
+  $('#sNote').innerHTML = seasonNotes(lat, lon, code).map((t) => `<p>${t}</p>`).join('');
+}
+function setMonth(mi, instant) { // mi: 0~11
+  SEA.play = false; $('#sPlay').classList.remove('on'); $('#sPlay').textContent = '▶ 계절 흐르기';
+  SEA.target = mi + 0.5; if (instant) { SEA.m = SEA.target; SEA.target = null; }
+}
+function updateSeason(dt) {
+  if (SEA.play) SEA.m = (SEA.m + dt / 5) % 12;   // 한 달에 5초: 1분이면 1년이 지나요
+  else if (SEA.target != null) {
+    let d = SEA.target - SEA.m; d -= Math.round(d / 12) * 12;   // 짧은 쪽으로 돌아가요(12월 → 1월)
+    const st = Math.sign(d) * Math.min(Math.abs(d), dt * 4);
+    SEA.m = (SEA.m + st + 12) % 12; if (Math.abs(d) < 0.01) SEA.target = null;
+  }
+  seaU.uMon.value = SEA.m; seaU.uDec.value = declOf(SEA.m);
+}
+function toggleSeason(open = $('#seaPanel').hidden) {
+  $('#seaPanel').hidden = !open; $('#bSea').classList.toggle('on', open);
+  if (open) updateSeasonHud(true);
+}
+$('#bSea').onclick = () => toggleSeason();
+$('#sClose').onclick = () => toggleSeason(false);
+$('#sRange').oninput = () => { setMonth(+$('#sRange').value - 1); updateSeasonHud(true); };
+$('#sPrev').onclick = () => { setMonth((monIdx(SEA.target ?? SEA.m) + 11) % 12); updateSeasonHud(true); };
+$('#sNext').onclick = () => { setMonth((monIdx(SEA.target ?? SEA.m) + 1) % 12); updateSeasonHud(true); };
+$('#sNow').onclick = () => { const d = new Date(); setMonth(d.getMonth()); SEA.target = d.getMonth() + Math.min(0.95, (d.getDate() - 0.5) / 31); updateSeasonHud(true); };
+$('#sPlay').onclick = () => {
+  SEA.play = !SEA.play; SEA.target = null;
+  $('#sPlay').classList.toggle('on', SEA.play); $('#sPlay').textContent = SEA.play ? '⏸ 멈추기' : '▶ 계절 흐르기';
+};
 // ---------------------------------------------------------------- 목적지 안내
 function renderMission() {
   if (flight) { $('#mTitle').textContent = `✈️ ${flight.from ? flight.from.city + ' → ' : ''}${flight.to.city}`; $('#mHint').textContent = '비행 중 · 아래로 지나가는 바다와 기후를 살펴보세요'; return; }
@@ -4237,6 +4610,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); doJump(); }
   if (k === 'm') toggleGlobe();
   if (k === 'j') openBook();
+  if (k === 'k') toggleSeason();
   if (k === '+' || k === '=') zoom(-1);
   if (k === '-' || k === '_') zoom(1);
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -4565,11 +4939,23 @@ function updateCamera(dt) {
   const camR = tmpV.setFromMatrixColumn(camera.matrixWorld, 0), camU = tmpV2.setFromMatrixColumn(camera.matrixWorld, 1), camB = tmpV4.setFromMatrixColumn(camera.matrixWorld, 2);
   const target = globeView ? camLook : player.position;
   sun.target.position.copy(target);
-  sun.position.copy(target).addScaledVector(camU, 55).addScaledVector(camR, -32).addScaledVector(camB, 30);
+  // 계절: 한낮의 해 높이(위도와 태양 적위로 계산)에 맞춰 햇빛 각도·밝기를 바꿔요. 겨울엔 해가 낮아 그림자가 길어요
+  const sl = seasonLight();
+  const el = clamp(sl.noon, 8, 72) * DEG, hk = (69.6 * Math.cos(el)) / 43.9;
+  sun.position.copy(target).addScaledVector(camU, 69.6 * Math.sin(el)).addScaledVector(camR, -32 * hk).addScaledVector(camB, 30 * hk);
+  // 지구본 보기: 해는 화면 왼쪽(서쪽) 위에서 비추고, 그 반대쪽이 밤이에요
+  nightMesh.visible = globeView;
+  if (globeView) {
+    const sd = nightU.uSun.value.copy(camPos).normalize(), ax = tmpV3.copy(camUp).addScaledVector(sd, -camUp.dot(sd)).normalize();
+    sd.applyAxisAngle(ax, -70 * DEG);   // 화면 기준 왼쪽으로 70° 돌리기(오른쪽 약 1/3이 밤)
+    const lon = Math.atan2(sd.x, sd.z), dc = seaU.uDec.value * DEG;
+    sd.set(Math.cos(dc) * Math.sin(lon), Math.sin(dc), Math.cos(dc) * Math.cos(lon));
+  }
 }
 function updateWorld(dt) {
   tick += dt;
   waterU.value = tick;
+  updateSeason(dt);
   clouds.rotation.y += dt * 0.004;
   for (const f of anims) f(tick);
   for (const g of cardObjs) g.visible = !globeView && !save.cards[g.userData.c.id]; // 지구본 보기에선 못 찾은 카드의 빛기둥을 숨겨요
@@ -4849,7 +5235,7 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
-window.__game = { player, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
