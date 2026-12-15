@@ -23,23 +23,12 @@
 - 휴대폰에서는 **가로 화면이 기본**이에요. 게임을 시작하면 전체 화면으로 바뀌고 가로로 고정돼요(안드로이드 크롬 등). 아이폰 사파리처럼 방향 고정을 막는 브라우저에서는 세로로 들면 "가로로 돌려 주세요" 안내가 뜨고 게임이 잠시 멈췄다가, 가로로 돌리면 이어져요. 홈 화면에 추가하면 처음부터 가로 전체 화면으로 열려요(`globe.webmanifest`).
 - 마지막 위치와 소리 설정은 각자의 브라우저에 저장돼요.
 
-고치려면 `globe-src/`의 파일을 고친 뒤 `python3 globe-src/build.py`를 실행하면 `globe.html`과 `explorer.html`이 함께 다시 만들어져요.
-
-### 개발 중 · WORLD EXPLORER (`explorer.html`)
-
-지구본 탐험대와 같은 엔진 위에 RPG(캐릭터·퀘스트·도감·생존·재해·교통·도시 건설)를 단계별로 붙이는 새 게임이에요. 주소는 `https://geomj430.github.io/geomj430-climate-runner/explorer.html`이에요.
-
-- `globe.html`은 지금 그대로예요. RPG 코드(`globe-src/rpg/`)는 `explorer.html`에만 들어가요.
-- 저장 칸이 따로예요(`world-explorer-v1`). 처음 열면 지구본 탐험대에서 모은 카드·랜드마크·위치를 한 번 읽어 오고, 지구본 탐험대 기록은 고치지 않아요.
-- 엔진(`game.js`)과 RPG는 `GE`(소식·조절)와 `World`(공개 API)로만 이어져요. 자세한 목록은 `game.js` 맨 위 설명에 있어요.
-- 회귀 테스트: `npm i playwright-core`를 한 폴더에 설치하고 크롬을 준비한 뒤 `NODE_PATH=<그 폴더>/node_modules node globe-src/tests/regression.cjs globe.html explorer.html`. 위치 판정·걷기·배·카드와 랜드마크 발견·비행·도감·저장과 새로 고침·콘솔 오류를 두 페이지에서 확인해요(`SHOTS=폴더`를 붙이면 화면 캡처도 남아요).
+고치려면 `globe-src/`의 파일을 고친 뒤 `python3 globe-src/build.py`를 실행하면 `globe.html`이 다시 만들어져요.
 
 | 파일 | 하는 일 |
 |---|---|
 | `globe-src/content.js` | 14가지 기후 설명, 나라 이름 |
-| `globe-src/game.js` | 3D 지구본, 캐릭터, 조작, 화면, RPG 연결 지점(`GE`, `World`) |
-| `globe-src/rpg/` | WORLD EXPLORER 전용 RPG 코드(`explorer.html`에만 들어가요) |
-| `globe-src/tests/regression.cjs` | 두 페이지 회귀 테스트 |
+| `globe-src/game.js` | 3D 지구본, 캐릭터, 조작, 화면 |
 | `globe-src/template.html` | 화면 틀과 디자인 |
 | `globe-src/character/` | 주인공 캐릭터: `student.glb`(게임에 들어가는 모델), `student.blend`(블렌더 파일), `build_student.py`(둘을 만드는 블렌더 파이썬 스크립트), `plaid.png`(치마 체크무늬) |
 | `globe-src/gltf-loader.js` | three.js의 glTF 모델 읽기 도구(GLTFLoader)를 한 파일로 묶은 것 |
@@ -48,6 +37,16 @@
 | `globe-src/rivers.json`, `rivers.py` | 주요 하천 물길 좌표와, Natural Earth 자료로 그것을 만드는 스크립트 |
 | `globe-src/islands.py` | 해상도보다 작은 섬(제주도·울릉도)과 마르마라해를 `world.png`에 그려 넣는 스크립트 |
 | `globe-src/prepare_data.py` | 원본 자료로 `world.png`를 만드는 스크립트 |
+
+## 개발 중 · WORLD EXPLORER (`explorer.html`)
+
+지구본 탐험대를 바탕으로 RPG(캐릭터·퀘스트·도감·생존·재해·교통·도시 건설)를 단계별로 붙이는 새 게임이에요. 주소는 `https://geomj430.github.io/geomj430-climate-runner/explorer.html`이에요.
+
+- **지구본 탐험대(`globe.html`, `globe-src/`)는 그대로 두고**, WORLD EXPLORER는 `explorer-src/`에서만 고쳐요. `explorer-src/`는 2026-12-15에 `globe-src/`에서 갈라져 나온 복사본이고, 주인공 모델(`globe-src/character/student.glb`)만 읽어서 같이 써요.
+- 고친 뒤 `python3 explorer-src/build.py`를 실행하면 `explorer.html`이 다시 만들어져요.
+- 저장 칸이 따로예요(`world-explorer-v1`). 처음 열면 지구본 탐험대에서 모은 카드·랜드마크·위치를 한 번 읽어 오고, 지구본 탐험대 기록은 고치지 않아요.
+- 엔진(`explorer-src/game.js`)과 RPG(`explorer-src/rpg/`)는 `GE`(소식·조절)와 `World`(공개 API)로만 이어져요. 목록은 `game.js` 맨 위 설명에 있어요.
+- 회귀 테스트: 한 폴더에 `npm i playwright-core`를 설치하고 크롬을 준비한 뒤 `NODE_PATH=<그 폴더>/node_modules node explorer-src/tests/regression.cjs explorer.html globe.html`. 위치 판정·걷기·배·카드와 랜드마크 발견·비행·도감·저장과 새로 고침·콘솔 오류를 확인해요(`SHOTS=폴더`를 붙이면 화면 캡처도 남아요).
 
 ## 파일
 

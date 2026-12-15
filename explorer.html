@@ -1056,7 +1056,7 @@ window.GAME_CONF = {"saveKey": "world-explorer-v1", "importKey": "globe-explorer
 'use strict';
 // ---------------------------------------------------------------- 연결 지점 (WORLD EXPLORER RPG가 여기에 붙어요)
 // GE.on(이름, 함수)로 게임 소식을 듣고, GE.mod(이름, 함수)로 이동 속도·날씨 같은 값을 조절해요.
-// 붙은 것이 없으면(globe.html) 아무 일도 하지 않아서 지구본 탐험대는 예전과 똑같이 동작해요.
+// 붙은 것이 없으면 아무 일도 하지 않아서, RPG 없이도 지구본 탐험대 때와 똑같이 동작해요.
 // 소식: ready(World) · start · tick(dt) · here(here) · enter({kind, value, prev}) · card({id}) · landmark({id})
 //       takeoff({from, to}) · land({ap}) · arrive({name})
 // 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로)
@@ -1088,7 +1088,7 @@ const LOW = IS_TOUCH || Math.min(innerWidth, innerHeight) < 600;
 if (IS_TOUCH) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- 저장
-// 페이지마다 저장 칸을 따로 써요: globe.html = globe-explorer-v1, explorer.html = GAME_CONF.saveKey.
+// 저장 칸은 GAME_CONF.saveKey(world-explorer-v1)예요. 없으면 지구본 탐험대와 같은 globe-explorer-v1.
 // GAME_CONF.importKey가 있으면 처음 한 번 그 칸의 기록(위치·카드·랜드마크·설정)을 읽어 와요. 읽기만 하고 고치지 않아요
 const CONF = (typeof window.GAME_CONF === 'object' && window.GAME_CONF) || {};
 const SAVE_KEY = CONF.saveKey || 'globe-explorer-v1';

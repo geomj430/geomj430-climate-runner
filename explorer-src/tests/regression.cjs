@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// 회귀 테스트: 지구본 탐험대(globe.html)와 WORLD EXPLORER(explorer.html)의 기존 기능이 그대로 동작하는지 확인해요.
+// 회귀 테스트: WORLD EXPLORER(explorer.html)에서 지구본 탐험대 때부터 있던 기능이 그대로 동작하는지 확인해요.
+// globe.html도 함께 넣으면 같은 항목으로 기준선을 확인해요(지구본 탐험대는 고치지 않아요).
 //
 // 준비(한 번만): 아무 폴더에서 `npm i playwright-core` 를 하고, 크롬(또는 크로미움)을 설치해 둬요.
-// 실행: NODE_PATH=<playwright-core를 설치한 폴더>/node_modules node globe-src/tests/regression.cjs [globe.html explorer.html ...]
+// 실행: NODE_PATH=<playwright-core를 설치한 폴더>/node_modules node explorer-src/tests/regression.cjs [explorer.html globe.html ...]
 //       크롬 위치가 다르면 CHROME=/path/to/chrome 을 붙여요. 화면 캡처는 SHOTS=폴더 를 붙이면 그 폴더에 남아요.
 // 페이지마다 아래를 확인하고, 하나라도 틀리면 종료 코드 1로 끝나요.
 //   콘솔 오류 없음 · 시작 화면 → 탐험 시작 · 위치 판정(나라·기후·고도) · 걷기와 배 전환 · 기후 카드와 랜드마크 발견
@@ -12,7 +13,7 @@ const fs = require('fs');
 const { chromium } = require('playwright-core');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const pages = process.argv.slice(2).length ? process.argv.slice(2) : ['globe.html'];
+const pages = process.argv.slice(2).length ? process.argv.slice(2) : ['explorer.html'];
 const CHROME = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 const SHOTS = process.env.SHOTS || '';
 // GitHub Pages처럼 http로 열어요(file:// 은 크롬에서 저장 칸이 새로 고침 사이에 불안정해요)
@@ -139,7 +140,7 @@ async function runPage(browser, file, base) {
     ok(ex.old === SEED, '지구본 탐험대 저장 칸은 그대로');
   } else {
     const g = await page.evaluate(() => ({ rpg: !!window.RPG, ge: !!window.GE, world: !!window.World }));
-    ok(!g.rpg && g.ge && g.world, '지구본 탐험대에는 RPG가 들어 있지 않음(연결 지점만 있음)');
+    ok(!g.rpg && !g.ge && !g.world, '지구본 탐험대는 바뀌지 않음(RPG·연결 지점 없음)');
   }
 
   ok(errors.length === 0, `콘솔 오류 ${errors.length}개${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);
