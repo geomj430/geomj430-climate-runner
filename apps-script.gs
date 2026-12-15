@@ -30,7 +30,7 @@
 const MODES = ['full', 'af', 'aw', 'bw', 'bs', 'cs', 'cfb', 'df', 'et'];
 const SCHOOLS = ['강북고', '경주여고', '매전중', '포은고', '포항고', '기타'];
 const MAX_SCORE = 300000;
-const TOP = 30;
+const TOP = 50;
 const RATE = 600;          // 1초에 얻을 수 있는 점수 상한(피버·콤보를 모두 고려한 넉넉한 값)
 const SLACK = 2000;        // 시작 직후 여유 점수
 const TOKEN_MAX_H = 6;     // 표는 6시간 동안 유효해요

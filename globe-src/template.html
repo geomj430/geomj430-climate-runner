@@ -84,6 +84,29 @@ body.touch.playing #joy{display:block}
 #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,248,231,.92);border:2px solid var(--line)}
 #hint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%);font:14px var(--display);color:#fff;text-shadow:0 1px 3px rgba(40,60,90,.8);white-space:nowrap;pointer-events:none;opacity:.9}
 
+/* 계절 창 */
+#seaPanel{width:min(370px,calc(100vw - 24px));padding:8px 12px 10px;font-size:13.5px;line-height:1.45;max-height:calc(100vh - 90px);overflow:auto}
+#seaPanel .sh{display:flex;align-items:baseline;gap:8px}
+#seaPanel .sh b#sMon{font:22px var(--display);font-weight:400}
+#seaPanel .sh span{flex:1;font-size:13.5px}
+#seaPanel .sh b{font-family:var(--display);font-weight:400;color:#c0613a}
+#sClose{font-size:12px;padding:2px 8px;border-bottom-width:2px}
+#seaPanel .srow{display:flex;align-items:center;gap:6px;margin-top:4px}
+#seaPanel .srow .btn{padding:2px 9px;font-size:13px;border-bottom-width:2px}
+#sRange{flex:1;accent-color:#e0663a;height:22px}
+#seaPanel .smonths{display:flex;justify-content:space-between;margin:0 40px 0 40px;font-size:10.5px;color:var(--muted)}
+#seaPanel .srow2{display:flex;gap:6px;margin:6px 0 4px}
+#seaPanel .srow2 .btn{font-size:13px;padding:3px 10px;border-bottom-width:3px}
+#seaPanel .sbody{display:flex;gap:8px;align-items:center;background:#fffdf5;border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+#sFig{flex:none;width:150px}
+#sFig svg{display:block;width:100%;height:auto}
+#sHere{font-size:13px;line-height:1.5}
+#sHere small{color:var(--muted)}
+#sNote p{margin:6px 0 0;font-size:13px;line-height:1.5;background:#eef6ff;border:1px dashed #9cbce0;border-radius:10px;padding:5px 8px}
+@media (max-height:520px){#seaPanel{max-height:calc(100vh - 64px);width:min(350px,calc(100vw - 24px))} #sFig{width:116px} #sNote p{font-size:12.5px}}
+/* 휴대폰: 계절 창을 열면 같은 자리의 작은 지도·확대 버튼은 잠깐 숨겨요 */
+body.touch:has(#seaPanel:not([hidden])) #miniWrap, body.touch:has(#seaPanel:not([hidden])) #zoom{display:none}
+
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(18,24,48,.55);display:grid;place-items:center;padding:16px;z-index:20}
 .sheet{background:var(--panel);border:3px solid var(--line);border-bottom-width:6px;border-radius:22px;width:min(600px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;position:relative;-webkit-user-select:text;user-select:text}
@@ -163,7 +186,6 @@ img.apic{width:46px;height:46px}
 .apbtn .apn b{font:16px var(--display);font-weight:400}
 .apbtn .apn small{color:var(--muted);font-size:12.5px}
 .apbtn .apn small.apd{color:#b5502a}
-.apbtn .chip{flex:none;font:14px var(--display);padding:0 8px;border-radius:7px;border:2px solid rgba(0,0,0,.12);color:#2e2a24}
 .credits{font-size:12.5px;color:var(--muted);line-height:1.6}
 
 #start{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.25),rgba(70,110,150,.45))}
@@ -247,9 +269,18 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
     <div id="tools">
       <button class="btn fly" id="bFly" title="비행기 타기" hidden>✈️<span class="lbl"> 비행기 타기</span></button>
       <button class="btn" id="bBook" title="도감 (J)">📖<span class="lbl"> 도감</span></button>
+      <button class="btn" id="bSea" title="계절 (K)">🗓️<span class="lbl"> 계절</span></button>
       <button class="btn" id="bGlobe" title="지구본 보기 (M)">🌍<span class="lbl"> 지구본</span></button>
       <button class="btn" id="bFx" title="화면 효과">✨<span class="lbl"> 화면 효과</span></button>
       <button class="btn" id="bSound" title="소리">🔊</button>
+    </div>
+    <div id="seaPanel" class="panel" hidden role="region" aria-label="계절">
+      <div class="sh"><b id="sMon">1월</b><span id="sHemi"></span><button class="btn" id="sClose" aria-label="계절 창 닫기">✕</button></div>
+      <div class="srow"><button class="btn" id="sPrev" aria-label="이전 달">◀</button><input type="range" id="sRange" min="1" max="12" step="1" aria-label="달 고르기"><button class="btn" id="sNext" aria-label="다음 달">▶</button></div>
+      <div class="smonths" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+      <div class="srow2"><button class="btn" id="sPlay">▶ 계절 흐르기</button><button class="btn" id="sNow">오늘 날짜로</button></div>
+      <div class="sbody"><div id="sFig"></div><div id="sHere"></div></div>
+      <div id="sNote"></div>
     </div>
   </div>
   <div id="mission" class="panel">
@@ -285,7 +316,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <button class="btn primary" id="bStart">탐험 시작</button>
       <button class="btn" id="bReset" hidden>처음부터</button>
     </div>
-    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감</div>
+    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절</div>
     <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
   </div>
 </div>
