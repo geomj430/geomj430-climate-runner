@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#86bde3">
+<meta name="description" content="실제 지구의 지형과 쾨펜 기후가 반영된 3D 만화풍 지구본 위를 걸어 다니며 세계의 기후·문화·지형을 배우는 탐험 게임">
+<title>WORLD EXPLORER</title>
+<link rel="manifest" href="explorer.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+:root{
+  --panel:#fff8e7; --line:#ead9b8; --ink:#5b4636; --muted:#8a7563; --leaf:#6fb36a; --leafD:#4f9150; --sun:#ffcf5a; --sky:#9fcbe8;
+  --display:"Jua","Gowun Dodum",system-ui,sans-serif;
+  --body:"Gowun Dodum",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(180deg,#86bde3 0%,#b9d9ec 45%,#dfeaf0 100%) fixed;color:var(--ink);font-family:var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.panel{background:var(--panel);border:2px solid var(--line);border-bottom-width:4px;border-radius:16px;box-shadow:0 6px 0 -2px rgba(30,20,10,.18)}
+button{font-family:var(--display);color:var(--ink);cursor:pointer}
+.btn{font-size:15px;background:var(--panel);border:2px solid var(--line);border-bottom-width:4px;padding:6px 12px;border-radius:999px;line-height:1.2;white-space:nowrap}
+.btn:active{transform:translateY(1px);border-bottom-width:2px}
+.btn.on{background:#ffe9a8;border-color:#e6c25a}
+.btn.primary{background:var(--leaf);border-color:var(--leafD);color:#fff;font-size:19px;padding:10px 26px}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn:focus-visible{outline:3px solid #ffcf5a;outline-offset:2px}
+
+/* HUD */
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#hud > *{pointer-events:auto}
+/* 위치 정보: 화면 위쪽에 가로로 긴 띠(게임 화면을 덜 가려요) */
+#loc{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:min(860px,calc(100vw - 430px));padding:6px 12px 6px;font-size:13.5px;line-height:1.4}
+#loc .line1{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px}
+#loc .where{font:17px var(--display);display:inline-flex;gap:6px;align-items:baseline;white-space:nowrap}
+#loc .coord{font:12.5px var(--body);color:var(--muted)}
+#loc .kline{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#loc .chip{font:14px var(--display);padding:0 8px;border-radius:7px;border:2px solid rgba(0,0,0,.12);color:#2e2a24;flex:none}
+#loc .kname{font:15px var(--display)}
+#loc .terr{font-size:13px}
+#loc .terr b.geo{font-family:var(--display);font-weight:400;color:#3f7d3d}
+#loc .kdesc{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+#loc.open .kdesc{white-space:normal}
+#locToggle{display:none;font-size:11.5px;padding:0 8px;border-bottom-width:2px;flex:none;margin-left:auto}
+#topbar{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:8px;max-width:calc(100vw - 24px)}
+#stats{display:flex;gap:6px;padding:5px 8px;font:16px var(--display)}
+#stats span{padding:2px 6px;white-space:nowrap}
+#tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#mission{position:absolute;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;max-width:min(520px,calc(100vw - 500px));min-width:260px}
+#arrow{width:44px;height:44px;flex:none;border-radius:50%;background:#ffe9a8;border:2px solid #e6c25a;display:grid;place-items:center}
+#arrow svg{width:30px;height:30px;transition:transform .12s linear}
+#mission .mt{font:16px var(--display);line-height:1.25}
+#mission .mh{font-size:13px;color:var(--muted);line-height:1.3}
+#mission .md{font:14px var(--display);color:#c0613a}
+#miniWrap{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:5px;border-radius:14px}
+#mini{display:block;width:220px;height:110px;border-radius:9px;cursor:crosshair}
+#miniWrap .cap{font-size:11px;color:var(--muted);text-align:center;margin-top:2px}
+#toasts{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 74px);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(440px,calc(100vw - 24px))}
+.toast{background:#fffdf5;border:2px solid #e6c25a;border-bottom-width:4px;border-radius:14px;padding:8px 14px;font:16px var(--display);text-align:center;animation:pop .35s ease-out;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.toast small{display:block;font:13px var(--body);color:var(--muted)}
+/* 기후 카드·랜드마크 첫 발견 알림은 약 20% 크게 */
+#toasts:has(.toast.disc){width:min(530px,calc(100vw - 24px))}
+.toast.disc{font-size:19px;padding:10px 17px;border-radius:17px;line-height:1.35}
+.toast.disc small{font-size:15.5px;margin-top:2px}
+img.lmi{height:1.3em;width:1.3em;vertical-align:-.3em}
+.stamp.lmk .em img.lmi{height:40px;width:40px;vertical-align:0}
+.toast.out{opacity:0;transform:translateY(-8px);transition:.4s}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+#touch{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:none;gap:10px;align-items:flex-end}
+#touch button{width:64px;height:64px;border-radius:50%;font-size:15px;background:rgba(255,248,231,.92);border:2px solid var(--line);border-bottom-width:4px}
+#touch button.on{background:#ffe9a8}
+#zoom{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+#zoom button{width:40px;height:40px;border-radius:50%;padding:0;font-size:20px}
+#joy{position:fixed;display:none;left:calc(max(16px,env(safe-area-inset-left)) + 8px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 8px);width:120px;height:120px;border-radius:50%;background:rgba(255,248,231,.35);border:3px solid rgba(255,248,231,.85);pointer-events:none;z-index:3}
+body.touch.playing #joy{display:block}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,248,231,.92);border:2px solid var(--line)}
+#hint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%);font:14px var(--display);color:#fff;text-shadow:0 1px 3px rgba(40,60,90,.8);white-space:nowrap;pointer-events:none;opacity:.9}
+
+/* 계절 창 */
+#seaPanel{width:min(370px,calc(100vw - 24px));padding:8px 12px 10px;font-size:13.5px;line-height:1.45;max-height:calc(100vh - 90px);overflow:auto}
+#seaPanel .sh{display:flex;align-items:baseline;gap:8px}
+#seaPanel .sh b#sMon{font:22px var(--display);font-weight:400}
+#seaPanel .sh span{flex:1;font-size:13.5px}
+#seaPanel .sh b{font-family:var(--display);font-weight:400;color:#c0613a}
+#sClose{font-size:12px;padding:2px 8px;border-bottom-width:2px}
+#seaPanel .srow{display:flex;align-items:center;gap:6px;margin-top:4px}
+#seaPanel .srow .btn{padding:2px 9px;font-size:13px;border-bottom-width:2px}
+#sRange{flex:1;accent-color:#e0663a;height:22px}
+#seaPanel .smonths{display:flex;justify-content:space-between;margin:0 40px 0 40px;font-size:10.5px;color:var(--muted)}
+#seaPanel .srow2{display:flex;gap:6px;margin:6px 0 4px}
+#seaPanel .srow2 .btn{font-size:13px;padding:3px 10px;border-bottom-width:3px}
+#seaPanel .sbody{display:flex;gap:8px;align-items:center;background:#fffdf5;border:1px solid var(--line);border-radius:12px;padding:4px 8px}
+#sFig{flex:none;width:150px}
+#sFig svg{display:block;width:100%;height:auto}
+#sHere{font-size:13px;line-height:1.5}
+#sHere small{color:var(--muted)}
+#sNote p{margin:6px 0 0;font-size:13px;line-height:1.5;background:#eef6ff;border:1px dashed #9cbce0;border-radius:10px;padding:5px 8px}
+@media (max-height:520px){#seaPanel{max-height:calc(100vh - 64px);width:min(350px,calc(100vw - 24px))} #sFig{width:116px} #sNote p{font-size:12.5px}}
+/* 휴대폰: 계절 창을 열면 같은 자리의 작은 지도·확대 버튼은 잠깐 숨겨요 */
+body.touch:has(#seaPanel:not([hidden])) #miniWrap, body.touch:has(#seaPanel:not([hidden])) #zoom{display:none}
+
+/* modals */
+.modal{position:fixed;inset:0;background:rgba(18,24,48,.55);display:grid;place-items:center;padding:16px;z-index:20}
+.sheet{background:var(--panel);border:3px solid var(--line);border-bottom-width:6px;border-radius:22px;width:min(600px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;position:relative;-webkit-user-select:text;user-select:text}
+.sheet h2{font:26px var(--display);margin:0;font-weight:400;line-height:1.2}
+.sheet h3{font:18px var(--display);margin:16px 0 6px;font-weight:400}
+.sheet p{margin:8px 0;line-height:1.65;font-size:15.5px}
+.close{position:absolute;right:12px;top:12px;width:38px;height:38px;border-radius:50%;padding:0;font-size:18px}
+.lmhead{display:flex;gap:12px;align-items:center;padding-right:40px}
+.lmhead .em{font-size:46px;line-height:1}
+.lmhead .ct{color:var(--muted);font-size:14px}
+.facts{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
+.facts span{font:14px var(--display);padding:3px 10px;border-radius:999px;background:#f3ead4;border:1px solid var(--line)}
+.note{background:#eef6ff;border:1px dashed #9cbce0;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.55;margin:8px 0}
+.climo{background:#fffdf7;border:1px solid var(--line);border-radius:14px;padding:6px 8px 2px;margin-top:6px}
+.climo svg{display:block;width:100%;height:auto}
+.climo .cap{font-size:12px;color:var(--muted);text-align:center;padding-bottom:4px}
+.quiz{background:#fff3c4;border:2px solid #efd37a;border-radius:16px;padding:12px 14px;margin-top:14px}
+.quiz .qq{font:17px var(--display);margin-bottom:8px}
+.quiz .opts{display:grid;gap:7px}
+.quiz .opts button{text-align:left;font:15.5px var(--body);font-weight:700;padding:9px 12px;border-radius:12px;background:#fffdf5;border:2px solid var(--line);border-bottom-width:4px}
+.quiz .opts button.right{background:#d8f2cf;border-color:#6fb36a}
+.quiz .opts button.wrong{background:#ffd9d2;border-color:#e0806a}
+.quiz .fb{margin-top:8px;font-size:14.5px;line-height:1.55}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}
+.modal #fxSheet{width:min(760px,100%)}
+.fxlist{display:grid;gap:6px;margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.fxrow{display:flex;gap:10px;align-items:flex-start;background:#fff8ec;border:2px solid var(--line);border-radius:14px;padding:6px 10px;cursor:pointer;line-height:1.45}
+.fxrow input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#e0663a}
+.fxrow small{color:#7a6656;font-size:13.5px}
+.fxrow small.heavy{background:#ffe1d2;color:#a24a22;border-radius:6px;padding:0 6px;font-size:12px}
+.tabs{display:flex;gap:6px;margin:12px 0 10px;flex-wrap:wrap}
+.tabs button{font-size:15px}
+.ggroup{margin:10px 0 4px;font:17px var(--display)}
+.ggroup small{font:13px var(--body);color:var(--muted);margin-left:4px}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.ccard{display:flex;gap:10px;border:2px dashed #c9b8a4;border-radius:14px;padding:8px;background:#f4efe8;font-size:13.5px;line-height:1.45}
+.ccard.got{border:2px solid var(--line);background:#fffdf7;box-shadow:0 3px 0 var(--line)}
+.ccard .cart{flex:none;width:62px;height:86px;border-radius:10px;border:3px solid #5b4636;background:#d9d2c8;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px}
+.ccard .cart b{font:17px var(--display);margin-top:2px}
+.ccard .cbody{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.ccard .cbody>b{font:16px var(--display)}
+.ccard .where{color:#2f4f7a}
+.ccard .muted,.ccard small{color:var(--muted)}
+.ccard .gbtn{font-size:13.5px;padding:4px 10px;margin-top:4px;background:#eaf3fc;border-color:#b9d3ec}
+.cgraph .cart{flex:none;width:52px;height:70px;border-radius:10px;border:3px solid #5b4636;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px}
+.cgraph .cart b{font:15px var(--display)}
+.cgraph .gt{font:20px var(--display)}
+.cgraph .lg{display:inline-block;margin:0 6px}.cgraph .lg.t{color:#c0392b}.cgraph .lg.p{color:#2f6fae}
+.ctable{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;text-align:center;font-variant-numeric:tabular-nums}
+.ctable th,.ctable td{border:1px solid var(--line);padding:3px 1px}.ctable th{background:#f3ead4;font-weight:700;white-space:nowrap;padding:3px 4px}
+.cgraph .src{font-size:12.5px;color:var(--muted);line-height:1.55;margin:8px 0 4px}
+.stamp.lmk{text-align:center;background:#f4efe8;border-style:dashed}
+.stamp.lmk.got{background:#fffdf7;border-style:solid}
+.stamp.lmk .em{display:block;font-size:26px}
+.stamp{border:2px solid var(--line);border-radius:12px;padding:6px 8px;background:#fffdf7;font-size:13px;line-height:1.35}
+.stamp b{font:15px var(--display);font-weight:400;padding:0 6px;border-radius:6px;margin-right:4px;color:#2e2a24}
+.stamp.no{opacity:.55;filter:grayscale(.7)}
+.lmlist{display:grid;gap:6px}
+.lmrow{display:flex;align-items:center;gap:10px;border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:#fffdf7}
+.lmrow .em{font-size:24px;width:30px;text-align:center}
+.lmrow .nm{flex:1;min-width:0;font:15px var(--display)}
+.lmrow .nm small{display:block;font:12px var(--body);color:var(--muted)}
+.lmrow button{font-size:13px;padding:4px 10px}
+.mlist{display:grid;gap:6px;padding:0;margin:0;list-style:none}
+.mlist li{border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:#fffdf7;font-size:14px}
+.mlist li.done{background:#e3f4dc}
+.mlist li.cur{border-color:#e6c25a;background:#fff3c4}
+.btn.fly{background:#ffe1cc;border-color:#e9965f;animation:pop .35s ease-out}
+img.apic{width:46px;height:46px}
+.aplist{display:grid;gap:7px;margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.apbtn{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:14px;background:#fffdf5;border:2px solid var(--line);border-bottom-width:4px;font:15px var(--body)}
+.apbtn:hover{background:#fff3e6;border-color:#e9965f}
+.apbtn:active{transform:translateY(1px);border-bottom-width:2px}
+.apbtn .apc{flex:none;font:17px var(--display);color:#fff;background:#d9693a;border-radius:9px;padding:4px 7px}
+.apbtn .apn{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.apbtn .apn b{font:16px var(--display);font-weight:400}
+.apbtn .apn small{color:var(--muted);font-size:12.5px}
+.apbtn .apn small.apd{color:#b5502a}
+.credits{font-size:12.5px;color:var(--muted);line-height:1.6}
+
+#start{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.25),rgba(70,110,150,.45))}
+#start .sheet{text-align:center;width:min(560px,100%)}
+#start h1{font:44px var(--display);margin:4px 0 2px;font-weight:400;color:#3f7d3d}
+#start .sub{color:var(--muted);margin:0 0 12px}
+#start ul{text-align:left;margin:10px auto;padding-left:20px;max-width:440px;line-height:1.7;font-size:14.5px}
+#start .keys{font-size:13.5px;color:var(--muted);line-height:1.6;margin-top:10px}
+kbd{font:12px var(--display);background:#f3ead4;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
+#loading{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:linear-gradient(180deg,#86bde3,#dfeaf0);color:var(--ink);font:22px var(--display);text-align:center}
+#loading small{display:block;font:14px var(--body);opacity:.75;margin-top:6px}
+#rotate{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(180deg,#86bde3,#dfeaf0)}
+#rotate .card{background:var(--panel);border:3px solid var(--line);border-bottom-width:6px;border-radius:24px;padding:26px 22px;max-width:320px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+#rotate .phone{width:46px;height:80px;border:5px solid var(--ink);border-radius:12px;background:#fff;position:relative;animation:rotphone 2.2s ease-in-out infinite}
+#rotate .phone::after{content:"";position:absolute;left:50%;bottom:6px;width:10px;height:4px;margin-left:-5px;border-radius:2px;background:var(--ink)}
+#rotate b{font:22px var(--display);font-weight:400;margin-top:6px}
+#rotate span{color:var(--muted);font-size:14px;line-height:1.6}
+@keyframes rotphone{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#rotate .phone{animation:none;transform:rotate(-90deg)}}
+#wx{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:background-color 1s}
+/* 터치 화면: 방향키(왼쪽 아래)와 겹치지 않게 미니맵은 오른쪽 위로 */
+body.touch #miniWrap{left:auto;right:max(12px,env(safe-area-inset-right));bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 50px);padding:4px}
+body.touch #mini{width:150px;height:75px}
+body.touch #miniWrap .cap{display:none}
+body.touch #mission{max-width:calc(100vw - 400px);min-width:0;left:calc(50% + 20px)}
+.confetti{position:fixed;top:-40px;font-size:26px;z-index:25;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+
+body.touch #touch{display:flex}
+body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
+@media (max-width:900px){
+  #mission{max-width:calc(100vw - 280px);min-width:0}
+}
+@media (max-width:640px), (max-height:520px){
+  #loc{width:calc(100vw - 250px - env(safe-area-inset-left) - env(safe-area-inset-right));padding:4px 10px;font-size:12px}
+  #loc .line1{gap:2px 10px}
+  #loc .where{font-size:14px}
+  #loc .coord{display:none}
+  #loc .kname{font-size:13px}
+  #loc .chip{font-size:12.5px}
+  #loc .terr{font-size:12px}
+  #loc .kdesc{display:none}
+  #loc.open .kdesc{display:block}
+  #locToggle{display:inline-block}
+  #stats{font-size:13px;padding:3px 6px}
+  .btn{font-size:13px;padding:4px 9px}
+  #tools .lbl{display:none}
+  #mini{width:150px;height:75px}
+  #miniWrap .cap{display:none}
+  #mission{bottom:max(10px,env(safe-area-inset-bottom));padding:5px 10px 5px 6px;gap:7px}
+  #arrow{width:36px;height:36px}#arrow svg{width:24px;height:24px}
+  #mission .mt{font-size:13.5px}
+  #mission .mh{display:none}
+  #touch button{width:54px;height:54px;font-size:13px}
+  body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px)}
+}
+@media (max-width:640px) and (orientation:portrait){
+  #mission{left:12px;right:12px;transform:none;max-width:none;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 90px)}
+  #hint{display:none}
+  #loc{width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+  #topbar{top:calc(max(10px,env(safe-area-inset-top)) + 70px);flex-direction:row-reverse;align-items:center;left:12px;justify-content:space-between}
+  #loc.open + #topbar{top:calc(max(10px,env(safe-area-inset-top)) + 110px)}
+  #toasts{top:calc(max(12px,env(safe-area-inset-top)) + 120px)}
+}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D 지구본 게임 화면"></canvas>
+
+<div id="hud" hidden>
+  <div id="loc" class="panel" aria-live="polite">
+    <div class="line1">
+      <span class="where"><span id="lPlace">—</span><span class="coord" id="lCoord"></span></span>
+      <span class="kline"><span class="chip" id="lChip">—</span><span class="kname" id="lKname"></span></span>
+      <span class="terr">⛰ <span id="lTerrain"></span></span>
+      <button class="btn" id="locToggle" aria-label="기후 설명 펼치기">설명</button>
+    </div>
+    <div class="kdesc" id="lKdesc"></div>
+  </div>
+  <div id="topbar">
+    <div id="tools">
+      <button class="btn fly" id="bFly" title="비행기 타기" hidden>✈️<span class="lbl"> 비행기 타기</span></button>
+      <button class="btn" id="bBook" title="도감 (J)">📖<span class="lbl"> 도감</span></button>
+      <button class="btn" id="bSea" title="계절 (K)">🗓️<span class="lbl"> 계절</span></button>
+      <button class="btn" id="bGlobe" title="지구본 보기 (M)">🌍<span class="lbl"> 지구본</span></button>
+      <button class="btn" id="bFx" title="화면 효과">✨<span class="lbl"> 화면 효과</span></button>
+      <button class="btn" id="bSound" title="소리">🔊</button>
+    </div>
+    <div id="seaPanel" class="panel" hidden role="region" aria-label="계절">
+      <div class="sh"><b id="sMon">1월</b><span id="sHemi"></span><button class="btn" id="sClose" aria-label="계절 창 닫기">✕</button></div>
+      <div class="srow"><button class="btn" id="sPrev" aria-label="이전 달">◀</button><input type="range" id="sRange" min="1" max="12" step="1" aria-label="달 고르기"><button class="btn" id="sNext" aria-label="다음 달">▶</button></div>
+      <div class="smonths" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span></div>
+      <div class="srow2"><button class="btn" id="sPlay">▶ 계절 흐르기</button><button class="btn" id="sNow">오늘 날짜로</button></div>
+      <div class="sbody"><div id="sFig"></div><div id="sHere"></div></div>
+      <div id="sNote"></div>
+    </div>
+  </div>
+  <div id="mission" class="panel">
+    <div id="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 L20 20 L12 15.5 L4 20 Z" fill="#e0663a" stroke="#8a3a1c" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+    <div><div class="mt" id="mTitle"></div><div class="mh" id="mHint"></div><div class="md" id="mDist"></div></div>
+  </div>
+  <div id="miniWrap" class="panel"><canvas id="mini" width="440" height="220" aria-label="세계 지도. 누르면 그곳을 목적지로 정해요"></canvas><div class="cap">지도를 누르면 목적지 📍</div></div>
+  <div id="zoom"><button class="btn" id="zIn" aria-label="가까이">＋</button><button class="btn" id="zOut" aria-label="멀리">－</button></div>
+  <div id="touch"><button id="tRun">달리기</button><button id="tJump">점프</button></div>
+  <div id="toasts"></div>
+  <div id="hint"></div>
+</div>
+<div id="joy" aria-hidden="true"><div id="knob"></div></div>
+<div id="wx" aria-hidden="true"></div>
+
+<div id="fxPanel" class="modal" hidden role="dialog" aria-modal="true" aria-label="화면 효과 설정"><div class="sheet" id="fxSheet"></div></div>
+<div id="apPanel" class="modal" hidden role="dialog" aria-modal="true" aria-label="공항: 갈 곳 고르기"><div class="sheet" id="apSheet"></div></div>
+<div id="book" class="modal" hidden role="dialog" aria-modal="true" aria-label="탐험 도감"><div class="sheet" id="bookSheet"></div></div>
+
+<div id="start" hidden>
+  <div class="sheet">
+    <div style="font-size:54px;line-height:1">🌍🧭</div>
+    <h1>WORLD EXPLORER</h1>
+    <p class="sub">진짜 지구의 지형과 기후 위를 걸으며 세계를 배워요</p>
+    <ul>
+      <li>땅의 색은 위성 사진으로 본 실제 <b>식생</b>, 높낮이는 실제 <b>지형 고도</b>예요.</li>
+      <li>걸어가면 지금 있는 곳의 <b>기후</b>·지형·나라 정보가 바뀌어요.</li>
+      <li>미니맵이나 지구본에서 누른 곳을 <b>목적지</b>로 정하면 화살표가 길을 알려 줘요. 지역마다 기후에 맞는 <b>날씨</b>도 만나요.</li>
+      <li>도시마다 숨은 <b>기후 카드</b>를 모으고 <b>랜드마크</b>를 발견하면 📖 도감에 기록돼요.</li>
+      <li>바다에 들어가면 배를 타요. 세계 6곳의 <b>국제공항</b>에서는 비행기를 타고 다른 대륙의 공항으로 날아가요.</li>
+    </ul>
+    <div class="actions" style="justify-content:center">
+      <button class="btn primary" id="bStart">탐험 시작</button>
+      <button class="btn" id="bReset" hidden>처음부터</button>
+    </div>
+    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절</div>
+    <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
+  </div>
+</div>
+<div id="rotate" hidden role="alert"><div class="card"><div class="phone" aria-hidden="true"></div><b>휴대폰을 가로로 돌려 주세요</b><span>지구본 탐험대는 가로 화면에서 즐기는 게임이에요. 가로로 돌리면 바로 이어서 할 수 있어요.</span></div></div>
+<div id="loading">지구를 만드는 중…<small id="loadMsg">기후 지도와 지형을 불러오고 있어요</small></div>
+
+<script>/*THREE*/</script>
+<script>/*GLTF*/</script>
+<script>/*DATA*/</script>
+<script>/*MUSIC*/</script>
+<script>/*CONTENT*/</script>
+<script>/*CONF*/</script>
+<script>/*GAME*/</script>
+<script>/*RPG*/</script>
+</body>
+</html>
