@@ -53,6 +53,21 @@ async function runPage(browser, file, base) {
   await page.waitForSelector('#hud:not([hidden])');
   ok(true, '탐험 시작 → HUD 표시');
   await page.waitForTimeout(1500);
+  if (isExplorer) {
+    // 2단계: 처음 시작하면 캐릭터 만들기 창이 떠요(게임은 잠시 멈춰요)
+    const cm = await page.evaluate(() => ({ open: !document.querySelector('#rpgModal').hidden, view: RPGUI.view, paused: World.paused() }));
+    ok(cm.open && cm.view === 'create' && cm.paused, '처음 시작 → 캐릭터 만들기 창, 게임 멈춤');
+    await shot('0b-create');
+    await page.click('[data-job="explorer"]');
+    await page.fill('#rpgName', '테스트');
+    await page.click('[data-create]');
+    await page.waitForTimeout(500);
+    const ch = await page.evaluate(() => ({ c: RPGChar.char, open: !document.querySelector('#rpgModal').hidden, paused: World.paused(), compass: RPGInv.count('compass'), ration: RPGInv.count('ration'), speed: GE.mul('speed', 'walk'), boat: GE.mul('speed', 'boat') }));
+    ok(ch.c && ch.c.name === '테스트' && ch.c.job === 'explorer' && ch.c.level >= 1, `캐릭터 만들기: ${ch.c && ch.c.name} · ${ch.c && ch.c.job} · Lv.${ch.c && ch.c.level}`);
+    ok(!ch.open && !ch.paused, '만들기 창 닫힘, 게임 다시 움직임');
+    ok(ch.compass === 1 && ch.ration === 3, `탐사대 지급품: 나침반 ${ch.compass}, 비상 식량 ${ch.ration}`);
+    ok(Math.abs(ch.speed - 1.1) < 1e-9 && ch.boat === 1, `탐험가 특수 능력: 걷기 속도 ×${ch.speed}, 배 ×${ch.boat}`);
+  }
 
   // 위치 판정
   for (const [name, lat, lon, country, code] of PLACES) {
@@ -127,13 +142,61 @@ async function runPage(browser, file, base) {
   const btn = await page.textContent('#bStart');
   sv = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), key);
   ok(/이어서/.test(btn), `새로 고침 뒤 시작 버튼: "${btn}"`);
+  if (isExplorer) {
+    await page.click('#bStart'); await page.waitForTimeout(800);
+    const again = await page.evaluate(() => ({ open: !document.querySelector('#rpgModal').hidden, c: RPGChar.char }));
+    ok(!again.open && again.c && again.c.name === '테스트', '새로 고침 뒤 캐릭터 그대로, 만들기 창 안 뜸');
+  }
   ok(!!(sv.cards && sv.cards.Af && sv.lms && sv.lms.gyeongbok), '새로 고침 뒤 카드·랜드마크 기록 유지');
+
+  if (isExplorer) {
+    // 2단계: 경험치·레벨·아이템·업적이 쌓였는지
+    const st = await page.evaluate(() => ({ c: RPGChar.char, s: RPGChar.summary(), inv: RPGInv.inv }));
+    ok(st.c.totalXp > 0 && st.c.level >= 2, `경험치 ${st.c.totalXp}, 레벨 ${st.c.level}`);
+    ok(st.c.level >= 2 ? st.c.stats.body >= 4 : true, `레벨이 오르면 주 능력치(체력)가 자라요: ${st.c.stats.body}`);
+    ok(st.inv.items.sunhat === 1 && st.inv.items.raincoat === 1, '기후 카드 보상 장비(BW 모자, Af 우비)');
+    ok(!!st.c.achievements.border5 && st.c.titles.includes('국경 너머'), `업적 '국경을 넘다'와 칭호 (나라 ${st.s.countries}곳)`);
+    ok(st.s.airports >= 1 && st.s.continents >= 3, `공항 ${st.s.airports}곳, 대륙 ${st.s.continents}곳 기록`);
+    // 창 열고 닫기: C 캐릭터, I 가방, Esc (런던 공항에 서 있어 공항 창이 떠 있으면 먼저 닫아요)
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.keyboard.press('KeyC'); await page.waitForTimeout(300);
+    const oc = await page.evaluate(() => ({ v: RPGUI.view, p: World.paused() }));
+    await shot('6-char');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.keyboard.press('KeyI'); await page.waitForTimeout(300);
+    const ob = await page.evaluate(() => ({ v: RPGUI.view, slots: document.querySelectorAll('.rpg-slot').length }));
+    await shot('7-bag');
+    await page.click('[data-unequip="tool"]'); await page.waitForTimeout(100);
+    const un = await page.evaluate(() => RPGInv.equipped('tool'));
+    await page.click('[data-equip="compass"]'); await page.waitForTimeout(100);
+    const re = await page.evaluate(() => RPGInv.equipped('tool'));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const cl = await page.evaluate(() => ({ open: !document.querySelector('#rpgModal').hidden, p: World.paused() }));
+    ok(oc.v === 'char' && oc.p && ob.v === 'bag' && ob.slots === 5, `C로 캐릭터 창, I로 가방(장비 칸 5개): ${JSON.stringify([oc, ob])}`);
+    ok(un === null && re === 'compass', '장비 빼기·끼우기');
+    ok(!cl.open && !cl.p, 'Esc로 닫으면 게임 다시 움직임');
+    // 기록 내보내기 → 파일
+    await page.keyboard.press('KeyC'); await page.click('[data-tab="s"]');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-export]')]);
+    const fp = path.join(require('os').tmpdir(), 'we-export.json'); await dl.saveAs(fp);
+    const exp = JSON.parse(fs.readFileSync(fp, 'utf8'));
+    ok(exp.game === 'WORLD EXPLORER' && exp.save.rpg.char.name === '테스트', `기록 내보내기: ${dl.suggestedFilename()}`);
+    await page.keyboard.press('Escape');
+    // 기록 불러오기: 기록을 지운 뒤 내보낸 파일로 되살려요
+    await page.evaluate(() => { localStorage.removeItem('world-explorer-v1'); });
+    await page.evaluate(() => RPGUI.open('char', 's'));   // 단축키는 위에서 확인했어요
+    await page.setInputFiles('#rpgFile', fp);
+    await page.waitForEvent('load', { timeout: 60000 }).catch(() => {});
+    await page.waitForSelector('#start:not([hidden])', { timeout: 180000 });
+    const imp = await page.evaluate(() => JSON.parse(localStorage.getItem('world-explorer-v1') || '{}'));
+    ok(!!(imp.rpg && imp.rpg.char && imp.rpg.char.name === '테스트' && imp.rpg.char.level === exp.save.rpg.char.level), `기록 불러오기: ${imp.rpg && imp.rpg.char && imp.rpg.char.name} Lv.${imp.rpg && imp.rpg.char && imp.rpg.char.level}`);
+  }
 
   if (isExplorer) {
     const ex = await page.evaluate(() => ({ world: !!window.World, rpg: !!window.RPG, ge: !!window.GE, s: JSON.parse(localStorage.getItem('world-explorer-v1') || '{}'), old: localStorage.getItem('globe-explorer-v1') }));
     ok(ex.world && ex.rpg && ex.ge, 'World API·RPG·GE 준비됨');
     ok(!!(ex.s.cards && ex.s.cards.Cfa && ex.s.lms && ex.s.lms.tajmahal), '지구본 탐험대 기록(카드 Cfa, 타지마할) 읽어 옴');
-    ok(ex.s.rpg && ex.s.rpg.v === 1, `RPG 기록 칸 만들어짐 (v${ex.s.rpg && ex.s.rpg.v})`);
+    ok(ex.s.rpg && ex.s.rpg.v === 2, `RPG 기록 칸 만들어짐 (v${ex.s.rpg && ex.s.rpg.v})`);
     const nc = Object.keys(ex.s.cards || {}).length, nl = Object.keys(ex.s.lms || {}).length;
     ok(ex.s.rpg && ex.s.rpg.log.cards === nc && ex.s.rpg.log.landmarks === nl, `RPG 발견 기록: 카드 ${ex.s.rpg && ex.s.rpg.log.cards}/${nc}, 랜드마크 ${ex.s.rpg && ex.s.rpg.log.landmarks}/${nl}`);
     ok(ex.s.rpg && ex.s.rpg.log.countries['브라질'] && ex.s.rpg.log.climates.Af, '나라·기후 첫 방문 기록(브라질, Af)');

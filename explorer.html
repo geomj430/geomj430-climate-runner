@@ -316,7 +316,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <button class="btn primary" id="bStart">탐험 시작</button>
       <button class="btn" id="bReset" hidden>처음부터</button>
     </div>
-    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절</div>
+    <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절 · <kbd>C</kbd> 캐릭터 · <kbd>I</kbd> 가방</div>
     <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
   </div>
 </div>
@@ -1058,8 +1058,8 @@ window.GAME_CONF = {"saveKey": "world-explorer-v1", "importKey": "globe-explorer
 // GE.on(이름, 함수)로 게임 소식을 듣고, GE.mod(이름, 함수)로 이동 속도·날씨 같은 값을 조절해요.
 // 붙은 것이 없으면 아무 일도 하지 않아서, RPG 없이도 지구본 탐험대 때와 똑같이 동작해요.
 // 소식: ready(World) · start · tick(dt) · here(here) · enter({kind, value, prev}) · card({id}) · landmark({id})
-//       takeoff({from, to}) · land({ap}) · arrive({name})
-// 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로)
+//       takeoff({from, to}) · land({ap}) · arrive({name}) · escape
+// 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로) · busy() → true면 단축키를 막아요
 const GE = window.GE = window.GE || (() => {
   const ls = {}, mods = {};
   const safe = (f, a, b, c) => { try { return f(a, b, c); } catch (e) { console.error(e); return undefined; } };
@@ -4182,7 +4182,7 @@ const hereLast = { country: null, climate: null, geo: null, ocean: null };
 function hereEvents() {
   GE.emit('here', here);
   if (flight) return;
-  const now = { country: here.country || '', climate: here.code || '', geo: typeof here.geo === 'string' ? here.geo : (here.geo && here.geo.text) || '', ocean: here.ocean || '' };
+  const now = { country: here.country || '', climate: here.code || '', geo: typeof here.geo === 'string' ? here.geo : '', ocean: here.ocean || '' };   // 랜드마크 이름은 따로(landmark 소식) 알려요
   for (const k of Object.keys(now)) if (now[k] !== hereLast[k]) { const prev = hereLast[k]; hereLast[k] = now[k]; if (now[k]) GE.emit('enter', { kind: k, value: now[k], prev }); }
 }
 // ---------------------------------------------------------------- 계절 (빛·날씨·계절 창·학습 포인트)
@@ -4533,9 +4533,9 @@ mini.addEventListener('pointerdown', (e) => {
 });
 
 // ---------------------------------------------------------------- 입력
-const isTyping = () => !$('#book').hidden || !$('#start').hidden || !$('#apPanel').hidden;
+const isTyping = () => !$('#book').hidden || !$('#start').hidden || !$('#apPanel').hidden || !!GE.first('busy');   // busy: RPG 창이 열려 있으면 true
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } if (!$('#apPanel').hidden) closeAirport(); return; }
+  if (e.key === 'Escape') { if (!$('#book').hidden) { $('#book').hidden = true; paused = false; } if (!$('#apPanel').hidden) closeAirport(); GE.emit('escape'); return; }
   if (isTyping()) return;
   const k = e.key.toLowerCase();
   keys[e.code] = true;
@@ -5187,7 +5187,8 @@ const World = window.World = {
   pos: () => ({ lat: dirLat(P), lon: dirLon(P) }),
   distKm: (lat1, lon1, lat2, lon2) => { const a = llDir(lat1, lon1, new THREE.Vector3()), b = llDir(lat2, lon2, new THREE.Vector3()); return Math.acos(clamp(a.dot(b), -1, 1)) * 6371; },
   // 그리기·알림
-  llDir: (lat, lon) => llDir(lat, lon, new THREE.Vector3()), placeOnGlobe, toon, makeTag, burst, toast, esc, sfx, tone,
+  llDir: (lat, lon) => llDir(lat, lon, new THREE.Vector3()), placeOnGlobe, toon, makeTag, burst, toast, esc, sfx, tone, confetti,
+  uiBusy: () => isTyping(), focusGame: () => canvas.focus({ preventScroll: true }),
   setWaypoint: (lat, lon, name) => setWaypoint(llDir(lat, lon, new THREE.Vector3()), name), clearWaypoint: () => { waypoint = null; pin.visible = false; renderMission(); },
   setPaused: (v) => { paused = !!v; },
   // 저장: RPG 기록은 save.rpg 에 두면 위치·카드와 함께 이 페이지 저장 칸에 저장돼요
@@ -5204,37 +5205,600 @@ loop();
 
 </script>
 <script>
+// ---------------------------------------------------------------- WORLD EXPLORER: RPG 데이터 (선생님이 직접 고칠 수 있는 내용)
+// 숫자·문구만 바꾸면 게임에 바로 반영돼요. id는 저장 기록에 남으니 한번 정한 뒤에는 바꾸지 말아 주세요.
+
+// 능력치: 지금은 경험치 보너스에 쓰이고, 5단계(생존)·3단계(NPC 대화)부터 실제 판정에 더 쓰여요
+const RPG_STATS = [
+  { id: 'body', name: '체력', icon: '💪', d: '오래 걷고 험한 환경을 버티는 힘이에요. 생존 시스템에서 더위·추위·고산 피로를 덜 받게 돼요.' },
+  { id: 'eye', name: '관찰', icon: '🔍', d: '새로운 곳을 알아보는 눈이에요. 1점마다 발견 경험치가 2%씩 늘어요.' },
+  { id: 'mind', name: '지식', icon: '📚', d: '지리 개념을 이해하는 힘이에요. 1점마다 도감·퀘스트 경험치가 2%씩 늘어요(도감·퀘스트 단계부터).' },
+  { id: 'talk', name: '교섭', icon: '🤝', d: '주민과 이야기하고 거래하는 힘이에요. NPC 대화와 퀘스트 보상에 쓰여요(3단계부터).' },
+  { id: 'tech', name: '기술', icon: '🛠️', d: '장비를 다루는 솜씨예요. 장비 효과를 더 크게 받아요(5단계부터).' },
+];
+
+// 직업: 시작 능력치와 레벨이 오를 때 자라는 능력치, 특수 능력
+// perk.kind: speed(걷기 속도 배율) · boatSpeed(배 속도 배율) · xp(그 종류 발견 경험치 배율)
+const RPG_JOBS = [
+  { id: 'explorer', name: '탐험가', icon: '🧭', base: { body: 3, eye: 2, mind: 1, talk: 1, tech: 1 }, grow: 'body',
+    d: '어디든 먼저 가 보는 국제지리탐사대의 기본 직업이에요.',
+    perk: { name: '강행군', d: '걷는 속도가 10% 빨라요.', kind: 'speed', mul: 1.1 } },
+  { id: 'geographer', name: '지리학자', icon: '🗺️', base: { body: 1, eye: 2, mind: 3, talk: 1, tech: 1 }, grow: 'mind',
+    d: '산맥·사막·하천·호수 같은 지형을 읽어 내는 전문가예요.',
+    perk: { name: '지형 판독', d: '새 지형(산맥·사막·하천·호수·고원·화산·최고봉)을 발견하면 경험치가 50% 더 많아요.', kind: 'xp', on: 'geo', mul: 1.5 } },
+  { id: 'meteorologist', name: '기상학자', icon: '🌦️', base: { body: 1, eye: 2, mind: 2, talk: 1, tech: 2 }, grow: 'mind',
+    d: '기후와 날씨를 분석해 위험을 미리 알아채요. 자연재해 단계에서 경보를 먼저 받게 돼요.',
+    perk: { name: '기후 분석', d: '새 기후 지역에 처음 들어가면 경험치가 50% 더 많아요.', kind: 'xp', on: 'climate', mul: 1.5 } },
+  { id: 'ecologist', name: '생태학자', icon: '🌿', base: { body: 2, eye: 3, mind: 1, talk: 1, tech: 1 }, grow: 'eye',
+    d: '식생과 생태계를 조사하고 보호하는 전문가예요.',
+    perk: { name: '생태 조사', d: '기후 카드를 얻으면 경험치가 50% 더 많아요.', kind: 'xp', on: 'card', mul: 1.5 } },
+  { id: 'diplomat', name: '외교관', icon: '🤝', base: { body: 1, eye: 1, mind: 2, talk: 3, tech: 1 }, grow: 'talk',
+    d: '여러 나라 사람들과 이야기하며 문제를 풀어요. NPC 대화에서 더 많은 선택지를 얻게 돼요.',
+    perk: { name: '국제 감각', d: '새 나라에 처음 들어가면 경험치가 50% 더 많아요.', kind: 'xp', on: 'country', mul: 1.5 } },
+  { id: 'engineer', name: '기술자', icon: '⚙️', base: { body: 2, eye: 1, mind: 1, talk: 1, tech: 3 }, grow: 'tech',
+    d: '장비와 교통수단을 손보는 전문가예요. 도시 건설 단계에서 시설을 더 싸게 지어요.',
+    perk: { name: '엔진 정비', d: '배의 속도가 20% 빨라요.', kind: 'boatSpeed', mul: 1.2 } },
+];
+
+// 발견 경험치(직업 보너스·관찰 보너스를 곱하기 전)
+const RPG_XP = { country: 20, climate: 30, geo: 15, ocean: 10, card: 100, landmark: 80, airport: 25, equator: 40, tropic: 25, polar: 60 };
+// 레벨 n → n+1에 필요한 경험치
+const rpgXpNeed = (lv) => 100 + (lv - 1) * 60;
+const RPG_MAX_LEVEL = 30;
+
+// 장비 칸
+const RPG_SLOTS = [
+  { id: 'head', name: '머리', icon: '🧢' },
+  { id: 'body', name: '옷', icon: '🧥' },
+  { id: 'feet', name: '신발', icon: '🥾' },
+  { id: 'tool', name: '도구', icon: '🧭' },
+  { id: 'pack', name: '보조', icon: '🎒' },
+];
+
+// 아이템. slot이 있으면 장비, use가 있으면 소모품. env: 효과가 필요한 환경(5단계 생존 시스템에서 실제로 적용돼요)
+const RPG_ITEMS = [
+  { id: 'compass', name: '탐험용 나침반', icon: '🧭', slot: 'tool', env: '어디서나', d: '방위를 알려 줘요. 목적지 화살표의 기본 도구예요.', geo: '방위와 위도·경도' },
+  { id: 'map', name: '세계 지도', icon: '🗺️', slot: 'pack', env: '어디서나', d: '미니맵의 바탕이 되는 지도예요.', geo: '지도의 투영법과 축척' },
+  { id: 'canteen', name: '사막 탐험용 물통', icon: '🫗', slot: 'pack', env: '건조 기후(BW·BS)', d: '증발량이 강수량보다 많은 건조 기후에서 수분이 줄어드는 속도를 늦춰 줘요.', geo: '건조 기후와 오아시스' },
+  { id: 'sunhat', name: '챙 넓은 모자', icon: '👒', slot: 'head', env: '사막·열대', d: '강한 햇볕을 가려 체온이 오르는 것을 막아요. 사막 사람들이 온몸을 가리는 헐렁한 옷을 입는 까닭과 같아요.', geo: '건조 기후의 의복' },
+  { id: 'raincoat', name: '우비', icon: '🧥', slot: 'body', env: '열대 우림·몬순(Af·Am)', d: '오후마다 쏟아지는 스콜과 우기의 큰비 속에서 체온과 이동 속도를 지켜 줘요.', geo: '열대 기후의 강수 특성' },
+  { id: 'parka', name: '극지방 방한복', icon: '🧥', slot: 'body', env: '냉대·한대(Dw·Df·ET·EF)', d: '영하 수십 ℃의 추위에서 체온을 지켜 줘요. 시베리아와 극지방 탐험의 필수품이에요.', geo: '냉대·한대 기후와 의복' },
+  { id: 'boots', name: '산악 등반화', icon: '🥾', slot: 'feet', env: '산지·고산(H)', d: '가파른 비탈에서 덜 미끄러지고 덜 느려져요.', geo: '산지 지형과 경사' },
+  { id: 'climbkit', name: '산악 등반 장비', icon: '🧗', slot: 'tool', env: '고산(H)', d: '로프와 피켈이에요. 험한 고산 지대를 오를 때 필요해요.', geo: '신기 습곡 산지' },
+  { id: 'oxygen', name: '산소통', icon: '🫁', slot: 'pack', env: '해발 약 3,000m 이상', d: '공기가 희박한 고산에서 숨쉬기를 도와줘요. 고도가 높을수록 기압과 산소가 줄어들어요.', geo: '고도와 기압·기온' },
+  { id: 'gps', name: 'GPS 장비', icon: '📡', slot: 'tool', env: '어디서나', d: '인공위성 신호로 지금 위치의 위도·경도를 정확히 알려 줘요.', geo: '위치와 지리 정보 체계(GIS)' },
+  { id: 'ration', name: '비상 식량', icon: '🥫', use: 'food', stack: true, d: '배고픔을 달래 줘요. 생존 시스템에서 체력을 회복해요.', geo: '지역별 주식과 식생활' },
+  { id: 'medkit', name: '구급상자', icon: '🩹', use: 'heal', stack: true, d: '다쳤을 때 체력을 회복해요. 재난 현장에서 주민을 도울 때도 써요.', geo: '자연재해와 대피' },
+];
+
+// 아이템 얻는 곳: 시작 물품, 레벨 보상, 기후 카드 보상(그 기후에서 쓰이는 장비)
+const RPG_START_ITEMS = [['compass', 1], ['map', 1], ['ration', 3], ['medkit', 1]];
+const RPG_LEVEL_ITEMS = { 2: ['canteen'], 3: ['boots'], 4: ['gps'], 5: ['medkit', 'ration'], 6: ['oxygen'], 8: ['climbkit'] };
+const RPG_CARD_ITEMS = { BW: 'sunhat', BS: 'canteen', Af: 'raincoat', Am: 'raincoat', Dw: 'parka', Df: 'parka', ET: 'parka', EF: 'parka', H: 'oxygen' };
+
+// 업적: test(s)가 참이 되면 달성. s = { countries, climates, geos, oceans, cards, landmarks, airports, continents, level, equator, polar }
+// title이 있으면 칭호를 얻어요
+const RPG_ACHIEVEMENTS = [
+  { id: 'border5', icon: '🛂', name: '국경을 넘다', d: '나라 5곳을 방문해요.', test: (s) => s.countries >= 5, title: '국경 너머', xp: 50 },
+  { id: 'border20', icon: '🌐', name: '세계 여행자', d: '나라 20곳을 방문해요.', test: (s) => s.countries >= 20, title: '세계 여행자', xp: 150 },
+  { id: 'climate7', icon: '🌡️', name: '기후 순례', d: '서로 다른 기후 7가지를 지나요.', test: (s) => s.climates >= 7, title: '기후 탐구자', xp: 100 },
+  { id: 'climate14', icon: '🎓', name: '기후 박사', d: '14가지 기후를 모두 지나요.', test: (s) => s.climates >= 14, title: '기후 박사', xp: 300 },
+  { id: 'cont3', icon: '🧳', name: '대륙을 건너', d: '대륙 3곳을 밟아요.', test: (s) => s.continents >= 3, xp: 80 },
+  { id: 'cont6', icon: '🌏', name: '여섯 대륙', d: '남극을 뺀 여섯 대륙을 모두 밟아요.', test: (s) => s.continents6 >= 6, title: '대륙 횡단자', xp: 250 },
+  { id: 'geo10', icon: '⛰️', name: '지형 관찰자', d: '산맥·사막·하천·호수 같은 지형 10곳을 지나요.', test: (s) => s.geos >= 10, title: '지형 관찰자', xp: 100 },
+  { id: 'ocean5', icon: '⛵', name: '항해사', d: '바다 5곳을 배로 지나요.', test: (s) => s.oceans >= 5, title: '항해사', xp: 100 },
+  { id: 'card7', icon: '🃏', name: '카드 수집가', d: '기후 카드 7장을 모아요.', test: (s) => s.cards >= 7, xp: 100 },
+  { id: 'lm10', icon: '🏛️', name: '문화 탐방가', d: '랜드마크 10곳을 발견해요.', test: (s) => s.landmarks >= 10, title: '문화 탐방가', xp: 150 },
+  { id: 'air3', icon: '✈️', name: '하늘길 개척자', d: '서로 다른 공항 3곳에 내려요.', test: (s) => s.airports >= 3, title: '하늘길 개척자', xp: 80 },
+  { id: 'equator', icon: '🟥', name: '적도를 넘다', d: '적도(위도 0°)를 건너 반대쪽 반구로 가요. 남반구와 북반구는 계절이 반대예요.', test: (s) => s.equator, title: '두 반구의 탐험가', xp: 60 },
+  { id: 'polar', icon: '🧊', name: '극권 진입', d: '북극권이나 남극권(위도 66.5°)을 넘어가요. 여름엔 해가 지지 않는 백야가 있어요.', test: (s) => s.polar, title: '극지 탐험가', xp: 80 },
+  { id: 'lv5', icon: '⭐', name: '숙련 탐험가', d: '레벨 5가 돼요.', test: (s) => s.level >= 5, title: '숙련 탐험가' },
+  { id: 'lv10', icon: '🌟', name: '베테랑 탐험가', d: '레벨 10이 돼요.', test: (s) => s.level >= 10, title: '베테랑 탐험가' },
+];
+const RPG_DEFAULT_TITLE = '신입 탐험가';
+
 // ---------------------------------------------------------------- WORLD EXPLORER: RPG 공용 바탕 (explorer.html에만 들어가요)
 // 엔진(game.js)과는 window.GE(소식·조절)와 World(공개 API)로만 이어져요.
-// RPG 기록은 World.save().rpg 에 두고, 고친 뒤 RPG.persist()를 부르면 이 페이지의 저장 칸에 함께 저장돼요.
-// 1단계: 저장 칸 준비와 시작 화면 표시만 해요. 캐릭터·인벤토리·퀘스트는 다음 단계에서 이 위에 붙여요.
+// RPG 기록은 World.save().rpg 에 두고, 고친 뒤 RPG.persist()를 부르면 이 페이지의 저장 칸(world-explorer-v1)에 함께 저장돼요.
+// RPG 안의 소식은 GE에 'rpg:' 이름으로 흘려요: rpg:ready · rpg:xp · rpg:level · rpg:item · rpg:achieve · rpg:change
 const RPG = window.RPG = (() => {
-  const VERSION = 1;
-  const blank = () => ({ v: VERSION, created: Date.now(), log: { cards: 0, landmarks: 0, countries: {}, climates: {} } });
-  // 예전 형식의 기록을 지금 형식으로 옮겨요(형식이 바뀔 때마다 여기에 한 단계씩 더해요)
-  const migrate = (r) => { if (!r || typeof r !== 'object') return blank(); const b = blank(); r.log = Object.assign(b.log, r.log || {}); r.v = VERSION; return r; };
+  const VERSION = 2;
+  const blankLog = () => ({ cards: 0, landmarks: 0, countries: {}, climates: {}, geos: {}, oceans: {}, airports: {}, continents: {}, marks: {} });
+  const blankInv = () => ({ items: {}, equip: {}, got: {} });
+  const blank = () => ({ v: VERSION, created: Date.now(), log: blankLog(), char: null, inv: blankInv() });
+  // 예전 형식의 기록을 지금 형식으로 옮겨요(형식이 바뀔 때마다 한 단계씩 더해요). 모르는 값은 지우지 않아요
+  function migrate(r) {
+    if (!r || typeof r !== 'object') return blank();
+    r.log = Object.assign(blankLog(), r.log || {});
+    if (!(r.v >= 2)) { r.char = r.char || null; }        // v1 → v2: 캐릭터·인벤토리 칸이 생겼어요
+    r.inv = Object.assign(blankInv(), r.inv || {});
+    if (r.char) r.char = Object.assign({ level: 1, xp: 0, totalXp: 0, free: 0, stats: {}, titles: [], achievements: {} }, r.char);
+    r.v = VERSION;
+    return r;
+  }
   let W = null;
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const api = {
+    VERSION, migrate, today,
     get world() { return W; },
     get data() { return W ? W.save().rpg : null; },
     persist() { if (W) W.persist(); },
+    on(t, f) { GE.on('rpg:' + t, f); },
+    emit(t, d) { GE.emit('rpg:' + t, d); },
   };
-  const recount = () => { const d = api.data; if (!d) return; const s = W.save(); d.log.cards = Object.keys(s.cards || {}).length; d.log.landmarks = Object.keys(s.lms || {}).length; api.persist(); };
+  const recount = () => { const d = api.data; if (!d) return; const s = W.save(); d.log.cards = Object.keys(s.cards || {}).length; d.log.landmarks = Object.keys(s.lms || {}).length; };
   GE.on('ready', (world) => {
     W = world;
     const s = W.save();
     s.rpg = migrate(s.rpg);
     // 지구본 탐험대에서 이미 모은 카드·랜드마크는 처음부터 기록에 들어가 있어요(importKey에서 읽어 온 것)
     recount();
+    W.persist();
+    api.emit('ready', s.rpg);
   });
-  GE.on('card', recount);
-  GE.on('landmark', recount);
+  GE.on('card', () => { recount(); api.persist(); });
+  GE.on('landmark', () => { recount(); api.persist(); });
   GE.on('enter', (e) => {
     const d = api.data; if (!d) return;
-    const bag = e.kind === 'country' ? d.log.countries : e.kind === 'climate' ? d.log.climates : null;
-    if (bag && !bag[e.value]) { bag[e.value] = new Date().toISOString().slice(0, 10); api.persist(); }
+    const bag = { country: d.log.countries, climate: d.log.climates, geo: d.log.geos, ocean: d.log.oceans }[e.kind];
+    if (bag && !bag[e.value]) { bag[e.value] = today(); api.persist(); api.emit('first', { kind: e.kind, value: e.value }); }
   });
   return api;
+})();
+
+// ---------------------------------------------------------------- WORLD EXPLORER: 캐릭터 · 경험치 · 레벨 · 능력치 · 칭호 · 업적
+// 기록: RPG.data.char = { name, job, level, xp(이번 레벨에서 모은 것), totalXp, stats, free(남은 능력치 점수), title, titles, achievements }
+const RPGChar = window.RPGChar = (() => {
+  const JOB = Object.fromEntries(RPG_JOBS.map((j) => [j.id, j]));
+  const KO_TO_EN = {};
+  for (const [en, ko] of Object.entries(COUNTRY_KO)) if (!KO_TO_EN[ko]) KO_TO_EN[ko] = en;
+  const W = () => RPG.world, D = () => RPG.data, C = () => (RPG.data ? RPG.data.char : null);
+
+  const job = () => (C() ? JOB[C().job] : null);
+  const stat = (id) => (C() ? C().stats[id] || 0 : 0);
+
+  // ---------------------------------------------------------------- 만들기
+  function create(name, jobId) {
+    const j = JOB[jobId]; if (!j) throw new Error('직업이 없어요: ' + jobId);
+    const d = D();
+    d.char = { name: String(name || '').trim().slice(0, 12) || '탐험가', job: j.id, level: 1, xp: 0, totalXp: 0, stats: { ...j.base }, free: 0,
+      title: RPG_DEFAULT_TITLE, titles: [RPG_DEFAULT_TITLE], achievements: {}, created: RPG.today() };
+    RPG.persist();
+    RPG.emit('created', d.char);
+    // 캐릭터를 만들기 전에 다닌 곳(지구본 탐험대 기록 포함)도 경험치로 쳐 줘요
+    const L = d.log, back = Object.keys(L.countries).length * RPG_XP.country + Object.keys(L.climates).length * RPG_XP.climate
+      + Object.keys(L.geos).length * RPG_XP.geo + Object.keys(L.oceans).length * RPG_XP.ocean + L.cards * RPG_XP.card + L.landmarks * RPG_XP.landmark;
+    if (back > 0) gain(back, '지금까지의 탐험 기록', { quiet: true });
+    checkAchievements();
+    RPG.emit('change');
+  }
+
+  // ---------------------------------------------------------------- 경험치와 레벨
+  // kind: 직업 특수 능력(xp)과 관찰 보너스가 붙는 발견 종류
+  function award(kind, why) {
+    if (!C()) return 0;
+    let n = RPG_XP[kind] || 0;
+    const j = job();
+    if (j && j.perk.kind === 'xp' && j.perk.on === kind) n *= j.perk.mul;
+    n *= 1 + 0.02 * stat('eye');
+    return gain(Math.round(n), why);
+  }
+  function gain(n, why, opt = {}) {
+    const c = C(); if (!c || !(n > 0)) return 0;
+    c.xp += n; c.totalXp += n;
+    let ups = 0;
+    while (c.level < RPG_MAX_LEVEL && c.xp >= rpgXpNeed(c.level)) { c.xp -= rpgXpNeed(c.level); c.level++; ups++; levelUp(c); }
+    if (c.level >= RPG_MAX_LEVEL) c.xp = Math.min(c.xp, rpgXpNeed(c.level));
+    RPG.persist();
+    RPG.emit('xp', { n, why, quiet: !!opt.quiet });
+    if (ups) { checkAchievements(); RPG.emit('level', { level: c.level, ups }); }
+    RPG.emit('change');
+    return n;
+  }
+  // 레벨이 오르면: 직업의 주 능력치 +1, 자유롭게 줄 점수 +1, 레벨 보상 아이템
+  function levelUp(c) {
+    const j = JOB[c.job];
+    c.stats[j.grow] = (c.stats[j.grow] || 0) + 1;
+    c.free += 1;
+    for (const id of RPG_LEVEL_ITEMS[c.level] || []) RPG.emit('reward', { id, why: `레벨 ${c.level} 보상` });
+  }
+  function spend(statId) {
+    const c = C(); if (!c || c.free <= 0 || !RPG_STATS.some((s) => s.id === statId)) return false;
+    c.stats[statId] = (c.stats[statId] || 0) + 1; c.free--; RPG.persist(); RPG.emit('change'); return true;
+  }
+
+  // ---------------------------------------------------------------- 업적과 칭호
+  function summary() {
+    const d = D(), L = d.log, c = C();
+    const conts = Object.keys(L.continents);
+    return { countries: Object.keys(L.countries).length, climates: Object.keys(L.climates).length, geos: Object.keys(L.geos).length,
+      oceans: Object.keys(L.oceans).length, cards: L.cards, landmarks: L.landmarks, airports: Object.keys(L.airports).length,
+      continents: conts.length, continents6: conts.filter((k) => k !== 'antarctica').length, level: c ? c.level : 0,
+      equator: !!L.marks.equator, polar: !!(L.marks.arcticN || L.marks.arcticS) };
+  }
+  function checkAchievements() {
+    const c = C(); if (!c) return;
+    const s = summary();
+    for (const a of RPG_ACHIEVEMENTS) {
+      if (c.achievements[a.id] || !a.test(s)) continue;
+      c.achievements[a.id] = RPG.today();
+      if (a.title && !c.titles.includes(a.title)) c.titles.push(a.title);
+      RPG.persist();
+      RPG.emit('achieve', a);
+      if (a.xp) gain(a.xp, `업적: ${a.name}`, { quiet: true });
+    }
+  }
+  function setTitle(t) { const c = C(); if (c && c.titles.includes(t)) { c.title = t; RPG.persist(); RPG.emit('change'); } }
+
+  // ---------------------------------------------------------------- 탐험 소식 → 경험치
+  RPG.on('first', (e) => {
+    if (e.kind === 'country') {
+      // 대륙도 기록해요(나라 이름으로, 러시아·튀르키예 등은 경도로 나눠요)
+      const p = W().pos(), cont = continentOf(KO_TO_EN[e.value], p.lat, p.lon);
+      if (cont && !D().log.continents[cont]) { D().log.continents[cont] = RPG.today(); RPG.persist(); }
+    }
+    award(e.kind, e.value);
+    checkAchievements();
+  });
+  GE.on('card', (e) => { award('card', `기후 카드 ${e.id}`); const it = RPG_CARD_ITEMS[e.id]; if (it && C()) RPG.emit('reward', { id: it, why: `기후 카드 ${e.id}` }); checkAchievements(); });
+  GE.on('landmark', () => { award('landmark', '랜드마크 발견'); checkAchievements(); });
+  GE.on('land', (e) => {
+    const d = D(); if (!d || d.log.airports[e.ap.id]) return;
+    d.log.airports[e.ap.id] = RPG.today(); RPG.persist();
+    award('airport', e.ap.name); checkAchievements();
+  });
+  // 위도선 건너기: 적도·회귀선·극권은 지구와 태양의 관계를 보여 주는 선이에요
+  let lastLat = null;
+  GE.on('here', (h) => {
+    const d = D(); if (!d || W().flight()) { lastLat = null; return; }
+    const lat = h.lat, M = d.log.marks;
+    if (lastLat != null && Math.abs(lat - lastLat) < 3) {
+      const crossed = (line) => (lastLat - line) * (lat - line) < 0;
+      const mark = (key, kind, why) => { if (!M[key]) { M[key] = RPG.today(); RPG.persist(); award(kind, why); RPG.emit('mark', { key, why }); checkAchievements(); } };
+      if (crossed(0)) mark('equator', 'equator', '적도를 건넜어요');
+      if (crossed(23.44)) mark('tropicN', 'tropic', '북회귀선을 건넜어요');
+      if (crossed(-23.44)) mark('tropicS', 'tropic', '남회귀선을 건넜어요');
+      if (crossed(66.56)) mark('arcticN', 'polar', '북극권에 들어섰어요');
+      if (crossed(-66.56)) mark('arcticS', 'polar', '남극권에 들어섰어요');
+    }
+    lastLat = lat;
+  });
+
+  // ---------------------------------------------------------------- 직업 특수 능력: 이동 속도
+  GE.mod('speed', (mode) => {
+    const j = job(); if (!j) return 1;
+    if (j.perk.kind === 'speed' && mode === 'walk') return j.perk.mul;
+    if (j.perk.kind === 'boatSpeed' && mode === 'boat') return j.perk.mul;
+    return 1;
+  });
+
+  return { JOB, job, stat, create, award, gain, spend, summary, checkAchievements, setTitle, get char() { return C(); } };
+})();
+
+// ---------------------------------------------------------------- WORLD EXPLORER: 인벤토리(가방)와 장비
+// 기록: RPG.data.inv = { items: {아이템 id: 개수}, equip: {칸 id: 아이템 id}, got: {아이템 id: 처음 얻은 날} }
+// 장비는 가방 속 한 개를 그 칸에 끼워요(끼운 것도 가방 개수에 그대로 있어요). 효과는 5단계 생존 시스템에서 실제로 켜져요.
+const RPGInv = window.RPGInv = (() => {
+  const ITEM = Object.fromEntries(RPG_ITEMS.map((i) => [i.id, i]));
+  const I = () => (RPG.data ? RPG.data.inv : null);
+
+  const count = (id) => (I() ? I().items[id] || 0 : 0);
+  const has = (id) => count(id) > 0;
+  const equipped = (slot) => (I() ? I().equip[slot] || null : null);
+  const isEquipped = (id) => !!I() && Object.values(I().equip).includes(id);
+
+  // 장비는 한 개만 가지면 충분해요(두 번째부터는 보관하지 않아요). 소모품(stack)은 쌓여요
+  function add(id, n = 1, why = '') {
+    const inv = I(), it = ITEM[id]; if (!inv || !it || n <= 0) return 0;
+    const before = inv.items[id] || 0;
+    const after = it.stack ? before + n : Math.max(before, 1);
+    if (after === before) return 0;
+    inv.items[id] = after;
+    const first = !inv.got[id]; if (first) inv.got[id] = RPG.today();
+    // 처음 얻은 장비는 그 칸이 비어 있으면 바로 끼워요
+    if (it.slot && !inv.equip[it.slot]) inv.equip[it.slot] = id;
+    RPG.persist();
+    RPG.emit('item', { id, n: after - before, why, first });
+    RPG.emit('change');
+    return after - before;
+  }
+  function remove(id, n = 1) {
+    const inv = I(); if (!inv || !inv.items[id]) return false;
+    inv.items[id] -= n;
+    if (inv.items[id] <= 0) { delete inv.items[id]; for (const s of Object.keys(inv.equip)) if (inv.equip[s] === id) delete inv.equip[s]; }
+    RPG.persist(); RPG.emit('change'); return true;
+  }
+  function equip(id) {
+    const inv = I(), it = ITEM[id]; if (!inv || !it || !it.slot || !has(id)) return false;
+    inv.equip[it.slot] = id; RPG.persist(); RPG.emit('change'); return true;
+  }
+  function unequip(slot) { const inv = I(); if (!inv || !inv.equip[slot]) return false; delete inv.equip[slot]; RPG.persist(); RPG.emit('change'); return true; }
+  // 소모품 쓰기: 효과는 생존 시스템(5단계)이 'rpg:use' 소식을 받아 처리해요. 받아 줄 곳이 없으면 쓰지 않아요
+  function use(id) {
+    const it = ITEM[id]; if (!it || !it.use || !has(id)) return false;
+    const ok = GE.first('rpg:use', it);
+    if (!ok) return false;
+    remove(id, 1); return true;
+  }
+
+  // ---------------------------------------------------------------- 얻는 곳
+  RPG.on('created', () => {
+    for (const [id, n] of RPG_START_ITEMS) add(id, n, '탐사대 지급품');
+    // 캐릭터를 만들기 전에 모은 기후 카드의 보상 장비도 챙겨 줘요
+    const cards = RPG.world.save().cards || {};
+    for (const k of Object.keys(cards)) if (RPG_CARD_ITEMS[k]) add(RPG_CARD_ITEMS[k], 1, `기후 카드 ${k}`);
+  });
+  RPG.on('reward', (e) => add(e.id, 1, e.why));
+
+  return { ITEM, count, has, equipped, isEquipped, add, remove, equip, unequip, use, get inv() { return I(); } };
+})();
+
+// ---------------------------------------------------------------- WORLD EXPLORER: RPG 화면 (캐릭터 만들기 · 캐릭터 창 · 가방 · 경험치 알림)
+// 단축키: C 캐릭터, I 가방, Esc 닫기. 휴대폰에서는 위쪽 버튼으로 열어요.
+const RPGUI = window.RPGUI = (() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const W = () => RPG.world;
+
+  // ---------------------------------------------------------------- 모양
+  const css = document.createElement('style');
+  css.textContent = `
+#bChar{display:flex;align-items:center;gap:6px;padding:4px 12px 4px 8px}
+#bChar .lv{font:15px var(--display)}
+#bChar .xpb{display:block;width:64px;height:7px;border-radius:9px;background:#efe2c6;overflow:hidden}
+#bChar .xpb i{display:block;height:100%;background:linear-gradient(90deg,#ffcf5a,#f0a63a);border-radius:9px;transition:width .4s}
+#bChar.free{background:#ffe9a8;border-color:#e6c25a}
+#xpFeed{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 52px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;z-index:5}
+.xpp{background:#fffdf5;border:2px solid #e6c25a;border-radius:999px;padding:2px 10px;font:14px var(--display);color:#8a5a12;animation:pop .3s ease-out;box-shadow:0 3px 8px rgba(0,0,0,.15)}
+.xpp small{font:12px var(--body);color:var(--muted);margin-left:4px}
+.xpp.out{opacity:0;transform:translateY(-6px);transition:.5s}
+#rpgModal .sheet{width:min(720px,100%)}
+.rpg-jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:10px 0}
+.rpg-job{border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;background:#fffdf7;padding:10px;text-align:left;font:inherit;color:inherit;cursor:pointer;line-height:1.45}
+.rpg-job.on{background:#ffe9a8;border-color:#e6c25a}
+.rpg-job b{font:18px var(--display);font-weight:400}
+.rpg-job .em{font-size:26px;float:right}
+.rpg-job small{display:block;font-size:13px;color:var(--muted)}
+.rpg-job .perk{display:block;margin-top:4px;font-size:13px}
+.rpg-name{font:17px var(--body);padding:8px 12px;border:2px solid var(--line);border-radius:12px;width:min(260px,100%);background:#fffdf7;color:var(--ink)}
+.rpg-head{display:flex;gap:12px;align-items:center;margin:8px 0}
+.rpg-head .big{font-size:44px;line-height:1}
+.rpg-head .nm{font:22px var(--display)}
+.rpg-head .tt{display:inline-block;background:#ffe9a8;border:1px solid #e6c25a;border-radius:999px;padding:0 8px;font-size:13px;margin-left:6px;vertical-align:3px}
+.rpg-xp{height:12px;border-radius:9px;background:#efe2c6;overflow:hidden;margin:4px 0}
+.rpg-xp i{display:block;height:100%;background:linear-gradient(90deg,#ffcf5a,#f0a63a)}
+.rpg-stats{display:grid;gap:6px;margin:8px 0}
+.rpg-stat{display:grid;grid-template-columns:30px 64px 44px 1fr auto;gap:8px;align-items:center;border:2px solid var(--line);border-radius:12px;padding:6px 10px;background:#fffdf7;font-size:13.5px;line-height:1.4}
+.rpg-stat .ic{font-size:20px}.rpg-stat b{font:16px var(--display);font-weight:400}.rpg-stat .v{font:20px var(--display);text-align:center}
+.rpg-stat .btn{padding:2px 10px}
+.rpg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rpg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}
+.rpg-card{border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:#fffdf7;font-size:13.5px;line-height:1.45}
+.rpg-card.no{opacity:.5;filter:grayscale(.8);border-style:dashed;background:#f4efe8}
+.rpg-card .top{display:flex;gap:8px;align-items:center}
+.rpg-card .em{font-size:28px;line-height:1}
+.rpg-card b{font:16px var(--display);font-weight:400}
+.rpg-card .n{margin-left:auto;font:15px var(--display);color:var(--muted)}
+.rpg-card .env{display:inline-block;font-size:12px;background:#e8f3ff;border-radius:6px;padding:0 6px;margin:3px 0}
+.rpg-card .geo{display:block;font-size:12px;color:#3c7a4a}
+.rpg-card .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.rpg-card .acts .btn{font-size:13px;padding:3px 10px}
+.rpg-card.eq{border-color:#e6c25a;background:#fff6da}
+.rpg-slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
+.rpg-slot{border:2px dashed var(--line);border-radius:12px;padding:6px;text-align:center;font-size:12.5px;background:#fffdf7;min-height:70px}
+.rpg-slot.on{border-style:solid;border-color:#e6c25a;background:#fff6da}
+.rpg-slot .em{display:block;font-size:26px}
+.rpg-ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.rpg-tbl{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}
+.rpg-tbl td{border-bottom:1px dashed var(--line);padding:5px 4px}
+.rpg-tbl td:last-child{text-align:right;font:16px var(--display)}
+@media (max-width:640px),(max-height:520px){#bChar .xpb{width:40px}.rpg-slots{grid-template-columns:repeat(3,1fr)}.rpg-stat{grid-template-columns:26px 54px 36px 1fr auto}}
+`;
+  document.head.appendChild(css);
+  const modal = document.createElement('div');
+  modal.id = 'rpgModal'; modal.className = 'modal'; modal.hidden = true;
+  modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true');
+  modal.innerHTML = '<div class="sheet" id="rpgSheet"></div>';
+  document.body.appendChild(modal);
+  const feed = document.createElement('div'); feed.id = 'xpFeed'; feed.setAttribute('aria-live', 'polite');
+
+  let view = null, tab = 'c', pickJob = null;   // view: create | char | bag
+  const isOpen = () => !modal.hidden;
+  GE.mod('busy', () => (isOpen() ? true : null));
+  function open(v, t) {
+    if (!W()) return;
+    if (v !== 'create' && !RPGChar.char) v = 'create';
+    view = v; if (t) tab = t;
+    render(); modal.hidden = false; W().setPaused(true);
+    modal.setAttribute('aria-label', v === 'bag' ? '가방' : v === 'create' ? '캐릭터 만들기' : '캐릭터');
+  }
+  function close() {
+    if (view === 'create' && !RPGChar.char) return;   // 캐릭터를 만들어야 시작할 수 있어요
+    modal.hidden = true; view = null; W().setPaused(false); W().focusGame();
+  }
+
+  // ---------------------------------------------------------------- 윗줄 버튼
+  function mountHud() {
+    const tools = $('#tools'); if (!tools || $('#bChar')) return;
+    const bc = document.createElement('button'); bc.className = 'btn'; bc.id = 'bChar'; bc.title = '캐릭터 (C)';
+    const bb = document.createElement('button'); bb.className = 'btn'; bb.id = 'bBag'; bb.title = '가방 (I)'; bb.innerHTML = '🎒<span class="lbl"> 가방</span>';
+    tools.prepend(bb); tools.prepend(bc);
+    bc.onclick = () => open('char', 'c'); bb.onclick = () => open('bag');
+    $('#hud').appendChild(feed);
+    hud();
+  }
+  function hud() {
+    const b = $('#bChar'); if (!b) return;
+    const c = RPGChar.char, j = RPGChar.job();
+    if (!c) { b.innerHTML = '👤<span class="lbl"> 캐릭터</span>'; b.classList.remove('free'); return; }
+    const pct = c.level >= RPG_MAX_LEVEL ? 100 : Math.min(100, (c.xp / rpgXpNeed(c.level)) * 100);
+    b.innerHTML = `<span>${j.icon}</span><span class="lv">Lv.${c.level}</span><span class="xpb" aria-label="경험치 ${Math.round(pct)}%"><i style="width:${pct.toFixed(1)}%"></i></span>`;
+    b.classList.toggle('free', c.free > 0);
+    b.title = `${c.name} · ${j.name} · 경험치 ${c.xp}/${rpgXpNeed(c.level)}${c.free ? ` · 올릴 능력치 ${c.free}점` : ''} (C)`;
+  }
+
+  // ---------------------------------------------------------------- 그리기
+  function render() {
+    const sh = $('#rpgSheet');
+    sh.innerHTML = view === 'create' ? createHTML() : view === 'bag' ? bagHTML() : charHTML();
+    if (view === 'create') { const inp = $('#rpgName'); if (inp && !inp.value) inp.value = ''; }
+  }
+  const closeBtn = () => `<button class="btn close" data-close aria-label="닫기">✕</button>`;
+
+  function createHTML() {
+    const jobs = RPG_JOBS.map((j) => `<button class="rpg-job ${pickJob === j.id ? 'on' : ''}" data-job="${j.id}" aria-pressed="${pickJob === j.id}">
+      <span class="em">${j.icon}</span><b>${esc(j.name)}</b><small>${esc(j.d)}</small>
+      <span class="perk">✨ <b style="font-size:14px">${esc(j.perk.name)}</b> · ${esc(j.perk.d)}</span>
+      <small>${RPG_STATS.map((s) => `${s.icon}${j.base[s.id]}`).join(' ')}</small></button>`).join('');
+    return `<h2>🧭 국제지리탐사대에 오신 것을 환영해요</h2>
+      <p>세계 곳곳에서 기후 이상, 환경 파괴, 자연재해, 자원 부족 문제가 일어나고 있어요. 신입 탐험가로서 세계를 누비며 지리 지식으로 문제를 해결해 주세요.</p>
+      <h3>탐험가 이름</h3><input class="rpg-name" id="rpgName" maxlength="12" placeholder="이름(12자까지)" autocomplete="off">
+      <h3>직업 고르기</h3><div class="rpg-jobs">${jobs}</div>
+      <p style="font-size:13.5px;color:var(--muted)">직업마다 처음 능력치와 특수 능력이 달라요. 레벨이 오르면 직업의 주 능력치가 자라고, 남는 점수는 원하는 능력치에 줄 수 있어요.</p>
+      <div class="actions" style="justify-content:center"><button class="btn primary" data-create ${pickJob ? '' : 'disabled'}>탐사 시작</button></div>`;
+  }
+
+  function charHTML() {
+    const c = RPGChar.char, j = RPGChar.job(), need = rpgXpNeed(c.level), max = c.level >= RPG_MAX_LEVEL;
+    const nA = Object.keys(c.achievements).length;
+    const tabs = [['c', '👤 캐릭터'], ['a', `🏆 업적 ${nA}/${RPG_ACHIEVEMENTS.length}`], ['r', '🗒️ 탐험 기록'], ['s', '💾 저장']];
+    let h = `${closeBtn()}<div class="rpg-head"><span class="big">${j.icon}</span><div><span class="nm">${esc(c.name)}</span><span class="tt">${esc(c.title)}</span><br>
+      ${esc(j.name)} · <b>Lv.${c.level}</b> · 경험치 ${max ? '최고 레벨' : `${c.xp.toLocaleString('ko-KR')} / ${need.toLocaleString('ko-KR')}`} <small style="color:var(--muted)">(누적 ${c.totalXp.toLocaleString('ko-KR')})</small></div></div>
+      <div class="rpg-xp"><i style="width:${max ? 100 : Math.min(100, (c.xp / need) * 100).toFixed(1)}%"></i></div>
+      <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
+    if (tab === 'a') {
+      h += `<p>업적을 달성하면 경험치와 <b>칭호</b>를 받아요.</p><div class="rpg-ach">` + RPG_ACHIEVEMENTS.map((a) => {
+        const got = c.achievements[a.id];
+        return `<div class="rpg-card ${got ? '' : 'no'}"><div class="top"><span class="em">${got ? a.icon : '🔒'}</span><b>${esc(a.name)}</b></div>${esc(a.d)}${a.title ? `<span class="geo">칭호 「${esc(a.title)}」</span>` : ''}${got ? `<small style="color:var(--muted)">${got} 달성</small>` : ''}</div>`;
+      }).join('') + `</div>`;
+    } else if (tab === 'r') {
+      const s = RPGChar.summary(), M = RPG.data.log.marks, contNames = { asia: '아시아', europe: '유럽', africa: '아프리카', namerica: '북아메리카', samerica: '남아메리카', oceania: '오세아니아', antarctica: '남극' };
+      const rows = [['🏳️ 방문한 나라', s.countries], ['🌡️ 지나간 기후', `${s.climates} / 14`], ['🌍 밟은 대륙', `${s.continents} / 7`], ['⛰️ 지나간 지형', s.geos], ['🌊 항해한 바다', s.oceans], ['✈️ 내린 공항', s.airports], ['🃏 기후 카드', `${s.cards} / ${CLIMATE_CARDS.length}`], ['🏛️ 랜드마크', `${s.landmarks} / ${HUMAN_LANDMARKS.length}`]];
+      const lines = [['equator', '적도'], ['tropicN', '북회귀선'], ['tropicS', '남회귀선'], ['arcticN', '북극권'], ['arcticS', '남극권']];
+      h += `<table class="rpg-tbl">${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
+        <h3>건넌 위도선</h3><div class="rpg-chips">${lines.map(([k, n]) => `<span class="btn ${M[k] ? 'on' : ''}" style="cursor:default">${M[k] ? '✅' : '⬜'} ${n}</span>`).join('')}</div>
+        <h3>밟은 대륙</h3><div class="rpg-chips">${Object.entries(contNames).map(([k, n]) => `<span class="btn ${RPG.data.log.continents[k] ? 'on' : ''}" style="cursor:default">${n}</span>`).join('')}</div>`;
+    } else if (tab === 's') {
+      h += `<p>진행 상황은 이 브라우저에 <b>자동으로 저장</b>돼요(위치는 20초마다, 경험치·아이템·업적은 바로). 다른 컴퓨터에서 이어 하려면 기록을 파일로 내보낸 뒤 그 컴퓨터에서 불러오세요.</p>
+        <div class="actions"><button class="btn" data-export>📤 기록 내보내기</button><button class="btn" data-import>📥 기록 불러오기</button><input type="file" id="rpgFile" accept=".json,application/json" hidden></div>
+        <p style="font-size:13px;color:var(--muted)">지구본 탐험대(globe.html)의 기록은 처음 한 번 읽어 오기만 하고 고치지 않아요.</p>`;
+    } else {
+      h += `<h3>✨ 특수 능력 · ${esc(j.perk.name)}</h3><p>${esc(j.perk.d)}</p>
+        <h3>능력치 ${c.free ? `<span class="tt" style="font-size:14px">올릴 점수 ${c.free}점</span>` : ''}</h3><div class="rpg-stats">` +
+        RPG_STATS.map((s) => `<div class="rpg-stat"><span class="ic">${s.icon}</span><b>${s.name}</b><span class="v">${c.stats[s.id] || 0}</span><span>${esc(s.d)}</span>${c.free ? `<button class="btn" data-spend="${s.id}" aria-label="${s.name} 올리기">＋</button>` : '<span></span>'}</div>`).join('') +
+        `</div><h3>칭호</h3><div class="rpg-chips">${c.titles.map((t) => `<button class="btn ${t === c.title ? 'on' : ''}" data-title="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+    }
+    return h;
+  }
+
+  function bagHTML() {
+    const inv = RPGInv.inv;
+    let h = `${closeBtn()}<h2>🎒 가방</h2><p>기후와 지형에 맞는 장비를 갖추면 험한 곳도 탐험할 수 있어요. 장비 효과는 <b>생존 시스템</b>과 함께 켜져요.</p>
+      <h3>장비 칸</h3><div class="rpg-slots">` + RPG_SLOTS.map((s) => {
+      const id = inv.equip[s.id], it = id && RPGInv.ITEM[id];
+      return `<div class="rpg-slot ${it ? 'on' : ''}"><span class="em">${it ? it.icon : s.icon}</span><b>${s.name}</b><br>${it ? esc(it.name) : '<span style="color:var(--muted)">비어 있음</span>'}</div>`;
+    }).join('') + `</div><h3>가진 것 · 모을 것</h3><div class="rpg-grid">`;
+    const items = [...RPG_ITEMS].sort((a, b) => (RPGInv.has(b.id) - RPGInv.has(a.id)));
+    for (const it of items) {
+      const n = RPGInv.count(it.id), eq = RPGInv.isEquipped(it.id);
+      if (!n) { h += `<div class="rpg-card no"><div class="top"><span class="em">❔</span><b>${esc(it.name)}</b></div>${it.env ? `<span class="env">${esc(it.env)}</span>` : ''}<span class="geo">${howToGet(it.id)}</span></div>`; continue; }
+      const acts = it.slot ? (eq ? `<button class="btn" data-unequip="${it.slot}">빼기</button>` : `<button class="btn" data-equip="${it.id}">${RPG_SLOTS.find((s) => s.id === it.slot).name} 칸에 끼우기</button>`)
+        : it.use ? `<button class="btn" data-use="${it.id}" ${GE.has('rpg:use') ? '' : 'disabled title="생존 시스템과 함께 쓸 수 있어요"'}>사용</button>` : '';
+      h += `<div class="rpg-card ${eq ? 'eq' : ''}"><div class="top"><span class="em">${it.icon}</span><b>${esc(it.name)}</b><span class="n">${it.stack ? '×' + n : eq ? '착용 중' : ''}</span></div>
+        ${it.env ? `<span class="env">🌍 ${esc(it.env)}</span>` : ''}<div>${esc(it.d)}</div><span class="geo">📘 관련 개념: ${esc(it.geo)}</span><div class="acts">${acts}</div></div>`;
+    }
+    return h + `</div>`;
+  }
+  function howToGet(id) {
+    for (const [lv, ids] of Object.entries(RPG_LEVEL_ITEMS)) if (ids.includes(id)) return `레벨 ${lv}이 되면 받아요`;
+    const cards = Object.entries(RPG_CARD_ITEMS).filter(([, v]) => v === id).map(([k]) => k);
+    if (cards.length) return `기후 카드 ${cards.join('·')}를 얻으면 받아요`;
+    return '탐험하며 찾아보세요';
+  }
+
+  // ---------------------------------------------------------------- 누르기
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) return close();
+    const t = e.target.closest('button'); if (!t) return;
+    const d = t.dataset;
+    if (t.hasAttribute('data-close')) return close();
+    if (d.job) { pickJob = d.job; const nm = $('#rpgName') ? $('#rpgName').value : ''; render(); $('#rpgName').value = nm; return; }
+    if (t.hasAttribute('data-create')) {
+      if (!pickJob) return;
+      RPGChar.create($('#rpgName').value, pickJob);
+      const c = RPGChar.char, j = RPGChar.job();
+      modal.hidden = true; view = null; W().setPaused(false); W().focusGame();
+      W().toast(`${j.icon} ${W().esc(j.name)} <b>${W().esc(c.name)}</b>, 탐사 시작!`, '🎒 탐사대 지급품(나침반·지도·비상 식량·구급상자)을 가방에 넣었어요 · C 캐릭터 · I 가방', 'disc');
+      return;
+    }
+    if (d.tab) { tab = d.tab; render(); return; }
+    if (d.spend) { RPGChar.spend(d.spend); render(); return; }
+    if (d.title) { RPGChar.setTitle(d.title); render(); return; }
+    if (d.equip) { RPGInv.equip(d.equip); render(); return; }
+    if (d.unequip) { RPGInv.unequip(d.unequip); render(); return; }
+    if (d.use) { RPGInv.use(d.use); render(); return; }
+    if (t.hasAttribute('data-export')) return exportSave();
+    if (t.hasAttribute('data-import')) return $('#rpgFile').click();
+  });
+  modal.addEventListener('change', (e) => { if (e.target.id === 'rpgFile' && e.target.files[0]) importSave(e.target.files[0]); });
+  modal.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'rpgName' && pickJob) $('#rpgSheet [data-create]').click(); });
+  GE.on('escape', () => { if (isOpen()) close(); });
+  addEventListener('keydown', (e) => {
+    if (!W() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isOpen()) { if ((e.key === 'c' || e.key === 'C') && view === 'char') close(); else if ((e.key === 'i' || e.key === 'I') && view === 'bag') close(); return; }
+    if (W().uiBusy() || $('#hud').hidden) return;
+    if (e.code === 'KeyC') open('char', 'c');
+    if (e.code === 'KeyI') open('bag');
+  });
+
+  // ---------------------------------------------------------------- 기록 내보내기·불러오기
+  function exportSave() {
+    const blob = new Blob([JSON.stringify({ game: 'WORLD EXPLORER', v: RPG.VERSION, exported: new Date().toISOString(), save: W().save() }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    const c = RPGChar.char; a.download = `world-explorer-${(c && c.name) || 'save'}-${RPG.today()}.json`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    W().toast('📤 기록을 파일로 내보냈어요', a.download);
+  }
+  function importSave(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const o = JSON.parse(rd.result);
+        if (!o || o.game !== 'WORLD EXPLORER' || !o.save || typeof o.save !== 'object') throw new Error('WORLD EXPLORER 기록 파일이 아니에요');
+        const c = o.save.rpg && o.save.rpg.char;
+        if (!confirm(`이 기록을 불러올까요?${c ? `\n${c.name} · Lv.${c.level}` : ''}\n지금 이 브라우저의 기록은 덮어써져요.`)) return;
+        localStorage.setItem(W().saveKey, JSON.stringify(o.save));
+        location.reload();
+      } catch (err) { W().toast('📥 불러오지 못했어요', W().esc(err.message || String(err))); }
+    };
+    rd.readAsText(file);
+  }
+
+  // ---------------------------------------------------------------- 알림
+  function pill(text, sub) {
+    const el = document.createElement('div'); el.className = 'xpp'; el.innerHTML = `${text}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+    feed.appendChild(el); while (feed.children.length > 4) feed.firstChild.remove();
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 550); }, 2600);
+  }
+  RPG.on('xp', (e) => pill(`+${e.n.toLocaleString('ko-KR')} XP`, e.why));
+  RPG.on('level', (e) => {
+    W().toast(`⭐ 레벨 ${e.level} 달성!`, '능력치가 자랐고, 올릴 점수 1점을 받았어요 · 👤 캐릭터 창(C)에서 올려요', 'disc');
+    W().confetti(); W().sfx.mission();
+  });
+  RPG.on('achieve', (a) => { W().toast(`🏆 업적 달성! ${a.icon} <b>${esc(a.name)}</b>`, a.title ? `칭호 「${esc(a.title)}」를 얻었어요` : esc(a.d), 'disc'); });
+  RPG.on('item', (e) => {
+    if (e.why === '탐사대 지급품') return;
+    const it = RPGInv.ITEM[e.id];
+    W().toast(`🎒 ${it.icon} <b>${esc(it.name)}</b>${e.n > 1 ? ` ×${e.n}` : ''} 획득`, `${esc(e.why)}${it.env ? ` · ${esc(it.env)}에서 쓰여요` : ''}`);
+  });
+  RPG.on('mark', (e) => pill('🌐 ' + e.why));
+  RPG.on('change', () => { hud(); if (isOpen() && view !== 'create') render(); });
+
+  // ---------------------------------------------------------------- 시작
+  RPG.on('ready', () => mountHud());
+  GE.on('start', () => { mountHud(); if (!RPGChar.char) open('create'); });
+
+  return { open, close, isOpen, render, exportSave, get view() { return view; } };
 })();
 
 </script>
