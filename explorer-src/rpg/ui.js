@@ -138,7 +138,7 @@ const RPGUI = window.RPGUI = (() => {
       }).join('') + `</div>`;
     } else if (tab === 'r') {
       const s = RPGChar.summary(), M = RPG.data.log.marks, contNames = { asia: '아시아', europe: '유럽', africa: '아프리카', namerica: '북아메리카', samerica: '남아메리카', oceania: '오세아니아', antarctica: '남극' };
-      const rows = [['🏳️ 방문한 나라', s.countries], ['🌡️ 지나간 기후', `${s.climates} / 14`], ['🌍 밟은 대륙', `${s.continents} / 7`], ['⛰️ 지나간 지형', s.geos], ['🌊 항해한 바다', s.oceans], ['✈️ 내린 공항', s.airports], ['🃏 기후 카드', `${s.cards} / ${CLIMATE_CARDS.length}`], ['🏛️ 랜드마크', `${s.landmarks} / ${HUMAN_LANDMARKS.length}`]];
+      const rows = [['🏳️ 방문한 나라', s.countries], ['🌡️ 지나간 기후', `${s.climates} / 14`], ['🌍 밟은 대륙', `${s.continents} / 7`], ['⛰️ 지나간 지형', s.geos], ['🌊 항해한 바다', s.oceans], ['✈️ 내린 공항', s.airports], ['🃏 기후 카드', `${s.cards} / ${CLIMATE_CARDS.length}`], ['🏛️ 랜드마크', `${s.landmarks} / ${HUMAN_LANDMARKS.length}`], ['📚 도감 기록(8종 합계)', s.codex]];
       const lines = [['equator', '적도'], ['tropicN', '북회귀선'], ['tropicS', '남회귀선'], ['arcticN', '북극권'], ['arcticS', '남극권']];
       h += `<table class="rpg-tbl">${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
         <h3>건넌 위도선</h3><div class="rpg-chips">${lines.map(([k, n]) => `<span class="btn ${M[k] ? 'on' : ''}" style="cursor:default">${M[k] ? '✅' : '⬜'} ${n}</span>`).join('')}</div>

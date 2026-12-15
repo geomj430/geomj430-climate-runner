@@ -6,6 +6,7 @@
 //       takeoff({from, to}) · land({ap}) · arrive({name}) · escape
 // 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로) · busy() → true면 단축키를 막아요
 //       mission(목적지 이름) → {title, hint}면 아래 안내 패널을 그 글로 채워요
+//       bookTabs() → [{k, name}] 도감에 더할 탭 · bookTab(k) → 그 탭의 HTML · 소식 bookClick(data-cx 단추의 dataset)
 const GE = window.GE = window.GE || (() => {
   const ls = {}, mods = {};
   const safe = (f, a, b, c) => { try { return f(a, b, c); } catch (e) { console.error(e); return undefined; } };
@@ -3372,7 +3373,9 @@ function cardGraphHTML(c) {
 let bookTab = 'c', bookCard = null;
 function openBook(tab) {
   if (tab) { bookTab = tab; bookCard = null; } paused = true;
-  const tabs = [['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
+  const extra = (GE.has('bookTabs') && GE.first('bookTabs')) || [];   // RPG 도감이 더하는 탭 [{k, name}]
+  if (bookTab !== 'c' && bookTab !== 'l' && bookTab !== 'i' && !extra.some((x) => x.k === bookTab)) bookTab = 'c';
+  const tabs = [['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ...extra.map((x) => [x.k, x.name]), ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   const gc = bookTab === 'c' && bookCard && save.cards[bookCard] && CLIMATE_CARDS.find((c) => c.id === bookCard);
@@ -3396,6 +3399,8 @@ function openBook(tab) {
         : `<div class="stamp lmk"><span class="em">❔</span><b>???</b><br>${esc(lm.country)}</div>`;
     }
     html += `</div>`;
+  } else if (bookTab !== 'i') {
+    html += GE.first('bookTab', bookTab) || '';
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
       <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
@@ -3411,6 +3416,7 @@ $('#book').addEventListener('click', (e) => {
   if (e.target === $('#book') || (t && t.hasAttribute('data-close'))) { $('#book').hidden = true; paused = false; canvas.focus({ preventScroll: true }); return; }
   if (!t) return;
   if (t.dataset.tab) openBook(t.dataset.tab);
+  if (t.dataset.cx != null) { GE.emit('bookClick', { ...t.dataset }); openBook(); }
   if (t.dataset.graph) { bookCard = t.dataset.graph; openBook(); $('#bookSheet').scrollTop = 0; }
   if (t.hasAttribute('data-back')) { const id = bookCard; bookCard = null; openBook(); $(`#bookSheet [data-graph="${id}"]`)?.scrollIntoView({ block: 'center' }); }
   if (t.hasAttribute('data-resetall') && confirm('저장된 위치와 설정을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
@@ -4123,6 +4129,7 @@ function startFromMyLocation() {
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
 window.__game = { player, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+let countryStatsCache = null;
 // 공개 API: RPG 시스템은 이것으로만 엔진에 닿아요(엔진 안쪽 변수는 직접 건드리지 않아요)
 const World = window.World = {
   THREE, scene, R, KM, DEG, conf: CONF, saveKey: SAVE_KEY,
@@ -4140,6 +4147,25 @@ const World = window.World = {
   setWaypoint: (lat, lon, name) => setWaypoint(llDir(lat, lon, new THREE.Vector3()), name), clearWaypoint: () => { waypoint = null; pin.visible = false; renderMission(); },
   waypoint: () => (waypoint ? { name: waypoint.name, lat: dirLat(waypoint.dir), lon: dirLon(waypoint.dir) } : null), renderMission: () => renderMission(),
   volcanoes: GEO_VOLCANOES, player, globeView: () => globeView,
+  openBook: (tab) => openBook(tab), bookOpen: () => !$('#book').hidden,
+  // 나라별 통계(0.25° 격자에서 계산, 처음 부를 때 한 번): {나라 이름: {area(km²), climates: {기후: km²}, maxElev(m), maxAt: [lat, lon], lat, lon(가운데)}}
+  countryStats: () => countryStatsCache || (countryStatsCache = (() => {
+    const out = {}, side = 111.2 / 4;
+    for (let y = 0; y < WH; y++) {
+      const lat = 90 - (y + 0.5) / 4, a = side * side * Math.cos(lat * DEG);
+      for (let x = 0; x < WW; x++) {
+        const ci = y * WW + x, c = CT[ci]; if (!c) continue;
+        const nm = countryKo(c); if (!nm) continue;
+        const o = out[nm] || (out[nm] = { area: 0, climates: {}, maxElev: -1, maxAt: null, sl: 0, sx: 0, sy: 0 });
+        const lon = -180 + (x + 0.5) / 4, k = climateOfCell(ci, lat);
+        o.area += a; if (k) o.climates[k] = (o.climates[k] || 0) + a;
+        const e = ELEV[ci] * 25; if (e > o.maxElev) { o.maxElev = e; o.maxAt = [lat, lon]; }
+        o.sl += a * lat; o.sx += a * Math.cos(lon * DEG); o.sy += a * Math.sin(lon * DEG);
+      }
+    }
+    for (const o of Object.values(out)) { o.lat = o.sl / o.area; o.lon = Math.atan2(o.sy, o.sx) / DEG; delete o.sl; delete o.sx; delete o.sy; }
+    return out;
+  })()),
   setPaused: (v) => { paused = !!v; },
   // 저장: RPG 기록은 save.rpg 에 두면 위치·카드와 함께 이 페이지 저장 칸에 저장돼요
   save: () => save, persist,

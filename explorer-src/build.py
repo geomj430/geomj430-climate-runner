@@ -25,7 +25,7 @@ def three_js():
     return open(cache, encoding='utf-8').read()
 
 # RPG 파일. 이 순서대로 이어 붙여요
-RPG_FILES = ['data.js', 'quests-data.js', 'core.js', 'character.js', 'inventory.js', 'quest.js', 'npc.js', 'dialogue.js', 'ui.js']
+RPG_FILES = ['data.js', 'quests-data.js', 'codex-data.js', 'core.js', 'character.js', 'inventory.js', 'quest.js', 'npc.js', 'dialogue.js', 'codex.js', 'ui.js']
 CONF = {'saveKey': 'world-explorer-v1', 'importKey': 'globe-explorer-v1', 'title': 'WORLD EXPLORER'}
 
 def main():

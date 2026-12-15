@@ -8,7 +8,7 @@
 // 페이지마다 아래를 확인하고, 하나라도 틀리면 종료 코드 1로 끝나요.
 //   콘솔 오류 없음 · 시작 화면 → 탐험 시작 · 위치 판정(나라·기후·고도) · 걷기와 배 전환 · 기후 카드와 랜드마크 발견
 //   · 비행기 여행 · 저장 뒤 새로 고침 · 도감 열기 · 프레임 속도
-//   WORLD EXPLORER는 여기에 더해 2단계(캐릭터·가방·저장)와 3단계(NPC·대화·퀘스트 다섯 개를 처음부터 끝까지)를 확인해요
+//   WORLD EXPLORER는 여기에 더해 2단계(캐릭터·가방·저장)와 3단계(NPC·대화·퀘스트 다섯 개를 처음부터 끝까지), 4단계(도감 8종)를 확인해요
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright-core');
@@ -327,21 +327,52 @@ async function runPage(browser, file, base) {
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     ok(await page.evaluate(() => document.querySelector('#qModal').hidden && !World.paused()), 'Esc로 닫으면 게임 다시 움직임');
 
+    // ---- 4단계: 세계지리 도감 8종
+    await page.keyboard.press('KeyJ'); await page.waitForTimeout(400);
+    const tabs = await page.evaluate(() => [...document.querySelectorAll('#bookSheet .tabs button')].map((b) => b.dataset.tab));
+    ok(tabs.join(',') === 'c,l,xgeo,xnat,xcul,xres,xeco,xcity,i', `J 도감 탭 9개(기후 카드·랜드마크 + 지형·국가·문화·자원·생태·도시 + 정보): ${tabs.join(',')}`);
+    const qc = await page.evaluate(() => ['c_tuareg', 'c_oasis', 'c_terrace', 'r_rice', 'e_rain', 'e_alpine', 'u_dhaka'].filter((id) => !RPG.data.codex[id]));
+    ok(qc.length === 0, `퀘스트·대화·방문으로 채워진 도감 항목(투아레그·오아시스·계단식 논·쌀·열대 우림·고산 식생·다카)${qc.length ? ' 빠짐: ' + qc.join(',') : ''}`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const cx0 = await xpNow();
+    await tp(25.32, 83.0, 300);
+    const hindu = await page.waitForFunction(() => !!RPG.data.codex.c_hindu, null, { timeout: 20000 }).then(() => true).catch(() => false);
+    ok(hindu && (await xpNow()) > cx0, `바라나시에 가면 문화 도감 '힌두교와 갠지스강' 기록, +${(await xpNow()) - cx0} XP`);
+    await page.keyboard.press('KeyJ'); await page.waitForTimeout(300);
+    await page.click('[data-tab="xcul"]'); await page.waitForTimeout(300);
+    const cul = await page.evaluate(() => ({ got: document.querySelectorAll('#bookSheet [data-cx^="open:cul:"]').length, locked: document.querySelectorAll('#bookSheet .rpg-card.no').length }));
+    await shot('14-codex-culture');
+    await page.click('[data-cx="open:cul:c_hindu"]'); await page.waitForTimeout(300);
+    const det = await page.evaluate(() => ({ h: document.querySelector('#bookSheet h2:not(:first-of-type)') ? '' : '', t: [...document.querySelectorAll('#bookSheet h2')].map((e) => e.textContent).join('|'), c: /지리 개념/.test(document.querySelector('#bookSheet').textContent) }));
+    ok(cul.got >= 5 && cul.locked >= 1 && /힌두교/.test(det.t) && det.c, `문화 도감: 기록 ${cul.got}개·잠김 ${cul.locked}개, 항목을 누르면 설명과 지리 개념: ${det.t}`);
+    await page.click('[data-cx="back:cul"]'); await page.waitForTimeout(200);
+    await page.click('[data-tab="xnat"]'); await page.waitForTimeout(300);
+    await page.click('[data-cx="open:nat:브라질"]'); await page.waitForTimeout(300);
+    const nat = await page.evaluate(() => ({ t: document.querySelector('#bookSheet').textContent, st: World.countryStats()['브라질'] }));
+    ok(/브라질/.test(nat.t) && /Aw/.test(nat.t) && nat.st.area > 8.0e6 && nat.st.area < 9.0e6, `국가 도감 브라질: 넓이 약 ${Math.round(nat.st.area / 1e4) / 100}백만 km²(실제 약 851만), 기후 구성 표시`);
+    await shot('15-codex-nation');
+    await page.click('[data-tab="xgeo"]'); await page.waitForTimeout(300);
+    const geo = await page.evaluate(() => ({ n: document.querySelectorAll('#bookSheet [data-cx^="open:geo:"]').length, c: RPGCodex.counts().geo, logged: Object.keys(RPG.data.log.geos).length }));
+    ok(geo.n === geo.c[0] && geo.n >= 1 && geo.c[1] === 199, `지형 도감: 지나간 지형 ${geo.n}/${geo.c[1]} (탐험 기록 ${geo.logged}개에서)`);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    const ach4 = await page.evaluate(() => ({ s: RPGChar.summary(), a: RPGChar.char.achievements }));
+    ok(ach4.s.codexCats === 8 && ach4.a.codex8, `도감 8가지 모두 기록 → 업적 '여덟 갈래 지식' (합계 ${ach4.s.codex}개)`);
+
     // ---- 새로 고침 뒤 퀘스트 기록 유지, v2 기록 옮기기(migrate)
     await page.reload(); await page.waitForSelector('#start:not([hidden])', { timeout: 180000 });
-    const kept = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('world-explorer-v1')).rpg; return { v: r.v, done: Object.values(r.quest.list).filter((q) => q.s === 'done').length, met: Object.keys(r.quest.met).length }; });
-    ok(kept.v === 3 && kept.done === 5 && kept.met === 11, `새로 고침 뒤 퀘스트 기록 유지: ${JSON.stringify(kept)}`);
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('world-explorer-v1')); s.rpg.v = 2; delete s.rpg.quest; localStorage.setItem('world-explorer-v1', JSON.stringify(s)); });
+    const kept = await page.evaluate(() => { const r = JSON.parse(localStorage.getItem('world-explorer-v1')).rpg; return { v: r.v, done: Object.values(r.quest.list).filter((q) => q.s === 'done').length, met: Object.keys(r.quest.met).length, codex: Object.keys(r.codex).length }; });
+    ok(kept.v === 4 && kept.done === 5 && kept.met === 11 && kept.codex >= 8, `새로 고침 뒤 퀘스트·도감 기록 유지: ${JSON.stringify(kept)}`);
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('world-explorer-v1')); s.rpg.v = 2; delete s.rpg.quest; delete s.rpg.codex; localStorage.setItem('world-explorer-v1', JSON.stringify(s)); });
     await page.reload(); await page.waitForSelector('#start:not([hidden])', { timeout: 180000 });
-    const mig = await page.evaluate(() => ({ v: RPG.data.v, q: RPG.data.quest, c: RPG.data.char && RPG.data.char.name }));
-    ok(mig.v === 3 && mig.q && typeof mig.q.list === 'object' && mig.c === '테스트', `v2 기록 → v3로 옮김(캐릭터 그대로, 퀘스트 칸 새로 만듦)`);
+    const mig = await page.evaluate(() => ({ v: RPG.data.v, q: RPG.data.quest, cx: RPG.data.codex && typeof RPG.data.codex === 'object', c: RPG.data.char && RPG.data.char.name }));
+    ok(mig.v === 4 && mig.q && typeof mig.q.list === 'object' && mig.cx && mig.c === '테스트', `v2 기록 → v4로 옮김(캐릭터 그대로, 퀘스트·도감 칸 새로 만듦)`);
   }
 
   if (isExplorer) {
     const ex = await page.evaluate(() => ({ world: !!window.World, rpg: !!window.RPG, ge: !!window.GE, s: JSON.parse(localStorage.getItem('world-explorer-v1') || '{}'), old: localStorage.getItem('globe-explorer-v1') }));
     ok(ex.world && ex.rpg && ex.ge, 'World API·RPG·GE 준비됨');
     ok(!!(ex.s.cards && ex.s.cards.Cfa && ex.s.lms && ex.s.lms.tajmahal), '지구본 탐험대 기록(카드 Cfa, 타지마할) 읽어 옴');
-    ok(ex.s.rpg && ex.s.rpg.v === 3, `RPG 기록 칸 만들어짐 (v${ex.s.rpg && ex.s.rpg.v})`);
+    ok(ex.s.rpg && ex.s.rpg.v === 4, `RPG 기록 칸 만들어짐 (v${ex.s.rpg && ex.s.rpg.v})`);
     const nc = Object.keys(ex.s.cards || {}).length, nl = Object.keys(ex.s.lms || {}).length;
     ok(ex.s.rpg && ex.s.rpg.log.cards === nc && ex.s.rpg.log.landmarks === nl, `RPG 발견 기록: 카드 ${ex.s.rpg && ex.s.rpg.log.cards}/${nc}, 랜드마크 ${ex.s.rpg && ex.s.rpg.log.landmarks}/${nl}`);
     ok(ex.s.rpg && ex.s.rpg.log.countries['브라질'] && ex.s.rpg.log.climates.Af, '나라·기후 첫 방문 기록(브라질, Af)');

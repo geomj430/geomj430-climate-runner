@@ -67,7 +67,8 @@ const RPGChar = window.RPGChar = (() => {
       oceans: Object.keys(L.oceans).length, cards: L.cards, landmarks: L.landmarks, airports: Object.keys(L.airports).length,
       continents: conts.length, continents6: conts.filter((k) => k !== 'antarctica').length, level: c ? c.level : 0,
       equator: !!L.marks.equator, polar: !!(L.marks.arcticN || L.marks.arcticS),
-      quests: Object.values(d.quest.list).filter((q) => q.s === 'done').length, met: Object.keys(d.quest.met).length };
+      quests: Object.values(d.quest.list).filter((q) => q.s === 'done').length, met: Object.keys(d.quest.met).length,
+      ...(() => { const x = window.RPGCodex ? RPGCodex.summary() : { total: 0, cats: 0, curated: false }; return { codex: x.total, codexCats: x.cats, codexAll: x.curated }; })() };
   }
   function checkAchievements() {
     const c = C(); if (!c) return;
