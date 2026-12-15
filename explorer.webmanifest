@@ -1,0 +1,16 @@
+{
+  "name": "WORLD EXPLORER",
+  "short_name": "WORLD EXPLORER",
+  "description": "실제 지구를 탐험하며 지리 지식으로 문제를 해결하는 세계지리 오픈 월드 RPG",
+  "lang": "ko",
+  "start_url": "./explorer.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#b9d9ec",
+  "theme_color": "#86bde3",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

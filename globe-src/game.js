@@ -1,4 +1,22 @@
 'use strict';
+// ---------------------------------------------------------------- 연결 지점 (WORLD EXPLORER RPG가 여기에 붙어요)
+// GE.on(이름, 함수)로 게임 소식을 듣고, GE.mod(이름, 함수)로 이동 속도·날씨 같은 값을 조절해요.
+// 붙은 것이 없으면(globe.html) 아무 일도 하지 않아서 지구본 탐험대는 예전과 똑같이 동작해요.
+// 소식: ready(World) · start · tick(dt) · here(here) · enter({kind, value, prev}) · card({id}) · landmark({id})
+//       takeoff({from, to}) · land({ap}) · arrive({name})
+// 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로)
+const GE = window.GE = window.GE || (() => {
+  const ls = {}, mods = {};
+  const safe = (f, a, b, c) => { try { return f(a, b, c); } catch (e) { console.error(e); return undefined; } };
+  return {
+    on(t, f) { (ls[t] = ls[t] || []).push(f); },
+    emit(t, d) { const l = ls[t]; if (l) for (const f of l) safe(f, d); },
+    mod(t, f) { (mods[t] = mods[t] || []).push(f); },
+    has(t) { return !!(mods[t] && mods[t].length); },
+    mul(t, a) { let k = 1; const l = mods[t]; if (l) for (const f of l) { const v = safe(f, a); if (typeof v === 'number' && isFinite(v)) k *= v; } return k; },
+    first(t, a, b, c) { const l = mods[t]; if (l) for (const f of l) { const v = safe(f, a, b, c); if (v != null) return v; } return null; },
+  };
+})();
 (async function () {
 const $ = (s) => document.querySelector(s);
 const loadMsg = (t) => { const el = $('#loadMsg'); if (el) el.textContent = t; };
@@ -15,10 +33,17 @@ const LOW = IS_TOUCH || Math.min(innerWidth, innerHeight) < 600;
 if (IS_TOUCH) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- 저장
-const SAVE_KEY = 'globe-explorer-v1';
+// 페이지마다 저장 칸을 따로 써요: globe.html = globe-explorer-v1, explorer.html = GAME_CONF.saveKey.
+// GAME_CONF.importKey가 있으면 처음 한 번 그 칸의 기록(위치·카드·랜드마크·설정)을 읽어 와요. 읽기만 하고 고치지 않아요
+const CONF = (typeof window.GAME_CONF === 'object' && window.GAME_CONF) || {};
+const SAVE_KEY = CONF.saveKey || 'globe-explorer-v1';
 const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, cards: {}, lms: {}, fx: null, fxManual: false });
 let save = blankSave();
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') save = Object.assign(blankSave(), s); } catch (e) {}
+try {
+  let s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+  if (!s && CONF.importKey) { s = JSON.parse(localStorage.getItem(CONF.importKey) || 'null'); if (s && typeof s === 'object') s.importedFrom = CONF.importKey; }
+  if (s && typeof s === 'object') save = Object.assign(blankSave(), s);
+} catch (e) {}
 let saveTimer = 0;
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 
@@ -2847,7 +2872,7 @@ function checkDiscover() {
     if (save.cards[c.id] || g.userData.dir.dot(P) < Math.cos(1.8 / R)) continue;
     save.cards[c.id] = today(); persist(); g.visible = false;
     burst(g.userData.spin.getWorldPosition(new THREE.Vector3()), g.userData.dir, new THREE.Color(CLIMATE[c.id].color));
-    sfx.mission();
+    sfx.mission(); GE.emit('card', { id: c.id });
     toast(`🃏 기후 카드 발견! <b>${esc(c.id)} ${esc(kname(c.id))}</b>`, `${esc(c.city)}(${esc(c.country)}) · 도감에 기록했어요 (${Object.keys(save.cards).length}/${CLIMATE_CARDS.length})`, 'disc');
   }
   for (const g of lmGroups) {
@@ -2856,7 +2881,7 @@ function checkDiscover() {
     save.lms[lm.id] = today(); persist(); g.userData.pop = 0; g.scale.setScalar(0.001);
     const up = g.position.clone().normalize();
     burst(g.position.clone().addScaledVector(up, g.userData.h * 0.6), up, new THREE.Color('#ffd257'));
-    sfx.right();
+    sfx.right(); GE.emit('landmark', { id: lm.id });
     toast(`✨ 새 랜드마크 발견! <b>${lmIconHTML(lm.id)} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})`, 'disc');
   }
 }
@@ -3095,6 +3120,15 @@ function updateHere() {
   else wTarget = amt;
   updateSeasonHud();
   updateMusic();
+  hereEvents();
+}
+// 나라·기후·지형·바다가 바뀌면 알려 줘요(비행 중에는 빼요)
+const hereLast = { country: null, climate: null, geo: null, ocean: null };
+function hereEvents() {
+  GE.emit('here', here);
+  if (flight) return;
+  const now = { country: here.country || '', climate: here.code || '', geo: typeof here.geo === 'string' ? here.geo : (here.geo && here.geo.text) || '', ocean: here.ocean || '' };
+  for (const k of Object.keys(now)) if (now[k] !== hereLast[k]) { const prev = hereLast[k]; hereLast[k] = now[k]; if (now[k]) GE.emit('enter', { kind: k, value: now[k], prev }); }
 }
 // ---------------------------------------------------------------- 계절 (빛·날씨·계절 창·학습 포인트)
 const MON_SEASON = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여름', '여름', '가을', '가을', '가을', '겨울'];
@@ -3136,6 +3170,8 @@ function seasonLight() {
 }
 // 계절에 맞는 날씨(비·눈·모래바람·안개)
 function weatherFor(code, lat = here.lat, lon = here.lon) {
+  const ov = GE.has('weather') && GE.first('weather', code, lat, lon);
+  if (ov) return ov;
   if (!code) return ['none', 0];
   const s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), dry = s.dryW + s.dryS;
   switch (code) {
@@ -3265,7 +3301,7 @@ function renderMission() {
   else { $('#mTitle').textContent = '🧭 자유 탐험'; $('#mHint').textContent = '미니맵이나 🌍 지구본에서 누른 곳이 목적지가 돼요'; }
 }
 function checkArrival() {
-  if (waypoint && waypoint.dir.dot(P) > Math.cos(2.0 / R)) { toast(`📍 목적지 도착: ${esc(waypoint.name)}`); waypoint = null; pin.visible = false; renderMission(); }
+  if (waypoint && waypoint.dir.dot(P) > Math.cos(2.0 / R)) { const name = waypoint.name; toast(`📍 목적지 도착: ${esc(name)}`); waypoint = null; pin.visible = false; renderMission(); GE.emit('arrive', { name }); }
 }
 function setWaypoint(dir, name) {
   waypoint = { dir: dir.clone().normalize(), name };
@@ -3591,7 +3627,7 @@ function startFlight(id) {
   waypoint = null; pin.visible = false; $('#bFly').hidden = true;
   jet.visible = true; body.visible = false; boat.visible = false; jet.rotation.set(0, 0, 0);
   vy = 0; curSpd = 0; grounded = true; mode = 'walk';
-  renderMission(); sfx.takeoff(); updateMusic(true);
+  renderMission(); sfx.takeoff(); updateMusic(true); GE.emit('takeoff', { from: flight.from, to: flight.to });
   toast(`🛫 ${esc(to.userData.ap.name)}으로 출발!`, `${kmStr(flight.km)} · 미니맵의 주황 점선이 비행 경로예요`);
 }
 function flyStep(dt) {
@@ -3619,7 +3655,7 @@ function landFlight() {
   alt = groundAt(P); camAlt = alt; vy = 0; grounded = true; camF.copy(F);
   nearAp = landedAp = g; $('#bFly').hidden = false;
   save.pos = { p: P.toArray(), f: F.toArray() }; persist();
-  updateHere(); renderMission(); sfx.chime();
+  updateHere(); renderMission(); sfx.chime(); GE.emit('land', { ap });
   toast(`🛬 ${esc(ap.name)} 도착!`, `${esc(ap.city)} · ${esc(ap.country)} · 다른 공항으로 가려면 ✈️ 비행기 타기를 눌러요`);
 }
 function toggleGlobe() {
@@ -3692,6 +3728,7 @@ function step(dt) {
     const slope = (Math.max(0, hDir(ahead)) - Math.max(0, gRaw)) / 0.8;
     speed *= clamp(1 - Math.max(0, slope) * 0.5, 0.5, 1);
   }
+  if (GE.has('speed')) speed *= clamp(GE.mul('speed', mode), 0, 3);
   curSpd += ((mag > 0.08 ? mag : 0) * speed - curSpd) * Math.min(1, dt * 6);
   if (curSpd > 0.02) {
     const a = (curSpd * dt) / R;
@@ -3855,6 +3892,7 @@ function loop() {
     zoomHoldT += rdt; if (zoomHoldT > 0.25) zoomSmooth(zoomHold, rdt);
   } else zoomHoldLast = 0;
   step(dt);
+  GE.emit('tick', dt);
   updateCamera(dt);
   updateWorld(dt);
   const now = performance.now();
@@ -4058,7 +4096,7 @@ $('#bStart').onclick = () => {
   checkOrient();
   canvas.focus({ preventScroll: true });
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (save.sound) actx.resume(); } catch (e) {}
-  updateHere(); startMusic();
+  updateHere(); startMusic(); GE.emit('start');
   if (hasProgress) toast('다시 만나서 반가워요! 🧭', IS_TOUCH ? '왼쪽 아래를 눌러 움직여요' : 'W·A·S·D 또는 방향키로 움직여요');
   else startFromMyLocation();
 };
@@ -4082,6 +4120,26 @@ function startFromMyLocation() {
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
 window.__game = { player, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+// 공개 API: RPG 시스템은 이것으로만 엔진에 닿아요(엔진 안쪽 변수는 직접 건드리지 않아요)
+const World = window.World = {
+  THREE, scene, R, KM, DEG, conf: CONF, saveKey: SAVE_KEY,
+  // 조회
+  climateAt, climateName: kname, climateInfo: (id) => CLIMATE[id] || null, elevMeters,
+  countryAt: (lat, lon) => countryKo(CT[cell(lat, lon)]),
+  isWater: (lat, lon) => terrainH(lat, lon) < -0.05 || !!straitAt(lat, lon),
+  riverNear, geoNameAt, oceanName, seaAt, sunInfo, localSeason, month: () => SEA.m,
+  here: () => here, mode: () => mode, flight: () => flight, paused: () => paused,
+  pos: () => ({ lat: dirLat(P), lon: dirLon(P) }),
+  distKm: (lat1, lon1, lat2, lon2) => { const a = llDir(lat1, lon1, new THREE.Vector3()), b = llDir(lat2, lon2, new THREE.Vector3()); return Math.acos(clamp(a.dot(b), -1, 1)) * 6371; },
+  // 그리기·알림
+  llDir: (lat, lon) => llDir(lat, lon, new THREE.Vector3()), placeOnGlobe, toon, makeTag, burst, toast, esc, sfx, tone,
+  setWaypoint: (lat, lon, name) => setWaypoint(llDir(lat, lon, new THREE.Vector3()), name), clearWaypoint: () => { waypoint = null; pin.visible = false; renderMission(); },
+  setPaused: (v) => { paused = !!v; },
+  // 저장: RPG 기록은 save.rpg 에 두면 위치·카드와 함께 이 페이지 저장 칸에 저장돼요
+  save: () => save, persist,
+};
+window.__game.World = World;
+GE.emit('ready', World);
 loop();
 })().catch((e) => {
   console.error(e);
