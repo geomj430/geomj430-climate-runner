@@ -166,11 +166,12 @@ const RPGUI = window.RPGUI = (() => {
     const items = [...RPG_ITEMS].sort((a, b) => (RPGInv.has(b.id) - RPGInv.has(a.id)));
     for (const it of items) {
       const n = RPGInv.count(it.id), eq = RPGInv.isEquipped(it.id);
+      if (!n && it.quest) continue;   // 퀘스트 물건은 가지고 있을 때만 보여요
       if (!n) { h += `<div class="rpg-card no"><div class="top"><span class="em">❔</span><b>${esc(it.name)}</b></div>${it.env ? `<span class="env">${esc(it.env)}</span>` : ''}<span class="geo">${howToGet(it.id)}</span></div>`; continue; }
       const acts = it.slot ? (eq ? `<button class="btn" data-unequip="${it.slot}">빼기</button>` : `<button class="btn" data-equip="${it.id}">${RPG_SLOTS.find((s) => s.id === it.slot).name} 칸에 끼우기</button>`)
         : it.use ? `<button class="btn" data-use="${it.id}" ${GE.has('rpg:use') ? '' : 'disabled title="생존 시스템과 함께 쓸 수 있어요"'}>사용</button>` : '';
       h += `<div class="rpg-card ${eq ? 'eq' : ''}"><div class="top"><span class="em">${it.icon}</span><b>${esc(it.name)}</b><span class="n">${it.stack ? '×' + n : eq ? '착용 중' : ''}</span></div>
-        ${it.env ? `<span class="env">🌍 ${esc(it.env)}</span>` : ''}<div>${esc(it.d)}</div><span class="geo">📘 관련 개념: ${esc(it.geo)}</span><div class="acts">${acts}</div></div>`;
+        ${it.env ? `<span class="env">🌍 ${esc(it.env)}</span>` : ''}${it.quest ? '<span class="env" style="background:#fff0c2">📜 퀘스트 물건</span>' : ''}<div>${esc(it.d)}</div><span class="geo">📘 관련 개념: ${esc(it.geo)}</span><div class="acts">${acts}</div></div>`;
     }
     return h + `</div>`;
   }

@@ -5,6 +5,7 @@
 // 소식: ready(World) · start · tick(dt) · here(here) · enter({kind, value, prev}) · card({id}) · landmark({id})
 //       takeoff({from, to}) · land({ap}) · arrive({name}) · escape
 // 조절: speed(mode) → 곱할 수 · weather(code, lat, lon) → [종류, 세기] 또는 null(그대로) · busy() → true면 단축키를 막아요
+//       mission(목적지 이름) → {title, hint}면 아래 안내 패널을 그 글로 채워요
 const GE = window.GE = window.GE || (() => {
   const ls = {}, mods = {};
   const safe = (f, a, b, c) => { try { return f(a, b, c); } catch (e) { console.error(e); return undefined; } };
@@ -3297,6 +3298,8 @@ $('#sPlay').onclick = () => {
 function renderMission() {
   if (flight) { $('#mTitle').textContent = `✈️ ${flight.from ? flight.from.city + ' → ' : ''}${flight.to.city}`; $('#mHint').textContent = '비행 중 · 아래로 지나가는 바다와 기후를 살펴보세요'; return; }
   if (nearAp && !waypoint) { $('#mTitle').textContent = `✈️ ${nearAp.userData.ap.name}`; $('#mHint').textContent = '✈️ 비행기 타기 버튼을 누르면 다른 대륙의 공항으로 날아가요'; return; }
+  const qm = GE.has('mission') && GE.first('mission', waypoint && waypoint.name);   // 퀘스트가 안내 패널을 쓸 때 {title, hint}
+  if (qm) { $('#mTitle').textContent = qm.title; $('#mHint').textContent = qm.hint || ''; return; }
   if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
   else { $('#mTitle').textContent = '🧭 자유 탐험'; $('#mHint').textContent = '미니맵이나 🌍 지구본에서 누른 곳이 목적지가 돼요'; }
 }
@@ -4135,6 +4138,8 @@ const World = window.World = {
   llDir: (lat, lon) => llDir(lat, lon, new THREE.Vector3()), placeOnGlobe, toon, makeTag, burst, toast, esc, sfx, tone, confetti,
   uiBusy: () => isTyping(), focusGame: () => canvas.focus({ preventScroll: true }),
   setWaypoint: (lat, lon, name) => setWaypoint(llDir(lat, lon, new THREE.Vector3()), name), clearWaypoint: () => { waypoint = null; pin.visible = false; renderMission(); },
+  waypoint: () => (waypoint ? { name: waypoint.name, lat: dirLat(waypoint.dir), lon: dirLon(waypoint.dir) } : null), renderMission: () => renderMission(),
+  volcanoes: GEO_VOLCANOES, player, globeView: () => globeView,
   setPaused: (v) => { paused = !!v; },
   // 저장: RPG 기록은 save.rpg 에 두면 위치·카드와 함께 이 페이지 저장 칸에 저장돼요
   save: () => save, persist,
