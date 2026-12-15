@@ -106,6 +106,7 @@ body.touch.playing #joy{display:block}
 @media (max-height:520px){#seaPanel{max-height:calc(100vh - 64px);width:min(350px,calc(100vw - 24px))} #sFig{width:116px} #sNote p{font-size:12.5px}}
 /* 휴대폰: 계절 창을 열면 같은 자리의 작은 지도·확대 버튼은 잠깐 숨겨요 */
 body.touch:has(#seaPanel:not([hidden])) #miniWrap, body.touch:has(#seaPanel:not([hidden])) #zoom{display:none}
+body.hintUnder #hint{visibility:hidden}
 
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(18,24,48,.55);display:grid;place-items:center;padding:16px;z-index:20}
@@ -4298,6 +4299,7 @@ function updateSeason(dt) {
 function toggleSeason(open = $('#seaPanel').hidden) {
   $('#seaPanel').hidden = !open; $('#bSea').classList.toggle('on', open);
   if (open) updateSeasonHud(true);
+  layoutHud();
 }
 $('#bSea').onclick = () => toggleSeason();
 $('#sClose').onclick = () => toggleSeason(false);
@@ -4678,6 +4680,7 @@ function toggleGlobe() {
   globeView = !globeView; $('#bGlobe').classList.toggle('on', globeView);
   if (globeView) { orbitDir.copy(P); globeUp.set(0, 1, 0).addScaledVector(P, -P.y); if (globeUp.lengthSq() < 1e-4) globeUp.copy(F); globeUp.normalize(); $('#hint').textContent = '끌어서 돌리기 · 누르면 그곳을 목적지로 · 🌍 버튼으로 돌아가기'; }
   else $('#hint').textContent = '';
+  layoutHud();
 }
 $('#bGlobe').onclick = toggleGlobe;
 $('#bBook').onclick = () => openBook();
@@ -5102,11 +5105,76 @@ function checkOrient() {
   else if (!need && rotatePaused) { rotatePaused = false; if ($('#book').hidden) paused = false; }
 }
 addEventListener('resize', checkOrient);
+
+// ---------------------------------------------------------------- 화면 배치(겹침 막기)
+// 위치 안내창(왼쪽 위)과 버튼 줄(오른쪽 위)은 버튼 수·글자 길이·화면 크기에 따라 폭이 달라져요.
+// 실제 크기를 재서 안내창 폭을 남는 자리만큼으로 줄이고, 그래도 좁으면 버튼을 두 줄로 접어요.
+// 터치 화면의 작은 지도, 알림, 계절 창도 버튼·아래쪽 조작 버튼과 겹치지 않게 자리를 잡아요.
+let hudLayoutQueued = false;
+function layoutHud() {
+  if (hudLayoutQueued) return;
+  hudLayoutQueued = true;
+  requestAnimationFrame(() => { hudLayoutQueued = false; doLayoutHud(); });
+}
+function doLayoutHud() {
+  const hud = $('#hud'); if (hud.hidden) return;
+  const loc = $('#loc'), bar = $('#topbar'), tools = $('#tools'), sea = $('#seaPanel');
+  const W = innerWidth, H = innerHeight, GAP = 10;
+  const rect = (el) => el.getBoundingClientRect();
+  const shown = (el) => { if (!el || el.hidden) return false; const r = rect(el); return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== 'none'; };
+  loc.style.width = ''; tools.style.maxWidth = ''; bar.style.top = '';
+  const stacked = matchMedia('(max-width:640px) and (orientation:portrait)').matches;
+  if (stacked) {
+    // 세로로 좁은 화면: 버튼 줄을 안내창 바로 아래에 놓아요
+    bar.style.top = Math.round(rect(loc).bottom + 8) + 'px';
+  } else {
+    const L = rect(loc).left, barR = rect(bar).right;
+    const minLoc = W < 700 ? 240 : W < 1000 ? 330 : 400;
+    let toolsL = rect(tools).left;
+    if (toolsL - GAP - L < minLoc) {
+      // 안내창 자리가 너무 좁으면 버튼을 여러 줄로 접어요
+      tools.style.maxWidth = Math.max(120, barR - L - GAP - minLoc) + 'px';
+      toolsL = rect(tools).left;
+    }
+    let right = toolsL;
+    // 계절 창이 열려 있으면 안내창이 그 창 밑으로 들어가지 않게 창 왼쪽까지만
+    if (!sea.hidden) { const sl = rect(sea).left; if (sl - GAP - L >= minLoc) right = Math.min(right, sl); }
+    loc.style.width = Math.round(Math.max(160, Math.min(860, right - GAP - L))) + 'px';
+  }
+  const top = Math.max(rect(loc).bottom, rect(tools).bottom);
+  // 알림은 안내창·버튼 아래로
+  $('#toasts').style.top = Math.round(top + 8) + 'px';
+  // 터치 화면의 작은 지도는 버튼 줄 바로 아래(오른쪽 위)
+  if (document.body.classList.contains('touch')) $('#miniWrap').style.top = Math.round(rect(tools).bottom + 8) + 'px';
+  // 계절 창: 아래쪽 조작 버튼·자유 탐험 표시·안내 글자에 닿기 전까지만 키우고, 넘치면 창 안에서 스크롤
+  document.body.classList.remove('hintUnder');
+  sea.style.maxHeight = ''; sea.style.marginTop = '';
+  if (!sea.hidden) {
+    // 그래도 안내창과 겹치면 계절 창을 안내창 아래로 내려요
+    const lr = rect(loc), sr0 = rect(sea);
+    if (lr.right > sr0.left && lr.bottom + 8 > sr0.top) sea.style.marginTop = Math.ceil(lr.bottom + 8 - sr0.top) + 'px';
+    const fit = () => {
+      const sr = rect(sea); let lim = H - 10;
+      for (const id of ['#touch', '#mission', '#zoom', '#hint']) {
+        const el = $(id); if (!shown(el) || (id === '#hint' && !el.textContent)) continue;
+        const r = rect(el);
+        if (r.left < sr.right && r.right > sr.left && r.top > sr.top) lim = Math.min(lim, r.top - 8);
+      }
+      return Math.floor(lim - sr.top);
+    };
+    let mh = fit();
+    // 안내 글자 때문에 창이 너무 작아지면 계절 창이 열린 동안만 안내 글자를 숨겨요
+    if (mh < 240 && $('#hint').textContent) { document.body.classList.add('hintUnder'); mh = fit(); }
+    sea.style.maxHeight = Math.max(120, mh) + 'px';
+  }
+}
+addEventListener('resize', layoutHud);
+if (window.ResizeObserver) { const ro = new ResizeObserver(doLayoutHud); for (const id of ['#loc', '#tools', '#mission', '#touch', '#hint', '#seaPanel']) ro.observe($(id)); }
 addEventListener('orientationchange', () => setTimeout(checkOrient, 150));
 canvas.addEventListener('pointerdown', () => { if (started && IS_TOUCH && !(document.fullscreenElement || document.webkitFullscreenElement)) goLandscape(); });
 $('#bStart').onclick = () => {
   goLandscape(); started = true;
-  $('#start').hidden = true; $('#hud').hidden = false; paused = false; document.body.classList.add('playing');
+  $('#start').hidden = true; $('#hud').hidden = false; paused = false; document.body.classList.add('playing'); layoutHud();
   checkOrient();
   canvas.focus({ preventScroll: true });
   try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (save.sound) actx.resume(); } catch (e) {}
