@@ -3,6 +3,8 @@
 
 필요: globe-src/three.min.js (three@0.159.0, npm 패키지의 build/three.min.js)
       없으면 npm 레지스트리에서 내려받아요.
+      globe-src/gltf-loader.js (three@0.159.0 의 GLTFLoader 를 전역 THREE 에 붙여 묶은 파일)
+      globe-src/character/student.glb (주인공 캐릭터, character/build_student.py 로 블렌더에서 만들어요)
 """
 import base64, io, json, os, sys, tarfile, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,12 +28,14 @@ def main():
     meta = json.load(open(os.path.join(HERE, 'meta.json'), encoding='utf-8'))
     lc = base64.b64encode(open(os.path.join(HERE, 'landcover.png'), 'rb').read()).decode()
     rivers = open(os.path.join(HERE, 'rivers.json'), encoding='utf-8').read()
-    data = f'const WORLD_PNG="data:image/png;base64,{png}";\nconst LANDCOVER_PNG="data:image/png;base64,{lc}";\nconst WORLD_META={json.dumps(meta, ensure_ascii=False)};\nconst RIVERS={rivers};'
+    glb = base64.b64encode(open(os.path.join(HERE, 'character', 'student.glb'), 'rb').read()).decode()
+    data = f'const WORLD_PNG="data:image/png;base64,{png}";\nconst LANDCOVER_PNG="data:image/png;base64,{lc}";\nconst WORLD_META={json.dumps(meta, ensure_ascii=False)};\nconst RIVERS={rivers};\nconst STUDENT_GLB="{glb}";'
     content = open(os.path.join(HERE, 'content.js'), encoding='utf-8').read()
     game = open(os.path.join(HERE, 'game.js'), encoding='utf-8').read()
     music = open(os.path.join(HERE, 'music.js'), encoding='utf-8').read()
     three = three_js()
-    for name, body in (('THREE', three), ('DATA', data), ('MUSIC', music), ('CONTENT', content), ('GAME', game)):
+    gltf = open(os.path.join(HERE, 'gltf-loader.js'), encoding='utf-8').read()
+    for name, body in (('THREE', three), ('GLTF', gltf), ('DATA', data), ('MUSIC', music), ('CONTENT', content), ('GAME', game)):
         assert '</script' not in body.lower(), name
         tpl = tpl.replace(f'<script>/*{name}*/</script>', f'<script>\n{body}\n</script>', 1)
     out = os.path.join(ROOT, 'globe.html')
