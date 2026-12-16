@@ -918,7 +918,7 @@ const HUMAN_LANDMARKS = [
   {id:"robben", name:"로벤섬", country:"남아프리카 공화국", lat:-33.8076, lon:18.3712, yaw:0, island:1},
   {id:"liberty", name:"자유의 여신상", country:"미국", lat:40.6892, lon:-74.0445, yaw:0, island:1},
   {id:"goldengate", name:"금문교", country:"미국", lat:37.8199, lon:-122.4783, rr:0.5, yaw:0, water:1},
-  {id:"whitehouse", name:"백악관", country:"미국", lat:38.8977, lon:-77.0365, rr:0.55, yaw:0},
+  {id:"rushmore", name:"러시모어산 큰 바위 얼굴", country:"미국", lat:43.8791, lon:-103.4591, rr:0.6, yaw:40},
   {id:"frontenac", name:"샤토 프롱트낙 호텔", country:"캐나다", lat:46.8122, lon:-71.2054, rr:0.5, yaw:0},
   {id:"totem", name:"스탠리 공원 토템폴", country:"캐나다", lat:49.30, lon:-123.14, rr:0.55, yaw:60, lift:1},
   {id:"chichen", name:"치첸이트사", country:"멕시코", lat:20.6843, lon:-88.5678, rr:0.55, yaw:45},
@@ -964,7 +964,7 @@ const LM_ICONS = {
   robben:[["f","M0 22Q3 15.8 12 15.8Q21 15.8 24 22ZM10.5 16L11.2 6.2H12.8L13.5 16ZM10.8 4.2h2.4v2h-2.4ZM10.4 4.3L12 2.6L13.6 4.3Z"],["h","M11 9h2v1.2h-2ZM11 12.2h2v1.2h-2ZM11.3 4.7h1.4v1h-1.4Z"],["f","M2 6.2h7v0.5h-7ZM15 6.2h7v0.5h-7Z"]],
   liberty:[["f","M7 22L8 15.2H16L17 22ZM7.4 14.4h9.2v0.9h-9.2ZM9.6 14.4Q8.8 10.2 10.4 8.2H13.6Q15.2 10.2 14.4 14.4ZM10.65 6.6a1.35 1.35 0 1 1 2.7 0a1.35 1.35 0 1 1 -2.7 0ZM9.9 6L8.5 5.4L10.3 5.1ZM10.6 5.2L9.9 3.8L11.2 4.6ZM11.7 4.7L12 3.2L12.4 4.7ZM12.8 4.6L14.1 3.8L13.4 5.2ZM13.7 5.1L15.5 5.4L14.1 6ZM13 8.6L15.3 3.4L16.3 3.7L14.4 9.1ZM14.8 3.5L16.7 4L17.1 2.2Q16.4 .4 15.4 1.9ZM8.6 9.4L9.9 9.2L10.3 12.6L9 12.8Z"],["h","M10.8 21V18.6a1.2 1.2 0 0 1 2.4 0V21ZM9.6 17h0.8v0.8h-0.8ZM13.6 17h0.8v0.8h-0.8Z"]],
   goldengate:[["f","M0 15h24v1.5h-24ZM5 3.8h2v15.2h-2ZM17 3.8h2v15.2h-2ZM0 9.6Q3.5 13.5 6 4.6L6.2 5.6Q4 14.6 0 10.6ZM6 4.6Q12 15 18 4.6L17.8 5.6Q12 16.2 6.2 5.6ZM18 4.6Q20.5 13.5 24 9.6V10.6Q20 14.6 17.8 5.6ZM8 9.7h0.3v5.3h-0.3ZM10 12h0.3v3h-0.3ZM12 12.7h0.3v2.3h-0.3ZM14 12h0.3v3h-0.3ZM16 9.7h0.3v5.3h-0.3ZM2 11.3h0.3v3.7h-0.3ZM3.8 9h0.3v6h-0.3ZM20 9h0.3v6h-0.3ZM21.9 11.3h0.3v3.7h-0.3Z"],["h","M5.5 6h1v2.4h-1ZM5.5 10h1v3.4h-1ZM17.5 6h1v2.4h-1ZM17.5 10h1v3.4h-1Z"],["f","M0 20.5h3v0.5h-3ZM5 21.4h4v0.5h-4ZM14 20.6h4v0.5h-4ZM20 21.4h4v0.5h-4Z"]],
-  whitehouse:[["f","M1 11h22v11h-22ZM0.5 10h23v1.2h-23ZM7.8 9.2L12 6.4L16.2 9.2ZM7.8 9.2h8.4v1.4h-8.4ZM11.8 1.5h0.4v5h-0.4ZM12.2 1.5h2.8v1.6h-2.8Z"],["h","M8.6 11.8h1.1v9.2h-1.1ZM10.6 11.8h1.1v9.2h-1.1ZM12.6 11.8h1.1v9.2h-1.1ZM14.6 11.8h1.1v9.2h-1.1ZM2.2 12.8h1.3v1.8h-1.3ZM2.2 17h1.3v1.8h-1.3ZM4.6 12.8h1.3v1.8h-1.3ZM4.6 17h1.3v1.8h-1.3ZM17.4 12.8h1.3v1.8h-1.3ZM17.4 17h1.3v1.8h-1.3ZM19.8 12.8h1.3v1.8h-1.3ZM19.8 17h1.3v1.8h-1.3Z"]],
+  rushmore:[["f", "M0 22V13L1.2 9.5L2.6 8.6L3.8 4.6L6.2 3L8.6 3.6L10.4 2.6L12.6 3.4L14.6 3.6L16.8 3.8L19.4 3.4L21.6 6L22.8 8.2L24 11.5V22Z"], ["h", "M14.4 6.9L15.0 6.9L15.5 7.2L16.0 7.6L16.4 8.2L16.7 8.9L16.9 9.6L16.9 10.4L16.8 11.2L16.6 11.9L16.2 12.6L15.7 13.2L15.2 13.6L14.8 13.9L14.4 14.0L14.0 13.9L13.6 13.6L13.1 13.2L12.6 12.6L12.2 11.9L12.0 11.2L11.9 10.4L11.9 9.6L12.1 8.9L12.4 8.2L12.8 7.6L13.3 7.2L13.8 6.9Z"], ["f", "M14.4 7.4L14.8 7.5L15.3 7.7L15.6 8.1L16.0 8.5L16.2 9.1L16.3 9.7L16.4 10.4L16.3 11.1L16.1 11.7L15.7 12.3L15.4 12.7L15.0 13.1L14.7 13.3L14.4 13.4L14.1 13.3L13.8 13.1L13.4 12.7L13.1 12.3L12.7 11.7L12.5 11.1L12.4 10.4L12.5 9.7L12.6 9.1L12.8 8.5L13.2 8.1L13.5 7.7L14.0 7.5ZM13.16 12.2h2.48v9.8h-2.48Z"], ["h", "M13.45 10.04h0.9v0.5h-0.9ZM15.05 10.04h0.9v0.5h-0.9ZM15 10.55h0.32v0.96h-0.32Z"], ["h", "M9.8 5.3L10.4 5.4L11.0 5.7L11.5 6.2L12.0 6.8L12.3 7.5L12.5 8.3L12.6 9.2L12.4 10.1L12.1 10.9L11.7 11.6L11.2 12.2L10.7 12.7L10.2 13.0L9.8 13.1L9.4 13.0L8.9 12.7L8.4 12.2L7.9 11.6L7.5 10.9L7.2 10.1L7.1 9.2L7.1 8.3L7.3 7.5L7.6 6.8L8.1 6.2L8.6 5.7L9.2 5.4Z"], ["f", "M9.8 5.9L10.3 6.0L10.8 6.2L11.2 6.6L11.5 7.1L11.8 7.8L11.9 8.5L12.0 9.2L11.9 9.9L11.6 10.6L11.3 11.3L10.9 11.8L10.5 12.2L10.1 12.4L9.8 12.5L9.5 12.4L9.1 12.2L8.7 11.8L8.3 11.3L8.0 10.6L7.7 9.9L7.6 9.2L7.7 8.5L7.8 7.8L8.1 7.1L8.4 6.6L8.8 6.2L9.3 6.0ZM8.436 11.18h2.728v10.82h-2.728Z"], ["h", "M8.17 8.804h0.9v0.5h-0.9ZM9.93 8.804h0.9v0.5h-0.9ZM9.8 9.365h0.32v1.056h-0.32Z"], ["h", "M19.5 6.0L20.1 6.1L20.7 6.4L21.3 6.9L21.7 7.5L22.1 8.3L22.3 9.2L22.4 10.1L22.2 11.0L21.9 11.9L21.5 12.7L20.9 13.3L20.4 13.8L19.9 14.1L19.5 14.2L19.1 14.1L18.6 13.8L18.1 13.3L17.5 12.7L17.1 11.9L16.8 11.0L16.6 10.1L16.7 9.2L16.9 8.3L17.3 7.5L17.7 6.9L18.3 6.4L18.9 6.1Z"], ["f", "M19.5 6.5L20.0 6.6L20.5 6.9L20.9 7.3L21.3 7.9L21.6 8.5L21.7 9.3L21.8 10.1L21.7 10.9L21.4 11.7L21.0 12.3L20.6 12.9L20.2 13.3L19.8 13.6L19.5 13.7L19.2 13.6L18.8 13.3L18.4 12.9L18.0 12.3L17.6 11.7L17.3 10.9L17.2 10.1L17.3 9.3L17.4 8.5L17.7 7.9L18.1 7.3L18.5 6.9L19.0 6.6ZM18.074 12.26h2.852v9.74h-2.852Z"], ["h", "M17.83 9.668h0.9v0.5h-0.9ZM19.67 9.668h0.9v0.5h-0.9ZM19.5 10.28h0.32v1.152h-0.32Z"], ["h", "M4.8 5.9L5.5 6.1L6.1 6.4L6.7 6.9L7.2 7.6L7.5 8.4L7.8 9.3L7.8 10.2L7.7 11.1L7.4 12.0L6.9 12.8L6.3 13.5L5.8 14.0L5.3 14.3L4.8 14.4L4.3 14.3L3.8 14.0L3.3 13.5L2.7 12.8L2.2 12.0L1.9 11.1L1.8 10.2L1.8 9.3L2.1 8.4L2.4 7.6L2.9 6.9L3.5 6.4L4.1 6.1Z"], ["f", "M4.8 6.5L5.4 6.6L5.9 6.9L6.4 7.3L6.8 7.9L7.1 8.6L7.2 9.4L7.3 10.2L7.2 11.0L6.9 11.8L6.5 12.5L6.0 13.1L5.6 13.5L5.2 13.8L4.8 13.9L4.4 13.8L4.0 13.5L3.6 13.1L3.1 12.5L2.7 11.8L2.4 11.0L2.3 10.2L2.4 9.4L2.5 8.6L2.8 7.9L3.2 7.3L3.7 6.9L4.2 6.6ZM3.25 12.42h3.1v9.58h-3.1Z"], ["h", "M3.55 9.756h0.9v0.5h-0.9ZM5.55 9.756h0.9v0.5h-0.9ZM5.3 10.385h0.32v1.184h-0.32Z"]],
   frontenac:[["f","M1.5 13h21v9h-21ZM9.4 6.5h5.2v15.5h-5.2ZM8.9 6.6L12 .8L15.1 6.6ZM1 13.2L3.2 8.6H8.6L9.6 13.2ZM14.4 13.2L15.4 8.6H20.8L23 13.2ZM2 9L2.8 6.4L3.6 9ZM20.4 9L21.2 6.4L22 9ZM5.4 7.4h0.6v1.4h-0.6ZM18 7.4h0.6v1.4h-0.6Z"],["h","M2.8 14.6h1v1.6h-1ZM2.8 17.8h1v1.6h-1ZM5 14.6h1v1.6h-1ZM5 17.8h1v1.6h-1ZM7.2 14.6h1v1.6h-1ZM7.2 17.8h1v1.6h-1ZM15.8 14.6h1v1.6h-1ZM15.8 17.8h1v1.6h-1ZM18 14.6h1v1.6h-1ZM18 17.8h1v1.6h-1ZM20.2 14.6h1v1.6h-1ZM20.2 17.8h1v1.6h-1ZM11.5 8.5h1v1.6h-1ZM11.5 11.8h1v1.6h-1ZM10.9 22V19.5a1.1 1.1 0 0 1 2.2 0V22ZM4 10.4h0.7v1.2h-0.7ZM17.3 10.4h0.7v1.2h-0.7Z"]],
   totem:[["f","M9.6 7h4.8v14.2h-4.8ZM10.2 2.6h3.6v4.8h-3.6ZM11 1.4Q12 .3 13 1.4L12.6 2.8H11.4ZM13.6 4.2Q18 3 23.5 3.6L22.8 6L21.6 5.6L21 7.4L19.6 6.4L18.8 8.4L17.4 7.2L16.4 9L15.2 7.8L14 9ZM10.4 4.2Q6 3 .5 3.6L1.2 6L2.4 5.6L3 7.4L4.4 6.4L5.2 8.4L6.6 7.2L7.6 9L8.8 7.8L10 9ZM8.8 16.6a.8.8 0 1 1 1.6 0v.8h-1.6ZM13.6 16.6a.8.8 0 1 1 1.6 0v.8h-1.6ZM8 21h8v1h-8ZM0 21.6h24v.4h-24Z"],["h","M10.7 3.9h1v1h-1ZM12.3 3.9h1v1h-1ZM11.3 6L12.7 6L12 7.8ZM9.6 11.6h4.8v0.5h-4.8ZM9.6 16.4h4.8v0.5h-4.8ZM10.5 8.8h1.1v0.8h-1.1ZM12.4 8.8h1.1v0.8h-1.1ZM10.8 10.4h2.4v0.45h-2.4ZM10.5 13.1h1.1v0.8h-1.1ZM12.4 13.1h1.1v0.8h-1.1ZM10.8 15h2.4v0.45h-2.4ZM10.5 17.9h1.1v0.8h-1.1ZM12.4 17.9h1.1v0.8h-1.1ZM10.6 19.7h2.8v0.6h-2.8Z"]],
   chichen:[["f","M1.5 19h21v3h-21ZM3.6 16h16.8v3.2h-16.8ZM5.7 13h12.6v3.2h-12.6ZM7.8 10h8.4v3.2h-8.4ZM9.2 6.4h5.6v3.8h-5.6ZM8.8 5.6h6.4v1h-6.4Z"],["h","M10.2 10h0.5v12h-0.5ZM13.3 10h0.5v12h-0.5ZM11.3 7.6h1.4v2.6h-1.4ZM10.7 11h2.6v0.35h-2.6ZM10.7 12.5h2.6v0.35h-2.6ZM10.7 14h2.6v0.35h-2.6ZM10.7 15.5h2.6v0.35h-2.6ZM10.7 17h2.6v0.35h-2.6ZM10.7 18.5h2.6v0.35h-2.6ZM10.7 20h2.6v0.35h-2.6ZM1.5 18.8h21v0.4h-21ZM3.6 15.8h16.8v0.4h-16.8ZM5.7 12.8h12.6v0.4h-12.6Z"]],
@@ -3268,35 +3268,143 @@ const LMB = (() => {
         P(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.018, 4), red);
       }
     },
-    whitehouse(g) {
-      // 백악관 남쪽 정면: 흰 본관(창 두 줄, 위층 창은 삼각·아치 페디먼트), 지붕 난간과 굴뚝, 가운데 반원형 포르티코의
-      // 높은 기둥과 발코니, 양옆으로 둥글게 내려오는 쌍계단, 국기
-      const W = '#f7f6f1', WD = '#e3e1d8', WIN = '#5c6a78';
-      P(g, box(3.2, 0.04, 2.4), '#7cc35a', 0, 0.02, 0.3);
-      P(g, box(2.6, 0.3, 0.9), WD, 0, 0.17, 0); P(g, box(2.62, 0.04, 0.92), W, 0, 0.33, 0);
-      P(g, box(2.56, 0.55, 0.86), W, 0, 0.6, 0); P(g, box(2.62, 0.06, 0.92), WD, 0, 0.9, 0);
-      for (let i = 0; i < 23; i++) P(g, box(0.03, 0.08, 0.03), W, -1.28 + i * 0.1164, 0.97, 0.45); P(g, box(2.62, 0.02, 0.04), W, 0, 1.02, 0.45);
-      P(g, box(2.3, 0.15, 0.6), '#9aa0a6', 0, 1.0, -0.1);
-      for (const x of [-1.0, -0.55, 0.55, 1.0]) P(g, box(0.09, 0.18, 0.09), W, x, 1.12, -0.1);
-      for (let i = 0; i < 11; i++) { const x = -1.15 + i * 0.23; if (Math.abs(x) < 0.4) continue;
-        P(g, box(0.1, 0.13, 0.02), WIN, x, 0.18, 0.455); P(g, box(0.11, 0.2, 0.02), WIN, x, 0.6, 0.44);
-        P(g, i % 2 ? cyl(0.065, 0.065, 0.03, 10, 1) : T(new THREE.CylinderGeometry(0.075, 0.075, 0.03, 3), 0, 0, 0, 1, 0.45, 1, 0, 0, 0), WD, x, 0.75, 0.445, { r: [Math.PI / 2, 0, i % 2 ? 0 : Math.PI / 2] }); }
-      // 반원형 포르티코
-      const pz = 0.45;
-      P(g, cyl(0.42, 0.42, 0.3, 20, 1, false, -Math.PI / 2, Math.PI), WD, 0, 0.17, pz);
-      for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + (k + 0.5) * Math.PI / 6; P(g, cyl(0.03, 0.035, 0.55, 10), W, Math.sin(a) * 0.38, 0.6, pz + Math.cos(a) * 0.38); }
-      P(g, cyl(0.42, 0.42, 0.07, 20, 1, false, -Math.PI / 2, Math.PI), W, 0, 0.9, pz);
-      for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 10; P(g, box(0.02, 0.07, 0.02), W, Math.sin(a) * 0.4, 0.97, pz + Math.cos(a) * 0.4); }
-      P(g, box(0.5, 0.02, 0.04), '#2a2a2a', 0, 0.45, pz + 0.3); for (let x = -0.22; x <= 0.23; x += 0.06) P(g, box(0.01, 0.06, 0.01), '#2a2a2a', x, 0.42, pz + 0.3);
-      P(g, box(0.1, 0.2, 0.02), '#6a5a4a', 0, 0.12, pz + 0.43);
-      // 양옆 둥근 쌍계단
-      for (const sx of [-1, 1]) for (let k = 0; k < 9; k++) { const a = (k / 8) * Math.PI * 0.55, x = sx * (0.42 + Math.sin(a) * 0.3), z = pz + 0.35 - (1 - Math.cos(a)) * 0.05 + Math.sin(a) * 0.12; P(g, box(0.14, 0.04, 0.12), W, x, 0.04 + (8 - k) * 0.035, z, { r: [0, sx * a * 0.8, 0] }); }
-      // 국기
-      P(g, cyl(0.008, 0.008, 0.45, 4), '#cccccc', 0, 1.3, -0.1);
-      const cv = document.createElement('canvas'); cv.width = 76; cv.height = 40; const c = cv.getContext('2d');
-      for (let i = 0; i < 13; i++) { c.fillStyle = i % 2 ? '#ffffff' : '#b22234'; c.fillRect(0, i * 40 / 13, 76, 40 / 13 + 0.5); } c.fillStyle = '#3c3b6e'; c.fillRect(0, 0, 30, 21.5);
+    rushmore(g) {
+      // 러시모어산 국립 기념물: 블랙힐스 화강암 산의 남동쪽 절벽에 새긴 대통령 4명의 얼굴(왼쪽부터 워싱턴·제퍼슨·T. 루스벨트·링컨, 얼굴 높이 약 18m).
+      // 얼굴은 절벽 앞뒤 깊이를 촘촘한 격자로 깎아 새겼어요: 눈썹뼈, 움푹한 눈과 빛을 받는 눈동자 돌기, 콧대와 콧방울, 입술, 턱.
+      // 워싱턴은 가장 앞으로 나와 옷깃까지, 제퍼슨은 고개를 들고 물결 머리, 루스벨트는 안쪽 깊이 안경과 콧수염, 링컨은 턱수염과 홀쭉한 볼.
+      // 얼굴 아래엔 깎아 낸 돌 부스러기(테일러스) 비탈, 뒤로는 뾰족한 화강암 봉우리와 폰데로사 소나무 숲, 앞엔 전망대와 깃발의 길
+      const ga = (dx, dy, sx, sy) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
+      const smax = (a, b, k) => (a + b + Math.sqrt((a - b) * (a - b) + k * k)) / 2;
+      const ZC = 0.55; // 절벽 면(배경 바위)의 앞뒤 위치
+      const SIDE = (x) => -0.9 * Math.max(0, Math.abs(x) - 1.15) ** 1.3; // 절벽 양옆은 산덩이 쪽으로 둥글게 물러나요
+      // 얼굴: cx·cy 가운데, s 크기(얼굴 반폭), zo 절벽에서 나온 정도, yaw 고개 돌림, tilt 고개 듦
+      const HEADS = [
+        { k: 'W', cx: -0.98, cy: 1.27, s: 0.36, zo: 0.12, yaw: 0.10, tilt: 0.0 },
+        { k: 'J', cx: -0.36, cy: 1.43, s: 0.32, zo: 0.03, yaw: -0.16, tilt: 0.16 },
+        { k: 'R', cx: 0.17, cy: 1.36, s: 0.29, zo: -0.05, yaw: 0.10, tilt: 0.0 },
+        { k: 'L', cx: 0.84, cy: 1.26, s: 0.36, zo: 0.06, yaw: -0.14, tilt: 0.0 }
+      ];
+      const head = (X, Y, h) => {
+        const K = h.k, n = -h.yaw * 0.35; // 고개를 돌린 쪽으로 코가 조금 옮겨 가요
+        const jaw = Y < -0.15 ? Math.min(1, (-0.15 - Y) / 0.95) : 0;
+        const wx = (K === 'L' ? 0.8 : 0.84) - (K === 'L' ? 0.12 : 0.3) * jaw; // 링컨은 턱수염 때문에 턱이 덜 좁아져요
+        const E = (X / wx) ** 2 + ((Y - 0.06) / (K === 'L' ? 1.3 : 1.2)) ** 2;
+        let d = E < 1 ? 0.6 * Math.pow(1 - E, 0.42) : -(E - 1) * 0.45; // 가장자리는 둘레 바위로 이어져요
+        const m = Math.max(0, Math.min(1, (1 - E) * 3.5)); // 얼굴 안쪽에서만 이목구비를 새겨요
+        let f = 0;
+        f += (K === 'L' ? 0.13 : 0.1) * ga(X - n, Y - 0.34, 0.56, 0.075); // 눈썹뼈
+        for (const e of [-1, 1]) {
+          const ex = n + e * 0.3;
+          f -= 0.17 * ga(X - ex, Y - 0.17, 0.16, 0.1); // 눈구멍
+          f += 0.07 * ga(X - ex, Y - 0.16, 0.085, 0.06) + 0.045 * ga(X - ex, Y - 0.165, 0.026, 0.026); // 눈알과 눈동자 돌기
+          f += (K === 'L' ? -0.05 : 0.06) * ga(X - n - e * 0.46, Y + 0.12, 0.2, 0.26); // 광대(링컨은 홀쭉)
+          f += 0.05 * ga(X - n - e * 0.14, Y + 0.36, 0.07, 0.055); // 콧방울
+          f += 0.03 * ga(X - n - e * 0.7, Y - 0.05, 0.08, 0.22); // 귀 앞 턱관절
+        }
+        if (Y < 0.34 && Y > -0.42) { const t = (0.34 - Y) / 0.76; f += (0.06 + 0.2 * t) * Math.exp(-((X - n) ** 2) / (0.075 + 0.045 * t) ** 2); } // 콧대
+        f += 0.11 * ga(X - n, Y + 0.34, 0.11, 0.075); // 코끝
+        f -= 0.05 * ga(X - n, Y + 0.45, 0.22, 0.035); // 코 밑
+        if (K === 'R') {
+          f += 0.1 * ga(X - n, Y + 0.53, 0.3, 0.07) + 0.05 * ga(Math.abs(X - n) - 0.26, Y + 0.6, 0.08, 0.06); // 콧수염(양끝이 처져요)
+          for (const e of [-1, 1]) { const r = Math.hypot(X - n - e * 0.3, (Y - 0.17) * 1.15); f += 0.06 * Math.exp(-((r - 0.18) ** 2) / 0.022 ** 2); } // 안경테
+          f += 0.05 * ga(X - n, Y - 0.2, 0.08, 0.022); // 안경 다리(코 위)
+          f -= 0.05 * ga(X - n, Y + 0.66, 0.16, 0.025);
+        } else {
+          f += 0.045 * ga(X - n, Y + 0.55, 0.23, 0.05) - 0.07 * ga(X - n, Y + 0.63, 0.27, 0.022) + 0.05 * ga(X - n, Y + 0.71, 0.2, 0.05); // 윗입술·입·아랫입술
+          f -= 0.03 * ga(Math.abs(X - n) - 0.27, Y + 0.63, 0.05, 0.05); // 입꼬리
+        }
+        if (K !== 'L') f += 0.1 * ga(X - n, Y + 0.95, 0.27, 0.14); // 턱
+        if (K === 'L') {
+          // 턱수염: 콧수염 없이 턱선을 따라 덮고, 세로 결이 있어요
+          const bd = Math.max(0, Math.min(1, (-0.5 - Y) * 3)) * Math.exp(-((X - n) ** 2) / 0.55 ** 2);
+          f += bd * (0.14 + 0.018 * Math.sin(X * 55 + Y * 8) + 0.01 * Math.sin(X * 23 - Y * 30));
+          f += 0.06 * ga(X - n, Y + 0.68, 0.17, 0.045); // 아랫입술
+          f += 0.025 * ga(X - n - 0.62, Y + 0.25, 0.06, 0.06); // 사마귀
+        }
+        // 머리카락: 이마 위·옆 결
+        const hairBand = Math.max(0, Math.min(1, (Y - 0.55) * 4));
+        if (K === 'W') { for (const e of [-1, 1]) f += 0.1 * ga(X - e * 0.72, Y - 0.25, 0.13, 0.28) * (1 + 0.25 * Math.sin(Y * 40)); f += hairBand * 0.03 * Math.sin(X * 18); }
+        if (K === 'J') { f += 0.11 * ga(X + 0.7, Y - 0.2, 0.16, 0.35) * (1 + 0.3 * Math.sin(Y * 32 + X * 6)); f += hairBand * 0.035 * Math.sin(X * 14 + Y * 9); }
+        if (K === 'R') f += hairBand * 0.03 * Math.sin(X * 22 + 1);
+        if (K === 'L') { f += hairBand * 0.045 * Math.sin(X * 16 + Y * 12 + 0.5); for (const e of [-1, 1]) f += 0.07 * ga(X - e * 0.72, Y - 0.45, 0.12, 0.25); }
+        d += f * m + (h.yaw * X + h.tilt * Y) * 0.25 * m;
+        // 목과 어깨(옷깃)
+        // 목과 어깨(옷깃): 멀어질수록 깊이 들어가는 둥근 덩어리라 둘레 절벽에 턱을 만들지 않아요
+        d = smax(d, 0.16 - 0.16 * ((X - n * 0.5) / 0.5) ** 2 - 3 * Math.max(0, Y + 0.8) ** 2, 0.06);
+        if (K === 'W') d = smax(d, 0.16 - 0.16 * ((X + 0.08) / 0.62) ** 2 - 0.5 * ((Y + 1.6) / 0.45) ** 2 + 0.03 * ga(X + 0.45, Y + 1.5, 0.05, 0.3) + 0.03 * ga(X - 0.35, Y + 1.5, 0.05, 0.3), 0.06); // 워싱턴 옷깃과 깃 선
+        if (K === 'J') d = smax(d, 0.12 - 0.12 * ((X + 0.3) / 0.45) ** 2 - 0.5 * ((Y + 1.45) / 0.4) ** 2, 0.05);
+        return ZC + h.zo + d * h.s;
+      };
+      const rn = (x, y) => Math.sin(x * 7.3 + y * 2.1) * 0.5 + Math.sin(x * 13.7 - y * 9.1) * 0.3 + Math.sin(x * 4.3 - y * 6.7 + 1) * 0.2;
+      // ── 얼굴을 새긴 절벽(앞뒤 깊이 격자)
+      const X0 = -1.75, X1 = 1.75, Y0 = 0.0, Y1 = 2.05, NX = 240, NY = 150;
+      const pos = [], col = [], idx = [], kind = new Float32Array((NX + 1) * (NY + 1)), zz = new Float32Array((NX + 1) * (NY + 1));
+      for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+        const x = X0 + (X1 - X0) * i / NX, y = Y0 + (Y1 - Y0) * j / NY;
+        // 배경 바위: 들쭉날쭉한 결, 가장자리는 뒤로 물러나 산덩이 속으로 들어가요
+        const yt = 1.97 + 0.06 * Math.sin(x * 2.3 + 1) + 0.03 * Math.sin(x * 6.1), ex = Math.max(0, (Math.abs(x) - 1.15 + 0.05 * Math.sin(y * 5)) / 0.6), ey = Math.max(0, (y - yt) / 0.12), edge = Math.max(0, (Math.abs(x) - 1.55) / 0.2);
+        let z = ZC + 0.045 * rn(x * 0.9, y * 0.8) + 0.02 * rn(x * 2.7, y * 2.3) + 0.012 * Math.sin(x * 9 + Math.sin(y * 7) * 2) + SIDE(x) - 0.4 * edge * edge - 0.35 * Math.min(1, ey);
+        z -= 0.035 * Math.max(0, Math.sin(y * 11 + Math.sin(x * 3) * 1.5)) ** 6; // 가로로 갈라진 바위 결
+        z -= 0.12 * ga(x + 0.66, y - 1.4, 0.12, 0.55); // 워싱턴과 제퍼슨 사이 틈
+        z -= 0.1 * ga(x - 0.5, y - 1.3, 0.1, 0.6); // 루스벨트와 링컨 사이 틈
+        let kk = 0, best = z;
+        for (const h of HEADS) { const v = head((x - h.cx) / h.s, (y - h.cy) / h.s, h); if (v > best - 0.05) { const nb = smax(best, v, 0.035); if (v > best) kk = 1; best = nb; } }
+        z = best;
+        // 얼굴 아래 돌 부스러기 비탈(테일러스): 아래로 갈수록 앞으로 쌓여요
+        const tal = (0.75 + 0.08 * Math.sin(x * 3.1)) * Math.max(0.15, 1 - ex * 0.8);
+        if (y < tal) { const tz = ZC + SIDE(x) - 0.4 * edge * edge + (tal - y) * 1.05 + 0.05 * rn(x * 2.2, y * 2.6); if (tz > z) { z = tz; kk = 2; } }
+        pos.push(x, y - 0.55 * Math.max(0, (Math.abs(x) - 0.95) / 0.8) ** 2 * Math.max(0, (y - 1.4) / 0.65) ** 1.5, z); // 위쪽 두 모서리는 둥글게 깎아요 zz[j * (NX + 1) + i] = z; kind[j * (NX + 1) + i] = kk;
+      }
+      // 오목한 곳(주변보다 들어간 곳)은 어둡게, 튀어나온 곳은 밝게 칠해 새긴 모양이 잘 보이게 해요
+      const cA = new THREE.Color('#a89f96'), cF = new THREE.Color('#dad2c7'), cT = new THREE.Color('#d9d5ce'), cS = new THREE.Color('#7f776f'), c = new THREE.Color();
+      const W1 = NX + 1, at = (i, j) => zz[Math.max(0, Math.min(NY, j)) * W1 + Math.max(0, Math.min(NX, i))];
+      for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+        let avg = 0, cnt = 0; for (let dj = -4; dj <= 4; dj += 2) for (let di = -4; di <= 4; di += 2) { avg += at(i + di, j + dj); cnt++; }
+        const cav = Math.max(-1, Math.min(1, (avg / cnt - at(i, j)) * 14)), kk = kind[j * W1 + i], x = X0 + (X1 - X0) * i / NX, y = Y0 + (Y1 - Y0) * j / NY;
+        c.copy(kk === 2 ? cT : kk === 1 ? cF : cA);
+        if (kk !== 2) c.lerp(cS, 0.12 * Math.max(0, Math.sin(x * 17 + Math.sin(x * 5) * 3 + Math.sin(y * 3) * 2)) ** 3 * (kk ? 0.3 : 1)); // 세로 얼룩
+        const cw = kk === 2 ? 0.25 : 0.7; if (cav > 0) c.lerp(cS, cav * cw); else c.lerp(cF, -cav * 0.3);
+        col.push(c.r, c.g, c.b);
+      }
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const a = j * W1 + i, b = a + 1, d = a + W1, e = d + 1; idx.push(a, b, d, b, e, d); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      const face = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0, side: THREE.DoubleSide })); face.castShadow = true; g.add(face); // 매끈한 면이라 자기 그림자 줄무늬가 생기지 않게 그림자는 받지 않아요
+      const fr = (v) => { const q = Math.sin(v) * 43758.5453; return q - Math.floor(q); };
+      for (let k = 0; k < 60; k++) { const x = -1.6 + fr(k * 12.99) * 3.2, y = 0.03 + fr(k * 78.23) * 0.6, z = ZC + (0.75 - y) * 1.05 - 0.01, r = 0.02 + fr(k * 4.1) * 0.035; P(g, G.dode(r), k % 3 ? '#cfcac2' : '#b9b2a9', x, y, z, { r: [k, k * 2, 0] }); } // 테일러스 바윗덩이
+      // ── 뒤쪽 화강암 산덩이(각진 바위 면)와 뾰족 봉우리
+      { const NA = 60, NR = 14, A = 2.4, B = 1.45, H = 2.75, oz = -0.45, p2 = [], c2 = [], i2 = [], g1 = new THREE.Color('#9d948b'), g2 = new THREE.Color('#bdb3a8'), g3 = new THREE.Color('#7d7a62');
+        for (let i = 0; i <= NR; i++) { const t = i / NR; for (let j = 0; j < NA; j++) { const th = j / NA * Math.PI * 2;
+          const rad = t * (1 + 0.08 * Math.sin(th * 5 + 1) + 0.05 * Math.sin(th * 11));
+          const x = Math.cos(th) * rad * A, z = oz + Math.sin(th) * rad * B;
+          let h = H * Math.pow(Math.max(0, 1 - Math.pow(t, 2.4)), 0.7) * (1 + 0.1 * Math.sin(x * 2.3) + 0.06 * Math.sin(x * 5.1 + z * 3));
+          if (i === NR) h = 0; p2.push(x, Math.max(0, h), Math.min(z, ZC - 0.25 + SIDE(x) - 0.7 * Math.max(0, h - 1.75))); // 앞쪽은 얼굴 절벽 뒤로 물려요
+          const cc = g1.clone().lerp(g2, 0.5 + 0.5 * Math.sin(x * 4 + z * 3)); if (t > 0.7) cc.lerp(g3, (t - 0.7) * 2); c2.push(cc.r, cc.g, cc.b); } }
+        for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * NA + j, b = i * NA + (j + 1) % NA; i2.push(a, b, a + NA, b, b + NA, a + NA); }
+        const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(c2, 3)); gg.setIndex(i2); gg.computeVertexNormals();
+        const mm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 })); mm.castShadow = mm.receiveShadow = true; g.add(mm); }
+      [[-1.55, -0.3, 0.75, 0.22], [-1.2, -1.0, 0.95, 0.26], [-0.6, -1.35, 0.7, 0.2], [0.3, -1.4, 0.85, 0.24], [1.0, -1.1, 1.0, 0.25], [1.55, -0.45, 0.7, 0.2], [0.0, -0.75, 0.6, 0.3], [-0.7, -0.4, 0.5, 0.3], [0.75, -0.35, 0.55, 0.28]].forEach(([x, z, hh, r], k) => {
+        const by = 2.75 * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.hypot(x / 2.4, (z + 0.45) / 1.45)), 2.4)), 0.7);
+        P(g, T(new THREE.IcosahedronGeometry(1, 0), 0, 0, 0, r, hh, r * 0.8, k), k % 2 ? '#aaa197' : '#958c83', x, by + hh * 0.35, z);
+      });
+      // ── 소나무 숲(폰데로사 소나무): 산 둘레와 비탈, 얼굴 앞은 비워요
+      const pine = (x, z, s) => { const y = 0; P(g, cyl(0.02 * s, 0.03 * s, 0.25 * s, 5), '#5a3f2c', x, y + 0.12 * s, z); for (let k = 0; k < 3; k++) P(g, cone((0.16 - k * 0.04) * s, (0.28 - k * 0.04) * s, 7), k % 2 ? '#2f5a35' : '#264d2e', x, y + (0.3 + k * 0.15) * s, z); };
+      for (let k = 0; k < 64; k++) { const a = k * 2.399 + 0.3, r = 1.0 + (k % 5) * 0.06; const x = Math.cos(a) * r * 2.55, z = -0.45 + Math.sin(a) * r * 1.75; if (z > 0.5 && Math.abs(x) < 1.7) continue; pine(x, z, 0.85 + (k % 4) * 0.12); }
+      for (const [x, z] of [[-1.95, 0.9], [-2.2, 0.4], [1.95, 0.95], [2.25, 0.35], [-1.7, 1.4], [1.75, 1.45]]) pine(x, z, 1.05);
+      // ── 바닥(숲 흙), 전망대 테라스와 깃발의 길(주와 영토 깃발이 늘어선 화강암 기둥 길)
+      P(g, cyl(1, 1, 0.04, 40), '#6f7d4a', 0, 0.02, 0.1, { s: [2.85, 1, 2.35] });
+      P(g, box(1.9, 0.08, 0.5), '#cfc6b8', 0, 0.06, 2.05); P(g, box(1.9, 0.12, 0.04), '#b9b0a2', 0, 0.12, 1.82); // 전망대 테라스와 난간
+      P(g, box(0.36, 0.05, 0.75), '#d7cfc2', 0, 0.045, 2.65); // 깃발의 길
+      for (let k = 0; k < 6; k++) for (const sx of [-1, 1]) {
+        const x = sx * 0.24, z = 2.38 + k * 0.11; P(g, box(0.05, 0.08, 0.05), '#c2b8aa', x, 0.08, z);
+        P(g, cyl(0.004, 0.004, 0.34, 4), '#dddddd', x, 0.29, z);
+        P(g, box(0.005, 0.045, 0.07), ['#c0392b', '#2e5aa8', '#f1c40f', '#27ae60', '#ecf0f1', '#8e44ad'][(k * 2 + (sx > 0)) % 6], x, 0.42, z + 0.035);
+      }
+      // 미국 국기(전망대 앞)
+      P(g, cyl(0.008, 0.008, 0.6, 4), '#cccccc', 0.8, 0.38, 2.1);
+      const cv = document.createElement('canvas'); cv.width = 76; cv.height = 40; const cx2 = cv.getContext('2d');
+      for (let i = 0; i < 13; i++) { cx2.fillStyle = i % 2 ? '#ffffff' : '#b22234'; cx2.fillRect(0, i * 40 / 13, 76, 40 / 13 + 0.5); } cx2.fillStyle = '#3c3b6e'; cx2.fillRect(0, 0, 30, 21.5);
       const ft = new THREE.CanvasTexture(cv); ft.colorSpace = THREE.SRGBColorSpace;
-      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.11), new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide })); flag.position.set(0.1, 1.46, -0.1); g.add(flag); anims.push((t) => { flag.rotation.y = Math.sin(t * 2.5) * 0.2; });
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.12), new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide })); flag.position.set(0.91, 0.62, 2.1); g.add(flag); anims.push((t) => { flag.rotation.y = Math.sin(t * 2.5) * 0.2; });
     },
     frontenac(g) {
       // 샤토 프롱트낙: 세인트로렌스강 위 절벽의 성 같은 호텔. 붉은 벽돌 몸체, 가운데 높은 사각 탑과 가파른 짙은 지붕,
