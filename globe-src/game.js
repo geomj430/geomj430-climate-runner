@@ -3625,6 +3625,9 @@ function landFlight() {
 }
 function toggleGlobe() {
   globeView = !globeView; $('#bGlobe').classList.toggle('on', globeView);
+  // 지구본 보기에선 걷기용 조이스틱·달리기·점프 버튼과 자유 탐험 창을 숨겨요(돌아오면 다시 보여요)
+  document.body.classList.toggle('globeView', globeView);
+  if (globeView) { joy.active = false; joy.id = null; joy.x = joy.y = 0; $('#knob').style.transform = ''; }
   if (globeView) { orbitDir.copy(P); globeUp.set(0, 1, 0).addScaledVector(P, -P.y); if (globeUp.lengthSq() < 1e-4) globeUp.copy(F); globeUp.normalize(); $('#hint').textContent = '끌어서 돌리기 · 누르면 그곳을 목적지로 · 🌍 버튼으로 돌아가기'; }
   else $('#hint').textContent = '';
   layoutHud();
@@ -3779,6 +3782,7 @@ function updateCamera(dt) {
   const k = 1 - Math.exp(-dt * (globeView ? 3.5 : flight ? 14 : 5)); // 비행기는 빨라서 카메라가 바짝 따라가요
   camPos.lerp(tPos, k); camLook.lerp(tLook, 1 - Math.exp(-dt * (globeView ? 3.5 : flight ? 20 : 8))); camUp.lerp(tUp, k).normalize();
   camera.position.copy(camPos); camera.up.copy(camUp); camera.lookAt(camLook);
+  globeFrame(dt);
   treeU.uCam.value.copy(camPos);
   if (globeView) treeU.uPly.value.copy(camPos); else treeU.uPly.value.copy(player.position).addScaledVector(P, 0.7);
   // 햇빛은 화면 왼쪽 위 뒤편에서 비춰 그림자가 오른쪽 앞으로 생겨요
@@ -4052,6 +4056,33 @@ function checkOrient() {
   else if (!need && rotatePaused) { rotatePaused = false; if ($('#book').hidden) paused = false; }
 }
 addEventListener('resize', checkOrient);
+
+// ---------------------------------------------------------------- 지구본 보기: 계절 창이 열리면 지구를 비켜 보여 주기
+// 계절 창이 오른쪽을 차지하면 지구를 남는 자리(창 왼쪽, 안내창 아래) 가운데로 옮기고, 모자라면 조금 작게 보여 줘요.
+// 카메라 투영 중심만 옮기는 방식이라 지구 누르기·핀 위치도 그대로 맞아요.
+const gShift = { x: 0, y: 0, z: 1 };
+function globeFrame(dt) {
+  let tx = 0, ty = 0, tz = 1;
+  const sea = $('#seaPanel');
+  if (globeView && !sea.hidden && !$('#hud').hidden) {
+    const W = innerWidth, H = innerHeight, sr = sea.getBoundingClientRect(), lr = $('#loc').getBoundingClientRect();
+    if (sr.width > 0 && sr.left > W * 0.3) {
+      const fl = 8, fr = sr.left - 8, ft = Math.min(lr.bottom + 6, H * 0.3), fb = H - 8;
+      const cx = (fl + fr) / 2, cy = (ft + fb) / 2;
+      // 처음 거리(R*2.9)에서 보이는 지구 반지름(빛무리 포함)이 남는 자리에 들어가도록
+      const r0 = (H / 2) * Math.tan(Math.asin(R * 1.06 / (R * 2.9))) / Math.tan(camera.fov * DEG / 2);
+      tz = clamp(Math.min(fr - fl, fb - ft) / 2 / r0, 0.55, 1);
+      tx = W / 2 - cx; ty = H / 2 - cy;
+    }
+  }
+  const k = 1 - Math.exp(-dt * (globeView ? 6 : 30));
+  gShift.x += (tx - gShift.x) * k; gShift.y += (ty - gShift.y) * k; gShift.z += (tz - gShift.z) * k;
+  const off = Math.abs(gShift.x) > 0.5 || Math.abs(gShift.y) > 0.5 || Math.abs(gShift.z - 1) > 0.002;
+  if (!off) { gShift.x = gShift.y = 0; gShift.z = 1; }
+  if (off) camera.setViewOffset(innerWidth, innerHeight, gShift.x, gShift.y, innerWidth, innerHeight);
+  else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  if (camera.zoom !== gShift.z || off) { camera.zoom = gShift.z; camera.updateProjectionMatrix(); }
+}
 
 // ---------------------------------------------------------------- 화면 배치(겹침 막기)
 // 위치 안내창(왼쪽 위)과 버튼 줄(오른쪽 위)은 버튼 수·글자 길이·화면 크기에 따라 폭이 달라져요.
