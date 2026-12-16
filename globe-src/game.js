@@ -2381,11 +2381,108 @@ const LMB = (() => {
       // 지붕 위 작은 첨탑과 굴뚝
       for (const [x, z] of [[-0.8, 0.25], [0.7, 0.3], [1.3, 0.2]]) P(g, cone(0.035, 0.3, 6), CUD, x, y0 + 0.95, z);
     },
-    cntower(g) {
-      const c = '#cfcac2';
-      for (let k = 0; k < 3; k++) { const a = k * 2.094; P(g, box(0.18, 1.0, 0.5), c, Math.cos(a) * 0.15, 0.5, Math.sin(a) * 0.15, { r: [0, -a, 0] }); }
-      P(g, cyl(0.08, 0.16, 2.6, 10), c, 0, 1.3, 0); P(g, cyl(0.34, 0.3, 0.22, 16), '#8a8f98', 0, 2.7, 0); P(g, new THREE.TorusGeometry(0.34, 0.04, 6, 20), c, 0, 2.62, 0, { r: [Math.PI / 2, 0, 0] });
-      P(g, cyl(0.06, 0.06, 0.5, 8), c, 0, 3.05, 0); P(g, cyl(0.12, 0.12, 0.1, 10), '#8a8f98', 0, 3.3, 0); P(g, cyl(0.02, 0.04, 1.0, 6), '#d64545', 0, 3.85, 0);
+    totem(g) {
+      // 밴쿠버 스탠리 공원 브록턴 포인트의 토템폴: 태평양 북서 해안 원주민(퍼스트 네이션)이 붉은삼나무를 깎아 세운 기둥.
+      // 가문·씨족의 이야기를 동물 문장(천둥새·독수리·까마귀·곰·범고래·개구리·비버)으로 쌓아 새기고 검정·빨강·청록·흰색으로 칠했어요.
+      // 자갈 마당에 높이가 다른 기둥 여러 개가 반원으로 서 있고, 가운데에 날개를 편 천둥새 기둥, 뒤로는 붉은삼나무·더글러스전나무 숲
+      const WOOD = '#a06c44', WOODD = '#7d5234', BLK = '#1f1d1b', RED = '#b5302a', TEAL = '#2b8c86', WHT = '#efe9dc', YEL = '#e2ad38', GRN = '#4e8a4a';
+      // 얼굴 부품: 검은 테를 두른 타원 눈(흰 바탕·검은 눈동자)과 눈썹, 모두 기둥 앞면(+z)에 붙어요
+      const eyes = (pg, y, r, sp = 0.055, big = 1) => { for (const e of [-1, 1]) { const x = e * sp;
+        P(pg, sph(1, 12, 8), BLK, x, y, r * 0.9, { s: [0.05 * big, 0.034 * big, 0.022] }); P(pg, sph(1, 12, 8), WHT, x, y, r * 0.9 + 0.008, { s: [0.04 * big, 0.026 * big, 0.02] });
+        P(pg, sph(1, 10, 6), BLK, x, y, r * 0.9 + 0.02, { s: [0.022 * big, 0.02 * big, 0.012] });
+        P(pg, box(0.08 * big, 0.014, 0.02), BLK, x, y + 0.045 * big, r * 0.94, { r: [0, 0, -e * 0.08] }); } };
+      // 기둥 한 토막(동물 한 마리): kind 에 따라 부리·주둥이·귀·날개·팔을 붙여요
+      const fig = (pg, kind, y, h, r) => {
+        const body = kind === 'whale' ? BLK : kind === 'frog' ? GRN : WOOD;
+        P(pg, cyl(r * 0.96, r, h, 14), body, 0, y + h / 2, 0);
+        P(pg, cyl(r * 1.01, r * 1.01, 0.025, 14), BLK, 0, y + 0.012, 0); // 토막 사이 검은 홈
+        const ey = y + h * 0.66, fz = r * 0.95;
+        if (kind === 'eagle' || kind === 'raven') {
+          eyes(pg, ey, r);
+          if (kind === 'eagle') { P(pg, cone(0.05, 0.16, 8), YEL, 0, ey - 0.06, fz + 0.07, { r: [Math.PI / 2, 0, 0] }); P(pg, cone(0.03, 0.09, 6), YEL, 0, ey - 0.12, fz + 0.13, { r: [Math.PI, 0, 0] }); }
+          else P(pg, cone(0.045, 0.32, 8), BLK, 0, ey - 0.05, fz + 0.15, { r: [Math.PI / 2, 0, 0] });
+          // 접은 날개: 옆구리에 깃털 줄무늬
+          for (const e of [-1, 1]) { P(pg, box(0.05, h * 0.75, r * 1.3), kind === 'raven' ? BLK : TEAL, e * r * 0.98, y + h * 0.45, 0.02, { r: [0, 0, e * 0.08] });
+            for (let k = 0; k < 4; k++) P(pg, box(0.055, 0.03, r * 0.9), k % 2 ? RED : BLK, e * r * 1.0, y + 0.08 + k * h * 0.17, 0.05); }
+          P(pg, box(r * 1.1, 0.04, 0.03), RED, 0, y + h * 0.22, fz + 0.01); // 가슴 띠
+        } else if (kind === 'bear') {
+          eyes(pg, ey, r, 0.06);
+          for (const e of [-1, 1]) P(pg, sph(0.045, 8, 6), WOOD, e * r * 0.62, y + h + 0.01, 0.02, { s: [1, 0.8, 0.6] }); // 귀
+          P(pg, box(0.13, 0.08, 0.1), WOOD, 0, ey - 0.08, fz + 0.04); P(pg, box(0.07, 0.035, 0.02), BLK, 0, ey - 0.06, fz + 0.1); // 주둥이와 코
+          P(pg, box(0.15, 0.05, 0.04), RED, 0, ey - 0.16, fz + 0.03); for (let k = 0; k < 4; k++) P(pg, box(0.02, 0.022, 0.02), WHT, -0.045 + k * 0.03, ey - 0.15, fz + 0.055); // 혀와 이빨
+          for (const e of [-1, 1]) { P(pg, cyl(0.03, 0.03, 0.2, 6), WOOD, e * 0.09, y + h * 0.25, fz + 0.01, { r: [0, 0, e * 1.2] }); P(pg, box(0.05, 0.03, 0.03), BLK, e * 0.02, y + h * 0.2, fz + 0.03); } // 배 앞에 모은 앞발
+        } else if (kind === 'whale') {
+          // 범고래: 검은 몸에 흰 눈 무늬, 이빨 가득한 입, 앞으로 솟은 등지느러미
+          for (const e of [-1, 1]) P(pg, sph(1, 10, 6), WHT, e * 0.07, ey + 0.02, fz, { s: [0.05, 0.03, 0.02] });
+          eyes(pg, ey - 0.03, r, 0.06, 0.8);
+          P(pg, box(0.2, 0.045, 0.03), RED, 0, ey - 0.13, fz + 0.01); for (let k = 0; k < 6; k++) P(pg, box(0.018, 0.022, 0.02), WHT, -0.075 + k * 0.03, ey - 0.12, fz + 0.03);
+          const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(0.2, 0); fin.quadraticCurveTo(0.1, 0.16, 0.26, 0.36); fin.quadraticCurveTo(0.02, 0.3, 0, 0);
+          P(pg, new THREE.ExtrudeGeometry(fin, { depth: 0.035, bevelEnabled: false }), BLK, 0.0175, y + h * 0.12, fz - 0.05, { r: [0, -Math.PI / 2, 0] });
+          P(pg, box(0.04, 0.03, 0.18), WHT, 0, y + h * 0.3, fz + 0.12, { r: [-0.6, 0, 0] });
+        } else if (kind === 'frog') {
+          eyes(pg, ey + 0.02, r, 0.065, 1.15);
+          P(pg, box(0.22, 0.04, 0.03), RED, 0, ey - 0.09, fz + 0.01); // 넓은 입
+          for (const e of [-1, 1]) { P(pg, cyl(0.028, 0.028, 0.18, 6), GRN, e * 0.11, y + h * 0.2, fz, { r: [0, 0, e * 0.9] }); for (let k = 0; k < 3; k++) P(pg, box(0.015, 0.04, 0.02), BLK, e * (0.16 + k * 0.022), y + h * 0.1, fz - 0.01); }
+        } else if (kind === 'beaver') {
+          eyes(pg, ey, r, 0.055);
+          P(pg, box(0.09, 0.06, 0.06), WOOD, 0, ey - 0.08, fz + 0.03); P(pg, box(0.05, 0.06, 0.02), WHT, 0, ey - 0.14, fz + 0.04); P(pg, box(0.004, 0.06, 0.021), BLK, 0, ey - 0.14, fz + 0.045); // 큰 앞니 두 개
+          const tl = P(pg, box(0.14, 0.2, 0.025), WOODD, 0, y + h * 0.18, fz + 0.02); for (let k = 0; k < 3; k++) P(pg, box(0.145, 0.008, 0.028), BLK, 0, y + h * 0.1 + k * 0.05, fz + 0.022); // 앞에 세운 비늘 꼬리
+        } else { // human: 사람 얼굴과 무릎 위 손
+          eyes(pg, ey, r, 0.045, 0.85);
+          P(pg, box(0.03, 0.07, 0.035), WOOD, 0, ey - 0.05, fz + 0.02); P(pg, box(0.07, 0.022, 0.02), RED, 0, ey - 0.11, fz + 0.01);
+          for (const e of [-1, 1]) { P(pg, box(0.035, 0.03, 0.12), TEAL, e * 0.07, y + h * 0.3, fz + 0.01); P(pg, box(0.05, 0.035, 0.03), WOOD, e * 0.05, y + h * 0.3, fz + 0.07); }
+        }
+      };
+      // 기둥 꼭대기 장식
+      const top = (pg, kind, y, r) => {
+        if (kind === 'watchman') { // 고깔 모자(포틀래치 고리 모자)를 쓴 망보는 사람
+          P(pg, cyl(r * 0.85, r * 0.95, 0.22, 12), WOOD, 0, y + 0.11, 0); eyes(pg, y + 0.12, r * 0.9, 0.04, 0.7);
+          for (let k = 0; k < 4; k++) P(pg, cyl(r * (0.75 - k * 0.12), r * (0.8 - k * 0.12), 0.06, 12), k % 2 ? RED : BLK, 0, y + 0.25 + k * 0.06, 0);
+        } else if (kind === 'thunder') { // 천둥새: 넓게 편 날개, 갈고리 부리, 머리 위 말린 깃
+          P(pg, cyl(r * 0.9, r, 0.3, 14), TEAL, 0, y + 0.15, 0); eyes(pg, y + 0.18, r, 0.06, 1.1);
+          P(pg, cone(0.06, 0.2, 8), YEL, 0, y + 0.12, r + 0.09, { r: [Math.PI / 2, 0, 0] }); P(pg, cone(0.035, 0.12, 6), YEL, 0, y + 0.04, r + 0.17, { r: [Math.PI, 0, 0] });
+          P(pg, new THREE.TorusGeometry(0.07, 0.02, 6, 12, Math.PI * 1.5), RED, 0, y + 0.38, -0.02, { r: [0, Math.PI / 2, 0] });
+          const wing = new THREE.Shape(); wing.moveTo(0, 0.1); wing.bezierCurveTo(0.2, 0.32, 0.5, 0.34, 0.72, 0.3); wing.lineTo(0.66, 0.16);
+          for (let k = 0; k < 5; k++) { const x = 0.62 - k * 0.12; wing.lineTo(x, -0.08 - (4 - k) * 0.015); wing.lineTo(x - 0.06, 0.02); }
+          wing.lineTo(0, -0.05); wing.closePath();
+          const wg = new THREE.ExtrudeGeometry(wing, { depth: 0.04, bevelEnabled: false });
+          for (const e of [-1, 1]) { const w = new THREE.Group(); w.position.set(e * r * 0.8, y + 0.1, -0.02); w.scale.set(e, 1, 1); w.rotation.y = e * 0.18; pg.add(w);
+            P(w, wg, WOOD, 0, 0, 0); P(w, box(0.66, 0.03, 0.01), BLK, 0.36, 0.25, 0.045, { r: [0, 0, 0.05] }); P(w, box(0.5, 0.06, 0.01), RED, 0.3, 0.15, 0.045);
+            for (let k = 0; k < 5; k++) { const x = 0.59 - k * 0.12; P(w, box(0.05, 0.12, 0.01), k % 2 ? BLK : TEAL, x, -0.01, 0.045); P(w, sph(0.018, 6, 4), WHT, x, 0.05, 0.05); } }
+        } else if (kind === 'eagle') { P(pg, cyl(r * 0.9, r, 0.22, 14), WOOD, 0, y + 0.11, 0); eyes(pg, y + 0.13, r, 0.05); P(pg, cone(0.045, 0.15, 8), YEL, 0, y + 0.08, r + 0.07, { r: [Math.PI / 2, 0, 0] }); P(pg, cone(0.03, 0.08, 6), YEL, 0, y + 0.02, r + 0.13, { r: [Math.PI, 0, 0] });
+          for (const e of [-1, 1]) P(pg, box(0.24, 0.13, 0.035), TEAL, e * (r + 0.1), y + 0.14, 0, { r: [0, 0, e * 0.45] }); }
+      };
+      // 기둥 하나: 아래에서 위로 동물을 쌓아요. 앞면이 마당 앞쪽(관람객 쪽)을 바라봐요
+      const pole = (x, z, r, stack, topKind) => {
+        const pg = new THREE.Group(); pg.position.set(x, 0, z); pg.rotation.y = Math.atan2(-x, 3.2 - z); g.add(pg);
+        P(pg, cyl(r * 1.15, r * 1.25, 0.08, 12), '#8d877c', 0, 0.04, 0); // 밑동 돌 받침
+        let y = 0.06; for (const [kind, h] of stack) { fig(pg, kind, y, h, r); y += h; }
+        top(pg, topKind, y, r); return pg;
+      };
+      // 자갈 마당과 돌 테두리, 마당 앞 낮은 울타리와 안내판
+      P(g, cyl(1.9, 1.95, 0.04, 28), '#c9bea6', 0, 0.02, 0.15, { s: [1, 1, 0.72] });
+      P(g, new THREE.TorusGeometry(1.92, 0.035, 4, 36), '#8d877c', 0, 0.04, 0.15, { r: [Math.PI / 2, 0, 0], s: [1, 0.72, 1] });
+      for (let k = 0; k < 9; k++) { const a = Math.PI * (0.18 + k * 0.08), px = Math.cos(a) * 1.75, pz = 0.15 + Math.sin(a) * 1.75 * 0.72;
+        P(g, cyl(0.02, 0.02, 0.16, 5), WOODD, px, 0.1, pz); if (k < 8) { const a2 = a + Math.PI * 0.08; P(g, box(Math.hypot(Math.cos(a2) * 1.75 - px, 0.15 + Math.sin(a2) * 1.26 - pz), 0.012, 0.012), '#55504b', (px + Math.cos(a2) * 1.75) / 2, 0.14, (pz + 0.15 + Math.sin(a2) * 1.26) / 2, { r: [0, -Math.atan2(0.15 + Math.sin(a2) * 1.26 - pz, Math.cos(a2) * 1.75 - px), 0] }); } }
+      P(g, box(0.36, 0.22, 0.03), '#5a3d2a', 1.25, 0.28, 1.2, { r: [-0.35, -0.4, 0] }); P(g, box(0.3, 0.16, 0.01), '#e8dfc8', 1.255, 0.285, 1.218, { r: [-0.35, -0.4, 0] });
+      for (const e of [-1, 1]) P(g, cyl(0.015, 0.015, 0.2, 4), '#5a3d2a', 1.25 + e * 0.15 * Math.cos(0.4), 0.1, 1.17 + e * 0.15 * Math.sin(0.4));
+      P(g, box(0.5, 0.02, 0.9), '#b8ac92', 0, 0.02, 1.75); // 마당으로 들어오는 길
+      // 토템폴들: 가운데 천둥새 기둥이 가장 높고, 양옆으로 높이가 다른 기둥이 반원으로 서요
+      pole(0, -0.55, 0.15, [['bear', 0.55], ['human', 0.45], ['whale', 0.55], ['eagle', 0.5]], 'thunder');
+      pole(-0.82, -0.35, 0.13, [['beaver', 0.5], ['frog', 0.42], ['raven', 0.55]], 'watchman');
+      pole(0.82, -0.35, 0.13, [['whale', 0.5], ['bear', 0.5], ['human', 0.4]], 'eagle');
+      pole(-1.45, 0.15, 0.12, [['frog', 0.4], ['human', 0.4], ['bear', 0.45]], 'eagle');
+      pole(1.45, 0.15, 0.12, [['bear', 0.42], ['raven', 0.5]], 'watchman');
+      pole(-0.42, 0.15, 0.1, [['human', 0.38], ['eagle', 0.4]], 'watchman');
+      pole(0.45, 0.2, 0.1, [['frog', 0.35], ['beaver', 0.4]], 'eagle');
+      // 뒤를 두른 침엽수림: 붉은삼나무(늘어진 가지)와 더글러스전나무, 앞쪽엔 고사리 덤불
+      const conifer = (x, z, h, c1, c2) => { P(g, cyl(0.05, 0.08, h * 0.35, 6), '#6b4630', x, h * 0.17, z);
+        for (let k = 0; k < 4; k++) { const t = k / 4, rr = (0.42 - t * 0.28) * (h / 2.4), ch = h * 0.3; P(g, cone(rr, ch, 7), k % 2 ? c1 : c2, x, h * (0.3 + t * 0.55) + ch / 2, z, { r: [0, k * 0.6, 0] }); } };
+      let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      for (let k = 0; k < 17; k++) { const a = Math.PI * (1.0 + k / 16), rad = 2.05 + rnd() * 0.35;
+        conifer(Math.cos(a) * rad, 0.15 + Math.sin(a) * rad * 0.8, 1.9 + rnd() * 1.3, k % 3 ? '#2f5d3a' : '#3a6b3f', k % 2 ? '#24502f' : '#2c5a35'); }
+      for (const [x, z, h] of [[-2.25, 0.85, 1.8], [2.3, 0.8, 2.0], [-2.0, 1.45, 1.4], [2.05, 1.5, 1.5]]) conifer(x, z, h, '#2f5d3a', '#24502f');
+      for (let k = 0; k < 12; k++) { const a = Math.PI * (1.05 + k / 12.5), rad = 1.88 + rnd() * 0.12; P(g, sph(0.12, 7, 5), k % 2 ? '#5e9a48' : '#4f8a3e', Math.cos(a) * rad, 0.06, 0.15 + Math.sin(a) * rad * 0.74, { s: [1.3, 0.6, 1] }); }
     },
     chichen(g) {
       // 치첸이트사 엘카스티요: 9단 계단식 피라미드(단마다 경사진 벽과 오목한 띠), 네 면의 가파른 계단과 난간, 꼭대기 신전, 계단 밑의 뱀 머리
@@ -2774,7 +2871,10 @@ for (const lm of HUMAN_LANDMARKS) {
     let hmin = hc;
     for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, q = d.clone().addScaledVector(east, Math.cos(a) * r / R).addScaledVector(north, Math.sin(a) * r / R).normalize(); hmin = Math.min(hmin, meshH(dirLat(q), dirLon(q))); }
     base = hc;
-    if (hc - hmin > 0.08) part(g, new THREE.CylinderGeometry(r * 0.95, r * 1.05, hc - hmin + 0.25, 18), groundCol, 0, -(hc - hmin + 0.25) / 2 + 0.02, 0);
+    // lift: 마당 안쪽(반지름 0.55r)에서 가장 높은 땅까지 올려 비탈이 마당을 뚫고 나오지 않게 하고, 밑은 아래로 넓어지는 둔덕으로 받쳐요
+    if (lm.lift) for (let k = 0; k < 16; k++) for (const f of [0.3, 0.55]) { const a = (k / 16) * Math.PI * 2, q = d.clone().addScaledVector(east, Math.cos(a) * r * f / R).addScaledVector(north, Math.sin(a) * r * f / R).normalize(); base = Math.max(base, meshH(dirLat(q), dirLon(q)) - 0.05); }
+    const fh = base - hmin + 0.25;
+    if (base - hmin > 0.08) part(g, new THREE.CylinderGeometry(r * (lm.lift ? 0.75 : 0.95), r * (lm.lift ? 0.75 : 1.05) + (lm.lift ? fh * 1.6 : 0), fh, 18), groundCol, 0, -fh / 2 + 0.02, 0);
   }
   g.position.copy(d).multiplyScalar(R + base);
   const m = new THREE.Matrix4().makeBasis(east, d, new THREE.Vector3().crossVectors(east, d));
