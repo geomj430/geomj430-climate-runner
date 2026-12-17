@@ -187,6 +187,22 @@ function isleH(lat, lon) {
   }
   return best;
 }
+// 랜드마크 마당: 모형 둘레 땅이 마당 높이(top)보다 높으면 깎아 평평하게 해요(바깥 가장자리는 부드럽게 이어요).
+// ri·ro는 도(°) 단위 반지름, c는 경도 배율(cos 위도). 랜드마크를 세울 때 채우고, 그 뒤 지형 면을 다시 맞춰요
+const LM_PADS = [];
+let padTop = 0;
+function lmPadW(lat, lon) {
+  let w = 0;
+  for (const p of LM_PADS) {
+    const dy = lat - p.lat; if (dy > p.ro || dy < -p.ro) continue;
+    let dx = lon - p.lon; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360;
+    dx *= p.c; if (dx > p.ro || dx < -p.ro) continue;
+    const d = Math.sqrt(dx * dx + dy * dy); if (d >= p.ro) continue;
+    const t = d <= p.ri ? 1 : 1 - smooth(p.ri, p.ro, d);
+    if (t > w) { w = t; padTop = p.top; }
+  }
+  return w;
+}
 function terrainCoarse(lat, lon) {
   let h = Math.max(jejuZone(lat, lon) ? -0.65 : terrainBase(lat, lon), isleH(lat, lon));
   for (const b of PEAK_BUMPS) {
@@ -196,6 +212,7 @@ function terrainCoarse(lat, lon) {
     const q = (dx * dx + dy * dy) / (b.sig * b.sig);
     if (q < 9) h += b.amp * Math.exp(-q);
   }
+  if (LM_PADS.length) { const w = lmPadW(lat, lon); if (w > 0 && h > padTop) h -= (h - padTop) * w; }
   return h;
 }
 const terrainH = (lat, lon) => Math.max(terrainCoarse(lat, lon), jejuH(lat, lon));
@@ -619,7 +636,7 @@ const terrainGeo = buildSphere(TER_NLON, TER_NLAT, terrainCoarse, true);
 function meshVertH(i, j) {
   const lat = 90 - (j / TER_NLAT) * 180, lon = -180 + (i / TER_NLON) * 360;
   let h = terrainCoarse(lat, lon);
-  if (h > 0.12 && j > 0 && j < TER_NLAT) h += (hash(i % TER_NLON, j) - 0.5) * 0.16 * Math.min(1, h / 0.5 + 0.4);
+  if (h > 0.12 && j > 0 && j < TER_NLAT) h += (hash(i % TER_NLON, j) - 0.5) * 0.16 * Math.min(1, h / 0.5 + 0.4) * (LM_PADS.length ? 1 - lmPadW(lat, lon) : 1);
   return h;
 }
 function meshH(lat, lon) {
@@ -2876,6 +2893,11 @@ for (const lm of HUMAN_LANDMARKS) {
     const fh = base - hmin + 0.25;
     if (base - hmin > 0.08) part(g, new THREE.CylinderGeometry(r * (lm.lift ? 0.75 : 0.95), r * (lm.lift ? 0.75 : 1.05) + (lm.lift ? fh * 1.6 : 0), fh, 18), groundCol, 0, -fh / 2 + 0.02, 0);
   }
+  // 땅 위 랜드마크: 모형 자리(반지름 r)보다 높은 땅을 마당 높이로 깎아 모형이 땅에 파묻히지 않게 해요
+  if (!lm.isle && !lm.quay && !isSea && !lm.water && !lm.nocut) {
+    const ud = 1 / (R * DEG); // 1단위 = 몇 도
+    LM_PADS.push({ lat: lm.lat, lon: lm.lon, c: Math.cos(lm.lat * DEG), top: base - 0.03, ri: (r + 0.6) * ud, ro: (r * 1.5 + 1.8) * ud });
+  }
   g.position.copy(d).multiplyScalar(R + base);
   const m = new THREE.Matrix4().makeBasis(east, d, new THREE.Vector3().crossVectors(east, d));
   g.quaternion.setFromRotationMatrix(m).multiply(new THREE.Quaternion().setFromAxisAngle(UP, (lm.yaw || 0) * DEG));
@@ -2883,6 +2905,20 @@ for (const lm of HUMAN_LANDMARKS) {
   const tag = makeTag(lm.name, '#eef6ff', '#2f4f7a', lm.id); tag.position.y = size.y + 0.9; g.add(tag); geoTags.push(tag);
   g.userData.lm = lm; g.userData.r = r; g.userData.h = size.y;
   lmGroups.push(g);
+}
+// 마당을 깎은 자리의 지형 꼭짓점 높이를 다시 맞춰요
+{
+  const pa = terrainGeo.attributes.position;
+  for (const p of LM_PADS) {
+    const j0 = Math.max(1, Math.floor(((90 - p.lat - p.ro) / 180) * TER_NLAT)), j1 = Math.min(TER_NLAT - 1, Math.ceil(((90 - p.lat + p.ro) / 180) * TER_NLAT));
+    const dl = p.ro / Math.max(0.05, p.c), i0 = Math.floor(((p.lon - dl + 180) / 360) * TER_NLON), i1 = Math.ceil(((p.lon + dl + 180) / 360) * TER_NLON);
+    for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
+      const i = ((ii % TER_NLON) + TER_NLON) % TER_NLON;
+      const lat = 90 - (j / TER_NLAT) * 180, lon = -180 + (i / TER_NLON) * 360, rr = R + meshVertH(i, j), la = lat * DEG, lo = lon * DEG;
+      for (const iv of i === 0 ? [0, TER_NLON] : [i]) pa.setXYZ(j * (TER_NLON + 1) + iv, rr * Math.cos(la) * Math.sin(lo), rr * Math.sin(la), rr * Math.cos(la) * Math.cos(lo));
+    }
+  }
+  pa.needsUpdate = true;
 }
 // ---------------------------------------------------------------- 국제공항 모형
 // 활주로(흰 중앙선·끝 줄무늬), 계류장에 선 작은 비행기, 유리벽에 물결 지붕을 얹은 터미널, 관제탑, 바람자루. 앞(+z, 남쪽)이 터미널 정문이에요
