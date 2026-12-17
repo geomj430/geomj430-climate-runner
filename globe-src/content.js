@@ -170,14 +170,15 @@ const GEO_PEAKS = [
 // ---------------------------------------------------------------- 대륙별 인문 랜드마크 (모형과 이름표)
 // rr: 둘레에 나무·사구를 두지 않는 반지름(°), yaw: 모형 방향(°, 남쪽이 앞), water: 물 위에 놓는 모형(다리 등)
 // island: 섬에 있어 바다 위 섬 받침에 세워요(isle도 있으면 받침 대신 모형이 섬 지형을 직접 그려요). quay: 모형이 매립지 바닥(둑·물가)을 직접 그려서 받침 없이 그 자리에 세워요. 그 밖에 지도 칸이 바다인 해안 도시는 가장 가까운 땅으로 조금 옮겨 세워요
+// 땅 위 랜드마크는 모형 자리보다 높은 땅을 마당 높이로 깎아 파묻히지 않게 해요. nocut: 산비탈에 기대어 세운 모형(절벽 대불·산 위 궁전 등)이라 깎지 않아요
 const HUMAN_LANDMARKS = [
   {id:"gyeongbok", name:"경복궁", country:"대한민국", lat:37.5796, lon:126.977, rr:0.55, yaw:0},
   {id:"forbidden", name:"자금성", country:"중국", lat:39.9163, lon:116.3972, rr:0.55, yaw:0},
-  {id:"leshan", name:"러산 대불", country:"중국", lat:29.5446, lon:103.773, rr:0.45, yaw:0},
+  {id:"leshan", name:"러산 대불", country:"중국", lat:29.5446, lon:103.773, rr:0.45, yaw:0, nocut:1},
   {id:"fushimi", name:"후시미 이나리 신사", country:"일본", lat:34.9671, lon:135.7727, yaw:0},
   {id:"tajmahal", name:"타지마할", country:"인도", lat:27.1751, lon:78.0421, yaw:0},
   {id:"angkor", name:"앙코르와트", country:"캄보디아", lat:13.4125, lon:103.867, yaw:0},
-  {id:"kaaba", name:"메카 카바 신전", country:"사우디아라비아", lat:21.4225, lon:39.8262, yaw:0},
+  {id:"kaaba", name:"메카 카바 신전", country:"사우디아라비아", lat:21.4225, lon:39.8262, rr:0.8, yaw:0},
   {id:"burj", name:"부르즈 할리파", country:"아랍에미리트", lat:25.1972, lon:55.2744, yaw:0},
   {id:"mbs", name:"마리나 베이 샌즈와 머라이언", country:"싱가포르", lat:1.33, lon:103.86, yaw:0, quay:1},
   {id:"hagiasophia", name:"아야 소피아", country:"튀르키예", lat:41.0086, lon:28.9802, yaw:0},
@@ -190,10 +191,10 @@ const HUMAN_LANDMARKS = [
   {id:"kremlin", name:"크렘린과 성 바실리 대성당", country:"러시아", lat:55.7525, lon:37.6231, yaw:0},
   {id:"giza", name:"기자 피라미드", country:"이집트", lat:29.9792, lon:31.1342, rr:0.5, yaw:0},
   {id:"djenne", name:"젠네 대모스크", country:"말리", lat:13.9052, lon:-4.5551, rr:0.55, yaw:0},
-  {id:"lalibela", name:"랄리벨라 암굴 교회", country:"에티오피아", lat:12.0317, lon:39.0475, yaw:0},
+  {id:"lalibela", name:"랄리벨라 암굴 교회", country:"에티오피아", lat:12.0317, lon:39.0475, yaw:0, nocut:1},
   {id:"zimbabwe", name:"그레이트 짐바브웨 유적", country:"짐바브웨", lat:-20.2674, lon:30.9338, rr:0.55, yaw:0},
   {id:"chinggis", name:"칭기스칸 기마상", country:"몽골", lat:47.808, lon:107.536, rr:0.55, yaw:90},
-  {id:"potala", name:"포탈라궁", country:"중국(티베트)", lat:29.6578, lon:91.1169, rr:0.6, yaw:0},
+  {id:"potala", name:"포탈라궁", country:"중국(티베트)", lat:29.6578, lon:91.1169, rr:0.6, yaw:0, nocut:1},
   {id:"itchan", name:"히바 이찬칼라", country:"우즈베키스탄", lat:41.3786, lon:60.3586, rr:0.6, yaw:0},
   {id:"hassan2", name:"하산 2세 모스크", country:"모로코", lat:33.6086, lon:-7.6327, rr:0.5, yaw:-30},
   {id:"robben", name:"로벤섬", country:"남아프리카 공화국", lat:-33.8076, lon:18.3712, yaw:0, island:1},
@@ -204,7 +205,7 @@ const HUMAN_LANDMARKS = [
   {id:"totem", name:"스탠리 공원 토템폴", country:"캐나다", lat:49.30, lon:-123.14, rr:0.55, yaw:60, lift:1},
   {id:"chichen", name:"치첸이트사", country:"멕시코", lat:20.6843, lon:-88.5678, rr:0.55, yaw:45},
   {id:"panama", name:"파나마 운하", country:"파나마", lat:9.08, lon:-79.68, rr:0.5, yaw:-50},
-  {id:"machupicchu", name:"마추픽추", country:"페루", lat:-13.1631, lon:-72.545, rr:0.55, yaw:0},
+  {id:"machupicchu", name:"마추픽추", country:"페루", lat:-13.1631, lon:-72.545, rr:0.55, yaw:0, nocut:1},
   {id:"cristo", name:"리우데자네이루 예수상", country:"브라질", lat:-22.9519, lon:-43.2105, yaw:0},
   {id:"brasilia", name:"브라질리아 대성당", country:"브라질", lat:-15.7983, lon:-47.8756, rr:0.55, yaw:0},
   {id:"obelisco", name:"부에노스아이레스 오벨리스크", country:"아르헨티나", lat:-34.6037, lon:-58.3816, yaw:0},
