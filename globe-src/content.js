@@ -287,6 +287,49 @@ const CLIMATE_CARDS = [
   {id:"H", city:"라파스", country:"볼리비아", lat:-16.5, lon:-68.15, fact:"해발 약 3,600m에 있는 볼리비아의 행정 수도예요. 열대에 있지만 높아서 1년 내내 서늘해요.", clim:{st:"엘알토 국제공항(라파스 위쪽 고원)", alt:4058, src:"jma", t:[9,9,8.8,8.1,6.5,5.3,4.9,5.8,7.3,8.6,9.5,9.4], p:[124.9,119.6,82,30.3,14,9.9,7.5,11,29.6,48.2,44.5,108.3]}}
 ];
 
+// ---------------------------------------------------------------- 랜드마크 세트와 보상 옷
+// 세트의 랜드마크를 모두 발견하면 그 주제에 맞는 옷(outfit)을 얻어 도감 '세트·옷장'에서 갈아입어요. 한 랜드마크가 여러 세트에 들어갈 수 있어요
+// why: 세트의 학습 포인트, wear: 옷이 그 주제에 맞는 까닭
+const LM_SETS = [
+  {id:"dry", emoji:"🏜️", name:"건조 기후의 유산", lms:["giza","kaaba","burj","itchan","uluru"],
+   why:"비가 아주 적은 사막(BW)에 있는 랜드마크예요. 나무가 귀해 돌·흙 건축이 많고, 오아시스와 물길 둘레에 도시가 생겼어요.",
+   outfit:"desert", oname:"사막 탐험복", wear:"햇볕이 강하고 일교차가 큰 사막에서는 챙 넓은 모자와 목 가리개로 햇빛을 막고, 밝은 색의 헐렁한 긴 옷으로 몸을 덮어 뜨거운 햇볕과 모래바람을 피해요."},
+  {id:"tropic", emoji:"🌴", name:"열대 기후의 유산", lms:["angkor","mbs","chichen","panama","cristo"],
+   why:"1년 내내 덥고 비가 많은 열대(Af·Am·Aw)의 랜드마크예요. 울창한 밀림 속 유적과 비가 많아 물이 넉넉한 운하가 있어요.",
+   outfit:"tropic", oname:"열대 탐험복", wear:"덥고 습한 열대에서는 바람이 잘 통하는 얇고 밝은 옷과, 햇빛은 가리고 바람은 드나드는 밀짚모자가 좋아요."},
+  {id:"cold", emoji:"❄️", name:"추운 땅의 랜드마크", lms:["kremlin","frontenac","chinggis","sejongstn","jangbogostn"],
+   why:"겨울이 길고 추운 냉대(Df·Dw)와 남극 빙설 기후(EF)의 랜드마크예요. 한겨울 기온이 영하로 크게 떨어져요.",
+   outfit:"polar", oname:"극지 탐험복", wear:"추운 곳에서는 두툼한 패딩과 털모자·목도리로 몸의 열이 빠져나가지 않게 막고, 눈에 잘 띄는 밝은 색 옷을 입어요."},
+  {id:"ancient", emoji:"🏺", name:"고대 문명의 흔적", lms:["giza","parthenon","colosseum","machupicchu","zimbabwe","moai"],
+   why:"수백~수천 년 전 사람들이 돌을 다듬어 쌓은 유적이에요. 이집트·그리스·로마·잉카·쇼나·라파누이 문명이 남겼어요.",
+   outfit:"archaeo", oname:"고고학자 옷", wear:"유적을 조사하는 고고학자처럼 햇빛을 막는 탐험모와 튼튼한 카키색 옷을 입고, 손에는 돋보기를 들었어요."},
+  {id:"faith", emoji:"🕌", name:"세계의 종교 건축", lms:["hagiasophia","sagrada","djenne","lalibela","fushimi","leshan"],
+   why:"크리스트교·이슬람교·불교·신토의 건축이에요. 둥근 지붕(돔), 흙벽돌, 바위를 깎은 교회, 붉은 기둥 문(도리이)처럼 지역의 재료와 기후에 맞게 지었어요.",
+   outfit:"mosaic", oname:"모자이크 망토", wear:"아야 소피아의 금빛 모자이크와 사그라다 파밀리아의 알록달록한 스테인드글라스를 닮은 망토예요."},
+  {id:"royal", emoji:"👑", name:"왕과 황제의 건축", lms:["gyeongbok","forbidden","potala","tajmahal","kremlin"],
+   why:"왕이나 황제가 살거나 다스리던 궁궐, 왕비를 기리며 지은 무덤이에요. 나라마다 권위를 보여 주는 방식이 달라요.",
+   outfit:"royal", oname:"왕실 나들이옷", wear:"궁궐 탐방을 기념하는 보랏빛 옷과 작은 금관이에요."},
+  {id:"port", emoji:"⚓", name:"바다와 항구의 랜드마크", lms:["liberty","goldengate","opera","robben","hassan2"],
+   why:"바닷가나 항구에 세운 랜드마크예요. 배를 타고 들어오는 사람들이 가장 먼저 보는 도시의 얼굴이에요.",
+   outfit:"sailor", oname:"선원 옷", wear:"바다를 누비는 선원처럼 흰 세일러복과 남색 깃, 동그란 선원 모자를 썼어요."},
+  {id:"city", emoji:"🗼", name:"도시의 상징", lms:["eiffel","bigben","brandenburg","obelisco","rushmore","brasilia"],
+   why:"탑·시계탑·문·기념비처럼 나라나 도시를 대표하는 상징물이에요. 브라질리아는 계획해서 새로 만든 수도예요.",
+   outfit:"city", oname:"도시 여행복", wear:"여러 도시를 여행하는 여행자처럼 베이지색 트렌치코트에 빨간 베레모를 썼어요."}
+];
+// 옷: 학생 모델의 재질(교복 색 이름)을 바꿀 색과, 모자 같은 장식(acc, game.js OUTFIT_ACC). plaid: 치마 체크무늬 [어두운 바탕, 바탕, 줄] 색
+// 재질 이름: jacket 블레이저, jacketD 주머니·허리밴드, lapel 깃 테두리, shirt 셔츠, ribbon·ribbonD 리본, gold 단추, sock 니삭스, shoe·shoeD 구두, bag·bagL·bagD 가방
+const OUTFITS = [
+  {id:"school", name:"기본 교복", emoji:"🎒", colors:{}},
+  {id:"desert", name:"사막 탐험복", emoji:"🏜️", acc:["desertHat"], colors:{jacket:"#f1e8d4", jacketD:"#d9c8a2", lapel:"#cbb488", shirt:"#fffaf0", ribbon:"#d9843a", ribbonD:"#b86a2a", sock:"#e9dcc0", shoe:"#b98a55", shoeD:"#9a6d3d", gold:"#c9a26a"}, plaid:["#cdb88f","#e2d2ad","#a88d5e"]},
+  {id:"tropic", name:"열대 탐험복", emoji:"🌴", acc:["strawHat"], colors:{jacket:"#5cc3ad", jacketD:"#3fa18c", lapel:"#ffffff", shirt:"#ffffff", ribbon:"#ff8a3d", ribbonD:"#e06a22", sock:"#ffffff", shoe:"#c98b4f", shoeD:"#a96d36", gold:"#ffd24a"}, plaid:["#f0a23a","#f7c948","#ffffff"]},
+  {id:"polar", name:"극지 탐험복", emoji:"❄️", acc:["beanie","scarf"], colors:{jacket:"#ec6a3c", jacketD:"#c94f27", lapel:"#ffffff", shirt:"#f6f6f2", ribbon:"#2f6fb5", ribbonD:"#24579a", sock:"#3b4a6b", shoe:"#5a3b2a", shoeD:"#432b1d", gold:"#ffffff"}, plaid:["#4d5566","#6b7488","#e9edf5"]},
+  {id:"archaeo", name:"고고학자 옷", emoji:"🏺", acc:["pithHelmet","magnifier"], colors:{jacket:"#b3a06c", jacketD:"#8f7c4b", lapel:"#a08b57", shirt:"#f2ead6", ribbon:"#9b5a2e", ribbonD:"#7a4421", sock:"#6b5434", shoe:"#5a3a22", shoeD:"#432a17", gold:"#6e5a35"}, plaid:["#6d5233","#87683f","#c9b07a"]},
+  {id:"mosaic", name:"모자이크 망토", emoji:"🕌", acc:["cape"], colors:{jacket:"#34408f", jacketD:"#26306f", lapel:"#e4b94a", ribbon:"#e4b94a", ribbonD:"#c99a2e", gold:"#e4b94a"}, plaid:["#1f2860","#2e3a85","#e4b94a"]},
+  {id:"royal", name:"왕실 나들이옷", emoji:"👑", acc:["crown"], colors:{jacket:"#7a3fa0", jacketD:"#5d2b7d", lapel:"#e7c55a", ribbon:"#e7c55a", ribbonD:"#c9a43a", sock:"#ffffff", shoe:"#b8323c", shoeD:"#962530", gold:"#e7c55a"}, plaid:["#4a1f66","#62308a","#e7c55a"]},
+  {id:"sailor", name:"선원 옷", emoji:"⚓", acc:["sailorHat"], colors:{jacket:"#f7f7f4", jacketD:"#24407a", lapel:"#24407a", shirt:"#24407a", ribbon:"#d8343f", ribbonD:"#b5242f", sock:"#ffffff", shoe:"#24407a", shoeD:"#1a2f5c", gold:"#24407a"}, plaid:["#1b3266","#24407a","#ffffff"]},
+  {id:"city", name:"도시 여행복", emoji:"🗼", acc:["beret"], colors:{jacket:"#c9a56f", jacketD:"#a8844f", lapel:"#b8945c", ribbon:"#2f3242", ribbonD:"#1f2130", sock:"#2a2a30", shoe:"#2a2a2a", shoeD:"#1a1a1a", gold:"#6b5132"}, plaid:["#7a1f2c","#b23a48","#f0d070"]}
+];
+
 // ---------------------------------------------------------------- 국제공항 (비행기로 공항과 공항 사이를 날아가요)
 // code: IATA 공항 코드. 게임 속 랜드마크 모형이 실제보다 아주 커서(약 1°), 도심 랜드마크와 겹치지 않게
 // 실제 공항 자리(real)에서 조금 떨어뜨려 놓았어요(게임 지형에서 둘레가 평평한 곳으로). 인천은 실제처럼 바다의 섬(영종도)에 있어요.
