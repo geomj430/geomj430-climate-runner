@@ -163,6 +163,29 @@ body.globeView #hint{bottom:max(14px,env(safe-area-inset-bottom))}
 .ctable{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;text-align:center;font-variant-numeric:tabular-nums}
 .ctable th,.ctable td{border:1px solid var(--line);padding:3px 1px}.ctable th{background:#f3ead4;font-weight:700;white-space:nowrap;padding:3px 4px}
 .cgraph .src{font-size:12.5px;color:var(--muted);line-height:1.55;margin:8px 0 4px}
+.wardrobe{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff6e0;border:2px solid #e6c25a;border-radius:12px;padding:6px 10px;margin-bottom:10px;font-size:15px}
+.wardrobe .btn{font-size:13.5px;padding:4px 10px}
+.sets{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.lset{border:2px dashed #c9b8a4;border-radius:14px;padding:8px 10px;background:#f4efe8;font-size:13.5px;line-height:1.45}
+.lset.done{border:2px solid var(--line);background:#fffdf7;box-shadow:0 3px 0 var(--line)}
+.lset .sh{display:flex;justify-content:space-between;align-items:center}
+.lset .sh b{font:17px var(--display)}
+.lset .cnt{font:16px var(--display);color:#2f4f7a}
+.lset .bar{height:9px;border-radius:6px;background:#e2d8cb;margin:5px 0 6px;overflow:hidden}
+.lset .bar i{display:block;height:100%;background:linear-gradient(90deg,#f2b84b,#e6893a);border-radius:6px}
+.lset.done .bar i{background:linear-gradient(90deg,#5cc08a,#2f9e6b)}
+.lset .lms{display:flex;flex-wrap:wrap;gap:4px}
+.lset .lms span{background:#e9e1d6;border-radius:8px;padding:1px 7px;color:var(--muted)}
+.lset .lms span.got{background:#fff1c7;color:#2e2a24}
+.lset .lms img.lmi{height:18px;width:18px;vertical-align:-4px}
+.lset .why{margin:6px 0;color:#4a4036}
+.lset .reward{display:flex;align-items:center;gap:8px;border-top:1px dashed #c9b8a4;padding-top:6px}
+.lset .reward>div{flex:1}
+.lset .reward small{display:block;color:var(--muted)}
+.lset .reward .btn{font-size:13.5px;padding:4px 10px;white-space:nowrap}
+.lset .sw{display:grid;grid-template-columns:repeat(2,14px);gap:2px;flex:none}
+.lset .sw i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.25)}
+.lset:not(.done) .sw{filter:grayscale(.6);opacity:.6}
 .stamp.lmk{text-align:center;background:#f4efe8;border-style:dashed}
 .stamp.lmk.got{background:#fffdf7;border-style:solid}
 .stamp.lmk .em{display:block;font-size:26px}

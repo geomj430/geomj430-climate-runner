@@ -16,7 +16,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 
 // ---------------------------------------------------------------- 저장
 const SAVE_KEY = 'globe-explorer-v1';
-const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, cards: {}, lms: {}, fx: null, fxManual: false });
+const blankSave = () => ({ visited: {}, stars: {}, stamps: {}, mission: 0, pos: null, sound: true, cards: {}, lms: {}, fx: null, fxManual: false, outfit: 'school' });
 let save = blankSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && typeof s === 'object') save = Object.assign(blankSave(), s); } catch (e) {}
 let saveTimer = 0;
@@ -1163,8 +1163,169 @@ function syncRig() {
   new GLTFLoader().parse(bin.buffer, '', (g) => {
     const m = g.scene;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
-    body.add(m); bindRig(m); syncRig();
+    body.add(m); bindRig(m); syncRig(); heroReady(m);
   }, (e) => console.error('캐릭터 모델을 읽지 못했어요', e));
+}
+// ---------------------------------------------------------------- 옷 갈아입기 (랜드마크 세트 보상: content.js LM_SETS·OUTFITS)
+// 학생 모델의 재질은 블렌더에서 교복 색 이름(#2e3c64 등)으로 지어져 있어요. 옷을 바꾸면 그 재질의 색과 치마 무늬를 바꾸고,
+// 모자 같은 장식은 모델 좌표(발바닥 y=0, 앞이 +z, 머리 가운데 y≈1.07)로 만들어 처음 자세 기준으로 뼈에 붙여요.
+const MAT_ROLE = { jacket: '#2e3c64', jacketD: '#1f2a49', lapel: '#3a4a78', shirt: '#f6f5f0', ribbon: '#cc2f3f', ribbonD: '#a8212f', gold: '#d9ad4b', sock: '#262d48', shoe: '#6b3d22', shoeD: '#55301a', bag: '#5e3e2a', bagL: '#74513a', bagD: '#4a2f1f' };
+const heroMats = {}, heroBones = {}, heroRest = {};
+let heroRoot = null, plaidSrc = null, plaidMat = null, accNow = [];
+const plaidCache = {};
+function heroReady(root) {
+  heroRoot = root; root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  root.traverse((o) => {
+    if (o.isBone) { const k = o.name.replace(/[^A-Za-z0-9_]/g, ''); heroBones[k] = o; heroRest[k] = inv.clone().multiply(o.matrixWorld).invert(); }
+    if (o.isMesh) for (const m of [].concat(o.material)) {
+      if (m.name === 'PLAID') { plaidMat = m; plaidSrc = m.map; } else if (/^#/.test(m.name)) heroMats[m.name] = m;
+      if (!m.userData.c0) m.userData.c0 = m.color.clone();
+    }
+  });
+  wearOutfit(outfitUnlocked(save.outfit) ? save.outfit : 'school', true);
+}
+// 치마 체크무늬: 원래 남색 체크(밝기 31~161)를 밝기에 따라 [어두운 바탕 → 바탕 → 줄] 색으로 바꿔 그려요
+function plaidTex(cols) {
+  const key = cols.join(); if (plaidCache[key]) return plaidCache[key];
+  const img = plaidSrc.image, w = img.width, h = img.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0); const id = g.getImageData(0, 0, w, h), d = id.data;
+  const [a, b, c] = cols.map(hex);
+  for (let i = 0; i < d.length; i += 4) {
+    const t = clamp((0.3 * d[i] + 0.55 * d[i + 1] + 0.15 * d[i + 2] - 31) / 130, 0, 1);
+    const [p, q, u] = t < 0.19 ? [a, b, t / 0.19] : [b, c, (t - 0.19) / 0.81];
+    for (let k = 0; k < 3; k++) d[i + k] = p[k] + (q[k] - p[k]) * u;
+  }
+  g.putImageData(id, 0, 0);
+  const tx = new THREE.CanvasTexture(cv);
+  for (const k of ['wrapS', 'wrapT', 'flipY', 'colorSpace', 'magFilter', 'minFilter', 'anisotropy']) tx[k] = plaidSrc[k];
+  tx.repeat.copy(plaidSrc.repeat); tx.offset.copy(plaidSrc.offset);
+  return (plaidCache[key] = tx);
+}
+// 모델 좌표의 장식을 뼈에 붙여요(뼈가 움직이면 함께 움직여요)
+function attachAcc(bone, obj) {
+  const b = heroBones[bone]; if (!b) return;
+  obj.updateMatrix(); obj.matrix.premultiply(heroRest[bone]); obj.matrix.decompose(obj.position, obj.quaternion, obj.scale);
+  obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  b.add(obj); accNow.push(obj);
+}
+const accMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0, side: THREE.DoubleSide, ...o });
+const am = (geo, c, x = 0, y = 0, z = 0, r, s, mo) => { const m = new THREE.Mesh(geo, accMat(c, mo)); m.position.set(x, y, z); if (r) m.rotation.set(...r); if (s) m.scale.set(...s); return m; };
+const HEAD_Y = 1.07;
+// 모자들은 머리 가운데(0, 1.07, 0)를 기준으로 짜요. 머리카락이 위로 약 0.33, 옆으로 약 0.3까지 부풀어 있어요
+const OUTFIT_ACC = {
+  desertHat() { // 챙 넓은 흰 사막 모자 + 뒤로 늘어진 목 가리개
+    const g = new THREE.Group();
+    g.add(am(new THREE.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#f6efe0', 0, 0.12, 0, null, [1.05, 0.85, 1.08]));
+    g.add(am(new THREE.CylinderGeometry(0.31, 0.31, 0.05, 28, 1, true), '#c99a5a', 0, 0.14, 0, null, [1.05, 1, 1.08]));
+    g.add(am(new THREE.CylinderGeometry(0.52, 0.55, 0.018, 32), '#f6efe0', 0, 0.12, 0.02));
+    const flap = am(new THREE.CylinderGeometry(0.33, 0.37, 0.24, 20, 1, true, Math.PI * 0.62, Math.PI * 0.76), '#f6efe0', 0, -0.01, -0.02);
+    g.add(flap);
+    g.position.y = HEAD_Y + 0.06; g.rotation.x = -0.08; attachAcc('head', g); return true;
+  },
+  strawHat() { // 밀짚모자(빨간 띠, 꽃 한 송이)
+    const g = new THREE.Group(), straw = '#e9c873';
+    g.add(am(new THREE.CylinderGeometry(0.25, 0.3, 0.2, 24), straw, 0, 0.2, 0));
+    g.add(am(new THREE.CylinderGeometry(0.305, 0.305, 0.06, 24, 1, true), '#d8343f', 0, 0.13, 0));
+    g.add(am(new THREE.CylinderGeometry(0.5, 0.52, 0.02, 32), straw, 0, 0.1, 0));
+    g.add(am(new THREE.TorusGeometry(0.51, 0.012, 6, 40), '#d4ae55', 0, 0.1, 0, [Math.PI / 2, 0, 0]));
+    const fl = new THREE.Group(); fl.position.set(0.24, 0.16, 0.14); fl.rotation.set(0, 0.6, 0);
+    for (let k = 0; k < 5; k++) fl.add(am(new THREE.SphereGeometry(0.045, 10, 6), '#ff5f86', Math.cos(k * 1.257) * 0.045, Math.sin(k * 1.257) * 0.045, 0, null, [1, 1, 0.45]));
+    fl.add(am(new THREE.SphereGeometry(0.025, 8, 6), '#ffd24a', 0, 0, 0.02));
+    g.add(fl);
+    g.position.y = HEAD_Y + 0.1; g.rotation.x = -0.1; attachAcc('head', g); return true;
+  },
+  beanie() { // 방울 털모자
+    const g = new THREE.Group();
+    g.add(am(new THREE.SphereGeometry(0.315, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), '#2f6fb5', 0, 0.08, 0, null, [1.03, 1.0, 1.06]));
+    g.add(am(new THREE.TorusGeometry(0.315, 0.05, 10, 32), '#f4f4f0', 0, 0.08, 0, [Math.PI / 2, 0, 0], [1.03, 1.06, 1]));
+    g.add(am(new THREE.IcosahedronGeometry(0.09, 1), '#f4f4f0', 0, 0.4, 0));
+    for (let k = -2; k <= 2; k++) g.add(am(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), '#24579a', Math.sin(k * 0.3) * 0.3, 0.2, Math.cos(k * 0.3) * 0.3, [-0.55 * Math.cos(k * 0.3), 0, 0.55 * Math.sin(k * 0.3)]));
+    g.position.y = HEAD_Y + 0.1; g.rotation.x = -0.12; attachAcc('head', g); return true;
+  },
+  scarf() { // 줄무늬 목도리
+    const g = new THREE.Group();
+    g.add(am(new THREE.TorusGeometry(0.15, 0.05, 10, 28), '#e9edf5', 0, 0, 0, [Math.PI / 2, 0, 0], [1.1, 1, 1]));
+    g.add(am(new THREE.TorusGeometry(0.15, 0.052, 10, 14, Math.PI * 0.5), '#d8343f', 0, 0, 0, [Math.PI / 2, 0, Math.PI * 0.25], [1.1, 1, 1]));
+    const tail = am(new THREE.BoxGeometry(0.075, 0.2, 0.03), '#e9edf5', 0.08, -0.11, 0.17, [0.2, 0, 0.12]);
+    tail.add(am(new THREE.BoxGeometry(0.077, 0.04, 0.032), '#d8343f', 0, -0.06, 0));
+    g.add(tail);
+    g.position.y = 0.775; attachAcc('spine', g); return true; // 턱이 y≈0.79라 목도리는 어깨 위에 둘러요
+  },
+  pithHelmet() { // 탐험모(둥근 헬멧 + 챙 + 띠)
+    const g = new THREE.Group(), kh = '#d8c99d';
+    g.add(am(new THREE.SphereGeometry(0.32, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), kh, 0, 0.1, 0, null, [1.02, 1.0, 1.1]));
+    g.add(am(new THREE.CylinderGeometry(0.33, 0.33, 0.05, 28, 1, true), '#7a5a35', 0, 0.13, 0, null, [1.02, 1, 1.1]));
+    g.add(am(new THREE.CylinderGeometry(0.43, 0.45, 0.02, 32), kh, 0, 0.1, 0, [0.0, 0, 0], [1, 1, 1.12]));
+    g.add(am(new THREE.SphereGeometry(0.03, 8, 6), '#7a5a35', 0, 0.42, 0));
+    g.position.y = HEAD_Y + 0.08; g.rotation.x = -0.1; attachAcc('head', g); return true;
+  },
+  magnifier() { // 오른손에 든 돋보기
+    const g = new THREE.Group();
+    g.add(am(new THREE.CylinderGeometry(0.014, 0.016, 0.13, 8), '#6b4a2a', 0, 0, 0));
+    const lens = new THREE.Group(); lens.position.set(0, 0.12, 0);
+    lens.add(am(new THREE.TorusGeometry(0.055, 0.012, 8, 20), '#d9ad4b'));
+    lens.add(am(new THREE.CircleGeometry(0.055, 20), '#bfe3f5', 0, 0, 0, null, null, { transparent: true, opacity: 0.55, roughness: 0.1 }));
+    g.add(lens);
+    g.position.set(-0.212, 0.42, 0.04); g.rotation.set(0.5, 0, 0); attachAcc('handR', g); return false;
+  },
+  cape() { // 등 뒤 모자이크 망토(어깨에서 무릎 위까지, 가방을 덮어요)
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c2 = cv.getContext('2d');
+    const pal = ['#2a4fa8', '#3c7dd9', '#e4b94a', '#c8424a', '#2f9e8f', '#7a4fb0', '#f0d27a', '#1f3577'];
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    c2.fillStyle = '#e4b94a'; c2.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 8) for (let x = 0; x < 128; x += 8) { c2.fillStyle = pal[Math.floor(rnd() * pal.length)]; c2.fillRect(x + 1, y + 1, 6, 6); }
+    c2.fillStyle = '#e4b94a'; c2.fillRect(0, 120, 128, 8);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.magFilter = THREE.NearestFilter; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(1.4, 0.8);
+    const g = new THREE.Group();
+    const geo = new THREE.CylinderGeometry(0.27, 0.37, 0.5, 28, 4, true, Math.PI * 0.5, Math.PI);
+    { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); p.setZ(i, z * (1.05 + (0.26 - y) * 0.25)); } geo.computeVertexNormals(); }
+    const cape = new THREE.Mesh(geo, accMat('#ffffff', { map: tx })); cape.position.set(0, 0.6, -0.06); g.add(cape);
+    g.add(am(new THREE.TorusGeometry(0.115, 0.022, 8, 24), '#e4b94a', 0, 0.85, -0.01, [Math.PI / 2 - 0.15, 0, 0], [1.2, 1, 1]));
+    g.add(am(new THREE.SphereGeometry(0.028, 10, 8), '#c8424a', 0.11, 0.84, 0.08));
+    g.add(am(new THREE.SphereGeometry(0.028, 10, 8), '#c8424a', -0.11, 0.84, 0.08));
+    attachAcc('spine', g); return false;
+  },
+  crown() { // 작은 금관
+    const g = new THREE.Group(), gold = '#e7c55a';
+    g.add(am(new THREE.CylinderGeometry(0.15, 0.14, 0.07, 24, 1, true), gold, 0, 0, 0, null, null, { metalness: 0.4, roughness: 0.35 }));
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      g.add(am(new THREE.ConeGeometry(0.03, 0.09, 4), gold, Math.sin(a) * 0.145, 0.07, Math.cos(a) * 0.145, null, null, { metalness: 0.4, roughness: 0.35 }));
+      g.add(am(new THREE.SphereGeometry(0.018, 8, 6), k % 2 ? '#d8343f' : '#2f8fd9', Math.sin(a) * 0.152, 0.0, Math.cos(a) * 0.152));
+    }
+    g.position.set(0, HEAD_Y + 0.3, -0.02); g.rotation.x = -0.15; attachAcc('head', g); return true;
+  },
+  sailorHat() { // 흰 선원 모자(남색 띠)
+    const g = new THREE.Group();
+    g.add(am(new THREE.CylinderGeometry(0.29, 0.31, 0.13, 26), '#ffffff', 0, 0.06, 0));
+    g.add(am(new THREE.CylinderGeometry(0.315, 0.315, 0.05, 26, 1, true), '#24407a', 0, 0.02, 0));
+    g.add(am(new THREE.TorusGeometry(0.31, 0.035, 8, 30), '#ffffff', 0, 0.13, 0, [Math.PI / 2, 0, 0]));
+    g.add(am(new THREE.CircleGeometry(0.29, 26), '#ffffff', 0, 0.125, 0, [-Math.PI / 2, 0, 0]));
+    g.position.y = HEAD_Y + 0.2; g.rotation.set(-0.1, 0, 0.12); attachAcc('head', g); return true;
+  },
+  beret() { // 빨간 베레모(옆으로 살짝 기울여요)
+    const g = new THREE.Group();
+    g.add(am(new THREE.SphereGeometry(0.33, 24, 12), '#c0392b', 0, 0, 0, null, [1.0, 0.32, 1.0]));
+    g.add(am(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 6), '#8f2a20', 0, 0.11, 0));
+    g.position.y = HEAD_Y + 0.27; g.rotation.set(-0.12, 0, 0.22); attachAcc('head', g); return true;
+  }
+};
+// 받침에 따라 조사를 골라요(으로/로는 ㄹ 받침도 '로')
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; const j = c >= 0 && c < 11172 ? c % 28 : 0; return j && !(a === '으로' && j === 8) ? a : b; };
+const setCount = (st) => st.lms.filter((l) => save.lms[l]).length;
+const outfitUnlocked = (id) => id === 'school' || LM_SETS.some((s) => s.outfit === id && s.lms.every((l) => save.lms[l]));
+function wearOutfit(id, quiet) {
+  const o = OUTFITS.find((x) => x.id === id) || OUTFITS[0];
+  save.outfit = o.id; if (!quiet) persist();
+  if (!heroRoot) return o;
+  const cols = {}; for (const [role, c] of Object.entries(o.colors)) cols[MAT_ROLE[role]] = c;
+  for (const [name, m] of Object.entries(heroMats)) { if (cols[name]) m.color.set(cols[name]); else m.color.copy(m.userData.c0); }
+  if (plaidMat && plaidSrc) { plaidMat.map = o.plaid ? plaidTex(o.plaid) : plaidSrc; plaidMat.needsUpdate = true; }
+  for (const a of accNow) a.removeFromParent(); accNow = [];
+  let hat = false; for (const k of o.acc || []) hat = OUTFIT_ACC[k]() || hat;
+  if (heroBones.sprout) heroBones.sprout.scale.setScalar(hat ? 0.001 : 1); // 모자를 쓰면 머리 위 새싹은 숨겨요
+  return o;
 }
 // 배: 뾰족한 뱃머리와 둥근 선체의 작은 돛단배(빨간 아랫배·흰 뱃전·나무 갑판·삼각 돛·깃발·구명 튜브)
 const boat = new THREE.Group(); boat.visible = false; player.add(boat);
@@ -3101,7 +3262,13 @@ function checkDiscover() {
     const up = g.position.clone().normalize();
     burst(g.position.clone().addScaledVector(up, g.userData.h * 0.6), up, new THREE.Color('#ffd257'));
     sfx.right();
-    toast(`✨ 새 랜드마크 발견! <b>${lmIconHTML(lm.id)} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})`, 'disc');
+    const sets = LM_SETS.filter((st) => st.lms.includes(lm.id)), setLine = sets.map((st) => `${st.emoji} ${esc(st.name)} ${setCount(st)}/${st.lms.length}`).join(' · ');
+    toast(`✨ 새 랜드마크 발견! <b>${lmIconHTML(lm.id)} ${esc(lm.name)}</b>`, `${esc(lm.country)} · 도감에 기록했어요 (${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length})${setLine ? '<br>' + setLine : ''}`, 'disc');
+    // 세트를 다 모으면 그 주제의 옷을 얻고 바로 갈아입어요
+    for (const st of sets) if (setCount(st) === st.lms.length) setTimeout(() => {
+      wearOutfit(st.outfit); confetti(); sfx.mission();
+      toast(`🎉 세트 완성! ${st.emoji} <b>${esc(st.name)}</b>`, `보상으로 <b>${esc(st.oname)}</b>${josa(st.oname, '을', '를')} 얻어 바로 갈아입었어요 · 📖 도감 ‘세트·옷장’에서 다른 옷으로 바꿀 수 있어요`, 'disc');
+    }, 1800);
   }
 }
 
@@ -3578,7 +3745,7 @@ function cardGraphHTML(c) {
 let bookTab = 'c', bookCard = null;
 function openBook(tab) {
   if (tab) { bookTab = tab; bookCard = null; } paused = true;
-  const tabs = [['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['i', 'ℹ️ 정보']];
+  const tabs = [['c', `🃏 기후 카드 ${Object.keys(save.cards).length}/${CLIMATE_CARDS.length}`], ['l', `🏛️ 랜드마크 ${Object.keys(save.lms).length}/${HUMAN_LANDMARKS.length}`], ['s', `👗 세트·옷장 ${LM_SETS.filter((st) => setCount(st) === st.lms.length).length}/${LM_SETS.length}`], ['i', 'ℹ️ 정보']];
   let html = `<button class="btn close" data-close aria-label="닫기">✕</button><h2>📖 탐험 도감</h2>
     <div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${bookTab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>`;
   const gc = bookTab === 'c' && bookCard && save.cards[bookCard] && CLIMATE_CARDS.find((c) => c.id === bookCard);
@@ -3602,6 +3769,21 @@ function openBook(tab) {
         : `<div class="stamp lmk"><span class="em">❔</span><b>???</b><br>${esc(lm.country)}</div>`;
     }
     html += `</div>`;
+  } else if (bookTab === 's') {
+    const now = OUTFITS.find((o) => o.id === save.outfit) || OUTFITS[0];
+    html += `<p>주제가 같은 랜드마크를 묶은 <b>세트</b>예요. 세트의 랜드마크를 모두 발견하면 그 주제에 맞는 <b>옷</b>을 얻어 갈아입을 수 있어요. 한 랜드마크가 여러 세트에 들어 있기도 해요.</p>
+      <div class="wardrobe"><span>지금 입은 옷: <b>${now.emoji} ${esc(now.name)}</b></span>${now.id !== 'school' ? '<button class="btn" data-wear="school">🎒 기본 교복으로</button>' : ''}</div><div class="sets">`;
+    for (const st of LM_SETS) {
+      const n = setCount(st), done = n === st.lms.length, o = OUTFITS.find((x) => x.id === st.outfit), on = save.outfit === o.id;
+      const sw = [o.colors.jacket, o.plaid && o.plaid[1], o.colors.ribbon, o.colors.shoe].filter(Boolean).map((c) => `<i style="background:${c}"></i>`).join('');
+      html += `<div class="lset${done ? ' done' : ''}"><div class="sh"><b>${st.emoji} ${esc(st.name)}</b><span class="cnt">${n}/${st.lms.length}</span></div>
+        <div class="bar"><i style="width:${(n / st.lms.length) * 100}%"></i></div>
+        <div class="lms">${st.lms.map((id) => { const lm = HUMAN_LANDMARKS.find((l) => l.id === id); return save.lms[id] ? `<span class="got">${lmIconHTML(id)} ${esc(lm.name)}</span>` : `<span>❔ ??? <small>(${esc(lm.country)})</small></span>`; }).join('')}</div>
+        <p class="why">${esc(st.why)}</p>
+        <div class="reward"><span class="sw">${sw}</span><div><b>${done ? '🎁' : '🔒'} 보상: ${esc(st.oname)}</b><small>${done ? esc(st.wear) : `세트의 랜드마크 ${st.lms.length}곳을 모두 발견하면 얻어요.`}</small></div>
+        ${done ? (on ? '<button class="btn on" disabled>입는 중</button>' : `<button class="btn" data-wear="${o.id}">입어 보기</button>`) : ''}</div></div>`;
+    }
+    html += `</div>`;
   } else {
     html += `<h3>이 지구본은 무엇으로 만들었나요?</h3>
       <p>땅의 색은 NASA 위성 사진(여름)에서 본 실제 식생의 색이에요. 숲은 진한 초록, 초원은 연두·누런색, 사막은 모래색, 빙하는 흰색이에요. 나무도 초록빛이 강한 곳에 많이 자라요. 기후는 위도·경도 0.5° 간격의 쾨펜-가이거 기후 구분 자료를 학교에서 배우는 14가지 기후로 묶었고(해발 약 2,000m 이상은 고산 기후), 높낮이는 위성으로 잰 지형 고도 자료, 나라 경계는 Natural Earth 지도 자료로 그렸어요. 산의 높이는 잘 보이도록 실제보다 약 ${Math.round((EX * KM) / 8.85)}배 과장했고, 해발 약 2,000m 넘는 고산·고원은 높이와 기복을 조금 더 과장했어요. 게임 속 1걸음 거리는 실제로 약 ${Math.round(KM)}km예요.</p>
@@ -3617,6 +3799,7 @@ $('#book').addEventListener('click', (e) => {
   if (e.target === $('#book') || (t && t.hasAttribute('data-close'))) { $('#book').hidden = true; paused = false; canvas.focus({ preventScroll: true }); return; }
   if (!t) return;
   if (t.dataset.tab) openBook(t.dataset.tab);
+  if (t.dataset.wear && outfitUnlocked(t.dataset.wear)) { const y = $('#bookSheet').scrollTop; const o = wearOutfit(t.dataset.wear); sfx.right(); openBook(); $('#bookSheet').scrollTop = y; toast(`${o.emoji} <b>${esc(o.name)}</b>${josa(o.name, '으로', '로')} 갈아입었어요`); }
   if (t.dataset.graph) { bookCard = t.dataset.graph; openBook(); $('#bookSheet').scrollTop = 0; }
   if (t.hasAttribute('data-back')) { const id = bookCard; bookCard = null; openBook(); $(`#bookSheet [data-graph="${id}"]`)?.scrollIntoView({ block: 'center' }); }
   if (t.hasAttribute('data-resetall') && confirm('저장된 위치와 설정을 지울까요?')) { save = blankSave(); persist(); location.reload(); }
@@ -4423,7 +4606,7 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
-window.__game = { player, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
