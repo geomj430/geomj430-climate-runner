@@ -5241,7 +5241,7 @@ function step(dt) {
   const gRaw = hDir(P), inStrait = gRaw > -0.05 && !!straitAt(dirLat(P), dirLon(P));
   const onWater = (gRaw < -0.05 || inStrait) && !apAt(P); // 공항 섬(인천) 위는 걸어 다녀요
   mode = onWater ? 'boat' : 'walk';
-  let speed = mode === 'boat' ? (run ? 18 : 11) : run ? 9 : 5;
+  let speed = mode === 'boat' ? (run ? 18 : 11) : run ? 8 : 5; // 땅 달리기 9→8(살짝 느리게)
   if (mag > 0.08 && mode === 'walk') {
     const ahead = tmpV.copy(P).addScaledVector(F, 0.8 / R).normalize();
     const slope = (Math.max(0, hDir(ahead)) - Math.max(0, gRaw)) / 0.8;
