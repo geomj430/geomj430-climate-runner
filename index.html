@@ -1709,6 +1709,17 @@ function newGame() {
     quiz: null, quizN: 0, qPools: {}, hold: false, boss: null, bossPending: false, fest: null,
     cardAt: 1, cardDue: 0, cardDone: false, orbs: 0, orbsOut: [], orbTip: false, orbAt: [], orbDue: 0, quizRight: 0, quizTotal: 0, stomps: 0, bossKills: 0, newCards: [] };
   Object.assign(player, { y: GROUND, prevY: GROUND, vy: 0, onGround: true, jumps: 0, slide: false, inv: 0 });
+  lapReset();
+}
+/* Play summary for the leaderboard: what earned the points of this lap (full course) or this run (one climate).
+   The server rebuilds the score from it and checks every count against the time played. */
+function lapReset() {
+  G.ls = { d0: G.dist, dp0: Math.floor((G.dist - (G.bossDist || 0)) / 10), fv: 0, ev: 0, base: 0, q: 0, bs: 0, bo: 0, bk: 0, st: 0, hd: 0, gm: 0, cd: 0, pass: 0, hf: 0, cut: 0, z: 0, k: 0 };
+}
+function lapSummary() {
+  const l = G.ls, o = { v: 1, lap: (G.only ?? -1) < 0 ? G.loop : 0, lm: Math.floor((G.dist - l.d0) / 10), dp: Math.floor((G.dist - (G.bossDist || 0)) / 10) - l.dp0 };
+  ['z', 'k', 'fv', 'ev', 'base', 'q', 'bs', 'bo', 'bk', 'st', 'hd', 'gm', 'cd', 'pass', 'hf', 'cut'].forEach(k => { o[k] = l[k]; });
+  return o;
 }
 function enterZone(n, attract) {
   G.prevZi = G.zi; G.zi = n; G.fade = 0; G.event = null; G.eventDone = false; G.heartGiven = false;
@@ -1733,7 +1744,7 @@ function startFever() {
 function endFever(broken) { if (!(G.fever > 0)) return; G.fever = 0; G.pops.push({ text: broken ? '피버 끝!' : '피버 종료', x: player.x + 18, y: player.y - 110, t: 0, c: '#9a7ed0', big: true }); }
 function addScore(base, x, y, combo = true, color = '#f0a91a', label) {
   if (combo) { G.combo++; G.bestCombo = Math.max(G.bestCombo, G.combo); if (G.combo % 5 === 0 && G.combo <= 20) { fxRing(player.x + 18, player.y - 30, '#ffd75a'); G.pops.push({ text: `콤보 ×${mult()}!`, x: player.x + 18, y: player.y - 104, t: 0, c: '#e8573a', big: true }); beep(990, 0.12, 'triangle', 0.05, 300); } }
-  const pts = base * (combo ? mult() : 1) * (G.fever > 0 ? 2 : 1); G.bonus += pts;
+  const pts = base * (combo ? mult() : 1) * (G.fever > 0 ? 2 : 1); G.bonus += pts; G.ls.ev += pts; G.ls.base += base;
   if (combo && G.combo >= (G.nextFever || FEVER_AT) && !(G.fever > 0) && state === 'play') startFever();
   G.pops.push({ text: label || `+${pts}`, x, y, t: 0, c: color });
   return pts;
@@ -1802,7 +1813,7 @@ function answerQuiz(pick) {
   const bA = $('qA'), bB = $('qB'); bA.disabled = bB.disabled = true;
   (okUp ? bA : bB).classList.add('ok'); if (ok === false) (pick === 'up' ? bA : bB).classList.add('bad');
   const res = $('qRes');
-  if (ok) { G.quizRight++; addScore(150, player.x + 18, player.y - 92, true, '#4f9150', null); res.textContent = `정답이에요! +${150 * mult()}점`; res.className = 'qres good'; fxConfetti(W / 2, 220, 44); [784, 1046, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.16, 'triangle', 0.06), i * 100)); }
+  if (ok) { G.quizRight++; G.ls.q++; addScore(150, player.x + 18, player.y - 92, true, '#4f9150', null); res.textContent = `정답이에요! +${150 * mult()}점`; res.className = 'qres good'; fxConfetti(W / 2, 220, 44); [784, 1046, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.16, 'triangle', 0.06), i * 100)); }
   else { res.textContent = ok === false ? `아쉬워요! 정답은 "${q.ans}"예요.` : `시간이 다 됐어요. 정답은 "${q.ans}"예요.`; res.className = 'qres bad'; beep(260, 0.3, 'triangle', 0.06, -80); }
   $('qGo').hidden = false;
   clearTimeout(quizTimer); quizTimer = setTimeout(closeQuiz, ok ? 1800 : 2600);
@@ -1875,9 +1886,9 @@ function updateBoss(dt) {
   }
 }
 function bossDamage(B, x, y, pts) {
-  B.hp--; B.inv = 0.9; G.shake = RM ? 0 : 0.18; fxBossHit(x, y);
+  B.hp--; B.inv = 0.9; G.shake = RM ? 0 : 0.18; fxBossHit(x, y); if (pts === 200) G.ls.bs++; else G.ls.bo++;
   addScore(pts, x, y - 20, true, '#e8573a'); beep(880, 0.1, 'square', 0.05, 500); setTimeout(() => beep(660, 0.12, 'square', 0.04, -200), 90);
-  if (B.hp <= 0) { slowT = 0.9; fxConfetti(x, y, 60); B.dead = true; B.st = 'dead'; B.t = 0; B.vy = -700; B.plan = []; G.bossKills++; addScore(500, x, y - 50, true, '#e8573a', null); G.shots = []; G.orbsOut = []; }
+  if (B.hp <= 0) { slowT = 0.9; fxConfetti(x, y, 60); B.dead = true; B.st = 'dead'; B.t = 0; B.vy = -700; B.plan = []; G.bossKills++; G.ls.bk++; addScore(500, x, y - 50, true, '#e8573a', null); G.shots = []; G.orbsOut = []; }
 }
 function bossBox(B) { const bot = GROUND + B.yo; return { x: B.x + 14, y: bot - B.h + 12, w: B.w - 28, h: B.h - 16 }; }
 function bossContact(pb) {
@@ -1937,7 +1948,7 @@ function update(dt, attract) {
   // During a boss fight running earns no points (distance still counts in m), so a quick win beats stalling.
   const bossOn = !attract && g.boss && !g.boss.dead;
   if (bossOn) g.bossDist = (g.bossDist || 0) + dx;
-  if (!attract && g.fever > 0) { if (!bossOn) g.feverAcc += dx / 10; const add = Math.floor(g.feverAcc); g.bonus += add; g.feverAcc -= add; if (!(g.fest || (g.boss && g.boss.dead) || g.banner.t <= CARD_T)) g.fever -= dt; // fever time holds while the stage changes over and while the climate card is up if (g.fever <= 0) endFever(false);
+  if (!attract && g.fever > 0) { if (!bossOn) g.feverAcc += dx / 10; const add = Math.floor(g.feverAcc); g.bonus += add; g.ls.fv += add; g.feverAcc -= add; if (!(g.fest || (g.boss && g.boss.dead) || g.banner.t <= CARD_T)) g.fever -= dt; // fever time holds while the stage changes over and while the climate card is up if (g.fever <= 0) endFever(false);
     if (Math.random() < dt * 30) emit(1, { x: player.x + 4, y: player.y - 20 - Math.random() * 30, shape: 'star', c: ['#ff8fb1', '#ffd75a', '#9fe0a0', '#7cc4f0', '#b9a0e8'], g: 0, sp: 40, vx: -g.speed * 0.6, max: 0.5, s: 3.5 }); }
   // Stage progress follows time at the starting pace (not distance), so every climate lasts about as long even as the run speeds up.
   const zdx = dx * Math.min(1, 360 / Math.max(1, g.speed));
@@ -1977,7 +1988,7 @@ function update(dt, attract) {
   if (g.boss) updateBoss(dt);
   if (g.fest) {
     g.fest.t += dt; for (const pt of g.fest.petals) { pt.x += pt.vx * dt + Math.sin(t * 2 + pt.r) * 0.4; pt.y += pt.vy * dt; pt.r += pt.vr * dt; if (pt.y > H + 10) { pt.y = -10; pt.x = Math.random() * W; } }
-    if (g.fest.t > 6.2) { g.fest = null; g.bossPending = false; g.hold = false; g.zoneDist = ZONE_LEN; g.since = -g.speed * 0.3;
+    if (g.fest.t > 6.2) { g.fest = null; g.bossPending = false; g.hold = false; g.zoneDist = ZONE_LEN; g.since = -g.speed * 0.3; g.ls.z++;
       if (g.only < 0 && g.zi === ZONES.length - 1) { if (!g.endingShown) { g.endingShown = true; startEnding(); } else lapBreak(); return; } }
   }
 
@@ -2055,12 +2066,12 @@ function update(dt, attract) {
     if (o.pit || o.dead || !hitBox(pb, { x: o.x + 5, y: o.y + 5, w: o.w - 10, h: o.h - 10 })) continue;
     if (STOMPABLE.has(o.key) && p.vy > 0 && p.prevY <= o.y + 16) {
       o.dead = true; o.deadT = 0; o.dvy = -380; g.stomps++; fxStomp(o.x + o.w / 2, o.y + 6); p.vy = -JV * 0.78; p.jumps = 1; p.onGround = false;
-      addScore(o.key === 'herd' ? 150 : 50, o.x + o.w / 2, o.y - 10, true, '#e8573a'); beep(880, 0.1, 'square', 0.045, 420); break;
+      if (o.key === 'herd') G.ls.hd++; else G.ls.st++; addScore(o.key === 'herd' ? 150 : 50, o.x + o.w / 2, o.y - 10, true, '#e8573a'); beep(880, 0.1, 'square', 0.045, 420); break;
     }
     if (p.inv <= 0) { o.touched = true; hurt(''); break; }
   }
   if (state !== 'play') return;
-  for (const o of g.obs) if (!o.passed && !o.dead && !o.pit && o.x + o.w < p.x) { o.passed = true; if (!o.touched) { g.bonus += 10; g.pops.push({ text: '+10', x: p.x + 4, y: p.y - 70, t: 0.35, c: '#a08c78' }); } }
+  for (const o of g.obs) if (!o.passed && !o.dead && !o.pit && o.x + o.w < p.x) { o.passed = true; if (!o.touched) { g.bonus += 10; g.ls.pass++; g.pops.push({ text: '+10', x: p.x + 4, y: p.y - 70, t: 0.35, c: '#a08c78' }); } }
   for (const s of g.shots) {
     const sb = s.kind === 'wave' ? { x: s.x - 14, y: GROUND - 26, w: 28, h: 26 } : { x: s.x - s.r + 3, y: s.y - s.r + 3, w: s.r * 2 - 6, h: s.r * 2 - 6 };
     if (p.inv <= 0 && hitBox(pb, sb)) { s.dead = true; hurt(s.kind === 'wave' ? '보스의 착지 충격파에 맞았어요' : '보스가 던진 것에 맞았어요'); break; }
@@ -2070,12 +2081,12 @@ function update(dt, attract) {
   if (state !== 'play') return;
   for (const it of g.items) {
     if (!hitBox(pb, { x: it.x - 14, y: it.y - 14, w: 28, h: 28 })) continue; it.got = true; fxItem(it);
-    if (it.type === 'gem') { addScore(20, it.x, it.y - 16, true, '#f0a91a'); beep(1046, 0.08, 'triangle', 0.04); }
+    if (it.type === 'gem') { G.ls.gm++; addScore(20, it.x, it.y - 16, true, '#f0a91a'); beep(1046, 0.08, 'triangle', 0.04); }
     else if (it.type === 'card') collectCard(zz.id, it.idx, it.x, it.y - 20);
     else if (it.type === 'orb') { g.orbs = Math.min(2, g.orbs + 1); [784, 1046, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.12, 'triangle', 0.05), i * 80)); g.pops.push({ text: '무지개 구슬 +1', x: it.x, y: it.y - 20, t: 0, c: '#9a7ed0' }); if (!g.orbTip) { g.orbTip = true; g.toast = { t: 0, text: '무지개 구슬 획득!', sub: '보스가 나오면 스페이스바(휴대폰은 던지기 버튼)로 던져요' }; } }
     else if (it.type === 'water') { g.temp -= 0.9; beep(560, 0.18, 'sine', 0.06, -200); g.pops.push({ text: '−0.9°C', x: it.x, y: it.y - 18, t: 0, c: '#3f9be0' }); }
     else if (it.type === 'warm') { g.temp += 0.9; beep(440, 0.18, 'sine', 0.06, 200); g.pops.push({ text: '+0.9°C', x: it.x, y: it.y - 18, t: 0, c: '#ef7a45' }); }
-    else if (it.type === 'heart') { beep(784, 0.2, 'triangle', 0.06, 300); if (g.hearts >= MAXH) { g.bonus += 50; g.pops.push({ text: '하트 가득! +50', x: it.x, y: it.y - 18, t: 0, c: '#ff6f8f' }); } else { g.hearts++; g.pops.push({ text: '+1', x: it.x, y: it.y - 18, t: 0, c: '#ff6f8f' }); } }
+    else if (it.type === 'heart') { beep(784, 0.2, 'triangle', 0.06, 300); if (g.hearts >= MAXH) { g.bonus += 50; g.ls.hf++; g.pops.push({ text: '하트 가득! +50', x: it.x, y: it.y - 18, t: 0, c: '#ff6f8f' }); } else { g.hearts++; g.pops.push({ text: '+1', x: it.x, y: it.y - 18, t: 0, c: '#ff6f8f' }); } }
   }
 }
 
@@ -2676,7 +2687,7 @@ let lbOldServer = false, LB = [], lbState = ONLINE ? 'idle' : 'off', lbMode = 'f
 function saveCards() { try { localStorage.setItem('climate-run-cards', JSON.stringify([...CARDSTATE])); } catch (e) {} }
 function collectCard(id, k, x, y) {
   const key = id + ':' + k, isNew = !CARDSTATE.has(key); CARDSTATE.add(key); if (isNew) G.newCards.push(key);
-  addScore(100, x, y, true, '#9a7ed0'); G.toast = { t: 0, text: isNew ? '새 도감 카드!' : '도감 카드', sub: `${CARDS[id][k][0]} · ${CARDS[id][k][1]}` };
+  G.ls.cd++; addScore(100, x, y, true, '#9a7ed0'); G.toast = { t: 0, text: isNew ? '새 도감 카드!' : '도감 카드', sub: `${CARDS[id][k][0]} · ${CARDS[id][k][1]}` };
   [988, 1319].forEach((f, i) => setTimeout(() => beep(f, 0.15, 'triangle', 0.05), i * 110)); saveCards();
 }
 async function sheetFetch(opts = {}, query = '') {
@@ -2697,10 +2708,10 @@ const rowSchool = r => SCHOOLS.includes(r && r.school) ? r.school : '기타';
 const cleanNick = v => v.replace(/[\u0000-\u001f\u007f<>=+@]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 const LOCAL_KEY = 'climate-run-local-board';
 function localBoard() { try { const v = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
-function saveLocal(mode, nick, score, school, m) {
+function saveLocal(mode, nick, score, school, m, lm, lap) {
   const b = localBoard(), arr = Array.isArray(b[mode]) ? b[mode].filter(r => r && typeof r.nickname === 'string') : [];
   const i = arr.findIndex(r => r.nickname.toLowerCase() === nick.toLowerCase() && rowSchool(r) === school);
-  if (i >= 0) { if (score > Number(arr[i].score)) { arr[i].score = score; arr[i].m = m; } } else arr.push({ nickname: nick, school, score, m });
+  if (i >= 0) { if (score > Number(arr[i].score)) Object.assign(arr[i], { score, m, lm, lap }); } else arr.push({ nickname: nick, school, score, m, lm, lap });
   arr.sort((a, c) => Number(c.score) - Number(a.score)); b[mode] = arr.slice(0, 200);
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(b)); return true; } catch (e) { return false; }
 }
@@ -2735,7 +2746,11 @@ function lbItems(rows) {
     nm.append(tx);
     const sc = document.createElement('span'); sc.className = 'pts';
     const pt = document.createElement('b'); pt.textContent = Number(r.score).toLocaleString(); sc.append(pt);
-    if (Number(r.m) > 0) { const d = document.createElement('small'); d.textContent = Number(r.m).toLocaleString() + ' m'; sc.append(d); }
+    const lm = Number(r.lm), lap = Number(r.lap) || 0, d = document.createElement('small');
+    if (lm > 0 && lap > 0) d.textContent = `${lap + 1}회차 ${lm.toLocaleString()} m (누적 ${Number(r.m).toLocaleString()} m)`; // later laps start from 0 points: show the distance of that lap
+    else if (lm > 0) d.textContent = lm.toLocaleString() + ' m';
+    else if (Number(r.m) > 0) d.textContent = Number(r.m).toLocaleString() + ' m';
+    if (d.textContent) sc.append(d);
     li.append(rk, nm, sc); return li;
   });
 }
@@ -2757,13 +2772,13 @@ async function loadTop10(force) { // title-screen top 10 for the full course
   list.replaceChildren(...lbItems(rows));
 }
 function prepareSubmit(mode, s) {
-  lastRun = { mode, score: s, m: Math.floor(G.dist / 10) }; submitted = false; const f = $('subForm'), el = $('oSubmit');
+  const sum = lapSummary(); lastRun = { mode, score: s, m: Math.floor(G.dist / 10), lm: sum.lm, lap: sum.lap, s: sum }; submitted = false; const f = $('subForm'), el = $('oSubmit');
   $('subBtn').textContent = ONLINE ? '순위표에 올리기' : '이 기기 순위표에 저장';
   f.hidden = s <= 0; $('nickInput').value = myNick(); $('schoolInput').value = mySchool(); $('subBtn').disabled = false; el.textContent = s > 0 ? (ONLINE ? '소속을 고르고 닉네임을 적어 순위표에 기록을 올려 보세요.' : '소속을 고르고 닉네임을 적어 이 기기 순위표에 기록을 남겨 보세요.') : '';
 }
 let runToken = null, runTokenGame = 0;
-async function getRunToken() { // ask the board for a signed start ticket; the server checks the score against time played
-  if (!ONLINE) return; const game = ++runTokenGame; runToken = null;
+async function getRunToken(keep) { // ask the board for a signed start ticket; the server checks the score against time played
+  if (!ONLINE) return; const game = ++runTokenGame; if (!keep) runToken = null; // a new lap keeps the old ticket until the new one arrives
   for (let i = 0; i < 4 && game === runTokenGame; i++) {
     try { const d = await sheetFetch({}, '?start=1'); if (game === runTokenGame) runToken = d.token || null; return; }
     catch (e) { await new Promise(r => setTimeout(r, 8000)); }
@@ -2775,10 +2790,10 @@ async function submitScore(ev) {
   if (!SCHOOLS.includes(school)) { el.textContent = '소속을 골라 주세요.'; $('schoolInput').focus(); return; }
   if (!nick) { el.textContent = '닉네임을 1~12자로 적어 주세요.'; $('nickInput').focus(); return; }
   try { localStorage.setItem('climate-run-nick', nick); localStorage.setItem('climate-run-school', school); } catch (e) {}
-  if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school, lastRun.m || 0); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
+  if (!ONLINE) { const ok = saveLocal(lastRun.mode, nick, Math.round(lastRun.score), school, lastRun.m || 0, lastRun.lm, lastRun.lap); submitted = ok; $('subBtn').disabled = ok; el.textContent = ok ? `${nick} 님의 ${lastRun.score.toLocaleString()}점을 이 기기 순위표에 저장했어요!` : '이 브라우저에서는 기록을 저장할 수 없어요.'; if (ok) showMyRank(lastRun.mode, nick, school); return; }
   $('subBtn').disabled = true; el.textContent = '순위표에 올리는 중이에요…';
-  try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score), m: lastRun.m || 0, token: runToken || '' }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
-  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'closed' ? '포항고 기록은 12월 18일(금)부터 받아요. 다른 학교 학생은 소속을 바꿔서 올려 주세요.' : e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
+  try { await sheetFetch({ method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ nickname: nick, school, mode: lastRun.mode, score: Math.round(lastRun.score), m: lastRun.m || 0, lm: lastRun.lm, s: lastRun.s, token: runToken || '' }) }); submitted = true; el.textContent = `${school} ${nick} 님의 ${lastRun.score.toLocaleString()}점을 순위표에 올렸어요!`; showMyRank(lastRun.mode, nick, school); }
+  catch (e) { $('subBtn').disabled = false; el.textContent = e.code === 'closed' ? '포항고 기록은 12월 18일(금)부터 받아요. 다른 학교 학생은 소속을 바꿔서 올려 주세요.' : e.code === 'token' ? '게임을 시작할 때 순위표에 연결되지 않아 이 판의 기록은 올릴 수 없어요. 인터넷 연결을 확인하고 새로 시작해 주세요.' : e.code === 'time' ? '플레이 시간에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'dist' ? '이동 거리에 비해 점수가 너무 높아 기록을 받을 수 없었어요.' : e.code === 'sum' ? '플레이 내용과 점수가 맞지 않아 기록을 받을 수 없었어요.' : e.code === 'lap' ? '한 바퀴를 너무 빨리 돌아 기록을 받을 수 없었어요.' : e.code === 'old' ? '게임이 새 버전으로 바뀌었어요. 페이지를 새로고침한 뒤 다시 달려 주세요.' : e.code === 'used' ? '이 판의 기록은 이미 여러 번 올렸어요. 새로 시작해서 달려 주세요.' : e.status === 400 || e.status === 403 ? '기록을 받을 수 없었어요. 닉네임과 점수를 확인해 주세요.' : '지금은 순위표에 연결할 수 없어요. 잠시 뒤 다시 눌러 주세요.'; }
 }
 function drawCardArt(c, id, k, has) {
   const dpr = Math.min(2, window.devicePixelRatio || 1); c.width = Math.round(120 * dpr); c.height = Math.round(96 * dpr);
@@ -3058,7 +3073,7 @@ function lapBreak() {
   const cb = $('contBtn'); cb.hidden = false; cb.textContent = `${G.loop + 2}회차 계속 달리기 · 0점부터`; $('retryBtn').hidden = true;
 }
 function resumeLap() {
-  if (state !== 'lap') return; G.lapBreak = false; G.base = (G.base || 0) + score(); G.conts = 0;
+  if (state !== 'lap') return; G.lapBreak = false; G.base = (G.base || 0) + score(); G.conts = 0; lapReset(); getRunToken(true); // each lap is timed on its own
   $('retryBtn').hidden = false; show(null); jumpQueued = false; keys.down = false; state = 'play'; last = performance.now();
 }
 function endFinish() { if (state !== 'ending') return; G.finished = true; G.cause = '모든 기후를 횡단했어요! 멋진 탐험이었어요'; gameOver(); }
@@ -3259,7 +3274,7 @@ blurAfter('startBtn', () => startGame(-1)); blurAfter('retryBtn', () => startGam
 function continueRun() {
   if (state !== 'over' || !G || (G.only ?? -1) >= 0 || G.finished) return;
   goLandscape(); initAudio(); PART.length = 0; hitStop = 0; slowT = 0;
-  const half = Math.floor(score() / 2); G.bonus += half - score(); G.conts = (G.conts || 0) + 1;
+  const half = Math.floor(score() / 2); G.ls.cut += score() - half; G.ls.k++; G.bonus += half - score(); G.conts = (G.conts || 0) + 1;
   Object.assign(G, { fever: 0, nextFever: FEVER_AT, hearts: 3, temp: 37, combo: 0, obs: [], items: [], pops: [], shots: [], puffs: [], orbsOut: [], since: 0, gap: 520, itemTimer: 2.5, shake: 0, cause: '', newCards: G.newCards || [] });
   Object.assign(player, { y: GROUND, prevY: GROUND, vy: 0, onGround: true, jumps: 0, slide: false, inv: 1.2 });
   G.zoneDist = 0; enterZone(G.zi, false); G.prevZi = -1; G.fade = 1;
