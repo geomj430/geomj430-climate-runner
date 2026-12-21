@@ -4461,6 +4461,10 @@ $('#start').hidden = false;
 const hasProgress = !!save.pos;
 if (hasProgress) { $('#bStart').textContent = '이어서 탐험하기'; $('#bReset').hidden = false; }
 if (IS_TOUCH) { $('#keysDesk').hidden = true; $('#keysTouch').hidden = false; }
+$('#bHow').onclick = () => { $('#how').hidden = false; $('#bHowClose').focus(); };
+$('#bHowClose').onclick = () => { $('#how').hidden = true; $('#bHow').focus(); };
+$('#how').onclick = (e) => { if (e.target.id === 'how') $('#how').hidden = true; };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#how').hidden) { $('#how').hidden = true; $('#bHow').focus(); } });
 $('#bReset').onclick = () => { if (confirm('처음 위치(포항)에서 다시 시작할까요?')) { save = blankSave(); persist(); location.reload(); } };
 // 가로 화면: 시작하면 전체 화면으로 바꾸고 가로로 고정해요.
 // 아이폰 사파리처럼 고정이 안 되는 브라우저는 세로일 때 안내를 띄우고 잠시 멈춰요.

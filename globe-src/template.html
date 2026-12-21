@@ -215,12 +215,33 @@ img.apic{width:46px;height:46px}
 .apbtn .apn small.apd{color:#b5502a}
 .credits{font-size:12.5px;color:var(--muted);line-height:1.6}
 
-#start{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.25),rgba(70,110,150,.45))}
-#start .sheet{text-align:center;width:min(560px,100%)}
-#start h1{font:44px var(--display);margin:4px 0 2px;font-weight:400;color:#3f7d3d}
-#start .sub{color:var(--muted);margin:0 0 12px}
-#start ul{text-align:left;margin:10px auto;padding-left:20px;max-width:440px;line-height:1.7;font-size:14.5px}
-#start .keys{font-size:13.5px;color:var(--muted);line-height:1.6;margin-top:10px}
+#start{position:fixed;inset:0;z-index:30;overflow:hidden;--u:min(1vw,1.78vh);background:radial-gradient(circle at 50% 120%,#fff6d8 0 30%,transparent 60%),linear-gradient(#7cc6f2,#bfe6fb 60%,#e9f7ff)}
+#start .isun{position:absolute;right:calc(8*var(--u));top:calc(5*var(--u));width:calc(11*var(--u));aspect-ratio:1;border-radius:50%;background:#ffd85c;box-shadow:0 0 0 calc(1.6*var(--u)) #ffe89a88,0 0 0 calc(3.4*var(--u)) #fff1b955}
+#start .icloud{position:absolute;background:#fff;border-radius:999px;height:calc(4*var(--u));opacity:.95;animation:idrift 14s ease-in-out infinite alternate}
+#start .icloud::before,#start .icloud::after{content:"";position:absolute;background:#fff;border-radius:50%}
+#start .icloud::before{width:45%;aspect-ratio:1;left:14%;bottom:40%}
+#start .icloud::after{width:32%;aspect-ratio:1;left:50%;bottom:35%}
+@keyframes idrift{to{transform:translateX(calc(4*var(--u)))}}
+#start .istage{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:0 calc(6*var(--u))}
+#start .iglobe{width:calc(34*var(--u));justify-self:center;position:relative;animation:ibob 3s ease-in-out infinite}
+@keyframes ibob{50%{transform:translateY(calc(-1.2*var(--u)))}}
+#start .iorbit{position:absolute;inset:-14%;width:128%;height:128%;animation:ispin 9s linear infinite}
+@keyframes ispin{to{transform:rotate(360deg)}}
+#start h1{font:calc(9.5*var(--u))/1 var(--display);font-weight:400;margin:0 0 calc(4*var(--u));color:#fff;-webkit-text-stroke:calc(.5*var(--u)) #2f7fc0;paint-order:stroke fill;text-shadow:0 calc(.8*var(--u)) 0 #2f7fc0;letter-spacing:.02em}
+#start h1 span{color:#ffe066}
+#start .ibtns{display:flex;align-items:center;flex-wrap:wrap;gap:calc(1.4*var(--u))}
+#start .ibtn{font-family:var(--display);border:0;border-radius:999px;cursor:pointer;white-space:nowrap}
+#start .ibtn.go{font-size:calc(3.4*var(--u));padding:.45em 1.6em;background:#ff8a5c;color:#fff;box-shadow:0 calc(.7*var(--u)) 0 #d9623a;animation:ipulse 1.6s ease-in-out infinite}
+@keyframes ipulse{50%{transform:scale(1.05)}}
+#start .ibtn.ghost{font-size:calc(2*var(--u));padding:.5em 1.2em;background:#fff;color:#2f7fc0;box-shadow:0 calc(.5*var(--u)) 0 #9cc7e6}
+#start .ibtn:active{transform:translateY(2px)}
+#start .ibtn:focus-visible{outline:3px solid #ffcf5a;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){#start .icloud,#start .iglobe,#start .iorbit,#start .ibtn.go{animation:none}}
+#how{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:rgba(40,80,120,.35)}
+#how .sheet{width:min(560px,100%);max-height:100%;overflow:auto;padding:18px 22px}
+#how h2{font:24px var(--display);font-weight:400;margin:0 0 4px;color:#2f7fc0;text-align:center}
+#how ul{text-align:left;margin:10px auto;padding-left:20px;line-height:1.7;font-size:14.5px}
+#how .keys{font-size:13.5px;color:var(--muted);line-height:1.6;margin-top:10px;text-align:center}
 kbd{font:12px var(--display);background:#f3ead4;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px}
 #loading{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:linear-gradient(180deg,#86bde3,#dfeaf0);color:var(--ink);font:22px var(--display);text-align:center}
 #loading small{display:block;font:14px var(--body);opacity:.75;margin-top:6px}
@@ -328,23 +349,54 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 <div id="book" class="modal" hidden role="dialog" aria-modal="true" aria-label="탐험 도감"><div class="sheet" id="bookSheet"></div></div>
 
 <div id="start" hidden>
-  <div class="sheet">
-    <div style="font-size:54px;line-height:1">🌍🧭</div>
-    <h1>지구본 탐험대</h1>
-    <p class="sub">진짜 지구의 지형과 기후 위를 걸으며 세계를 배워요</p>
+  <div class="isun" aria-hidden="true"></div>
+  <div class="icloud" aria-hidden="true" style="width:calc(14*var(--u));left:6%;top:10%"></div>
+  <div class="icloud" aria-hidden="true" style="width:calc(10*var(--u));left:40%;top:6%;animation-duration:18s"></div>
+  <div class="icloud" aria-hidden="true" style="width:calc(12*var(--u));left:72%;top:78%;animation-duration:11s"></div>
+  <div class="istage">
+    <div>
+      <h1>지구본<br><span>탐험대</span></h1>
+      <div class="ibtns">
+        <button class="ibtn go" id="bStart">탐험 시작</button>
+        <button class="ibtn ghost" id="bHow">조작법</button>
+        <button class="ibtn ghost" id="bReset" hidden>처음부터</button>
+      </div>
+    </div>
+    <div class="iglobe">
+<svg viewBox="0 0 200 200" width="100%" aria-hidden="true">
+<defs><radialGradient id="ioc" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#2a8fd8"/></radialGradient><clipPath id="icl"><circle cx="100" cy="100" r="88"/></clipPath></defs>
+<ellipse cx="100" cy="196" rx="60" ry="6" fill="#2a6f9e33"/>
+<circle cx="100" cy="100" r="92" fill="#fff"/><circle cx="100" cy="100" r="88" fill="url(#ioc)"/>
+<g clip-path="url(#icl)" fill="#7fd46b" stroke="#5bb54f" stroke-width="2">
+<path d="M18 52q20-22 46-16q14 10 6 26q-10 6-8 20q-12 10-26 4q-14-8-22-6z"/><path d="M120 20q30 2 52 22q6 18-6 24q-16-6-22 6q-12-2-16-14q-12-4-14-18q2-14 6-20z"/>
+<path d="M136 120q20-6 32 8q2 22-20 30q-16-4-14-20z"/><path d="M44 140q16-6 26 6q4 18-10 34q-14-6-18-22z"/>
+<path d="M40 176q40 14 120 0v30H40z" fill="#f4fbff" stroke="#d6eaf5"/></g>
+<ellipse cx="66" cy="54" rx="22" ry="12" fill="#fff" opacity=".35" transform="rotate(-30 66 54)"/>
+<path d="M66 90q9-3 18 0M114 84q9-8 18-3" fill="none" stroke="#3b2a22" stroke-width="3.5" stroke-linecap="round"/>
+<ellipse cx="77" cy="104" rx="7.5" ry="9" fill="#fff"/><ellipse cx="123" cy="103" rx="8.5" ry="10.5" fill="#fff"/>
+<circle cx="80" cy="101" r="5" fill="#3b2a22"/><circle cx="126.5" cy="99.5" r="5.8" fill="#3b2a22"/>
+<circle cx="82" cy="99" r="2.2" fill="#fff"/><circle cx="128.5" cy="97.5" r="2.2" fill="#fff"/>
+<ellipse cx="102" cy="125" rx="4.5" ry="5.5" fill="#3b2a22"/>
+</svg>
+<svg class="iorbit" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="3 5" opacity=".8"/>
+<g transform="translate(100 2) scale(1.6)"><path d="M-10 0q0-4 4-4h10q7 0 8 4q-1 4-8 4h-10q-4 0-4-4z" fill="#fff" stroke="#2f7fc0" stroke-width=".8"/><path d="M-1-2l-5-7h3l7 7zM-1 2l-5 7h3l7-7zM-9-2l-2-4h2l3 4z" fill="#ff8a5c"/><circle cx="6" cy="-.4" r="1" fill="#6fc7f5"/></g>
+<g transform="translate(100 198) scale(1.7)"><path d="M-8 0h16l-3 4h-10z" fill="#e8503f"/><path d="M0 0v-12l7 10z" fill="#fff" stroke="#c9b9a0" stroke-width=".6"/></g></svg>
+    </div>
+  </div>
+  <div id="how" hidden role="dialog" aria-modal="true" aria-label="조작법">
+    <div class="sheet panel">
+    <h2>이렇게 탐험해요</h2>
     <ul>
       <li>땅의 색은 위성 사진으로 본 실제 <b>식생</b>, 높낮이는 실제 <b>지형 고도</b>예요.</li>
       <li>걸어가면 지금 있는 곳의 <b>기후</b>·지형·나라 정보가 바뀌어요.</li>
       <li>미니맵이나 지구본에서 누른 곳을 <b>목적지</b>로 정하면 화살표가 길을 알려 줘요. 지역마다 기후에 맞는 <b>날씨</b>도 만나요.</li>
-      <li>도시마다 숨은 <b>기후 카드</b>를 모으고 <b>랜드마크</b>를 발견하면 📖 도감에 기록돼요.</li>
+      <li>도시마다 숨은 <b>기후 카드</b>를 모으고 <b>랜드마크</b>를 발견하면 도감에 기록돼요.</li>
       <li>바다에 들어가면 배를 타요. 세계 6곳의 <b>국제공항</b>에서는 비행기를 타고 다른 대륙의 공항으로 날아가요.</li>
     </ul>
-    <div class="actions" style="justify-content:center">
-      <button class="btn primary" id="bStart">탐험 시작</button>
-      <button class="btn" id="bReset" hidden>처음부터</button>
-    </div>
     <div class="keys" id="keysDesk"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 방향키로 화면 기준 이동 · <kbd>Shift</kbd> 달리기 · <kbd>Space</kbd> 점프<br>화면 끌기 또는 <kbd>Q</kbd><kbd>E</kbd>로 카메라 돌리기 · 휠로 확대 · <kbd>M</kbd> 지구본 · <kbd>J</kbd> 도감 · <kbd>K</kbd> 계절</div>
     <div class="keys" id="keysTouch" hidden>왼쪽 아래 방향키로 이동 · 오른쪽을 끌면 카메라 회전 · 두 손가락으로 확대</div>
+    <div class="actions" style="justify-content:center"><button class="btn primary" id="bHowClose">알겠어요</button></div>
+    </div>
   </div>
 </div>
 <div id="rotate" hidden role="alert"><div class="card"><div class="phone" aria-hidden="true"></div><b>휴대폰을 가로로 돌려 주세요</b><span>지구본 탐험대는 가로 화면에서 즐기는 게임이에요. 가로로 돌리면 바로 이어서 할 수 있어요.</span></div></div>
