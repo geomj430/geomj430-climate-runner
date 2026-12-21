@@ -4080,6 +4080,24 @@ $('#tJump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(
 $('#tRun').addEventListener('pointerdown', (e) => { e.preventDefault(); running = !running; $('#tRun').classList.toggle('on', running); });
 $('#locToggle').onclick = () => { const o = $('#loc').classList.toggle('open'); $('#locToggle').textContent = o ? '접기' : '설명'; };
 
+// ---------------------------------------------------------------- 동물 (animals.js)
+// 기후대·대륙에 맞는 동물이 캐릭터 둘레에만 몇 마리씩 나타나요(멀어지면 사라져 늘 적게 그려요)
+const animals = createAnimals({
+  THREE, R, LOW, colored, merge, T, G, scene,
+  groundH: (lat, lon) => meshH(lat, lon),
+  // 걸어 다닐 수 있는 땅: 바다·해협·호수·강·랜드마크 마당·공항은 빼요
+  landOK(d) {
+    const la = dirLat(d), lo = dirLon(d);
+    return KC[cell(la, lo)] > 0 && meshH(la, lo) > 0.05 && hDir(d) > 0.02 && !straitAt(la, lo, 0.05) && !lakeAt(la, lo) && !riverNear(la, lo, 0.05) && !lmNear(la, lo) && !apAt(d);
+  },
+  seaOK: (d) => hDir(d) < -0.4 && !straitAt(dirLat(d), dirLon(d), 0.3) && !apAt(d),
+  nearSea(lat, lon) {   // 바닷가(약 1.2° 안에 바다)인지: 바다표범·북극곰은 바닷가에만
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; if (terrainH(lat + Math.sin(a) * 1.2, lon + (Math.cos(a) * 1.2) / Math.max(0.2, Math.cos(lat * DEG))) < -0.05) return true; }
+    return false;
+  },
+  place(lat, lon) { const c = CT[cell(lat, lon)], name = c ? COUNTRIES[c - 1] : ''; return { code: climateAt(lat, lon), cont: continentOf(name, lat, lon), country: name }; }
+});
+
 // ---------------------------------------------------------------- 게임 루프
 const clock = new THREE.Clock();
 let tick = 0, lastHud = 0;
@@ -4239,6 +4257,7 @@ function updateWorld(dt) {
   for (const g of cardObjs) g.visible = !globeView && !save.cards[g.userData.c.id]; // 지구본 보기에선 못 찾은 카드의 빛기둥을 숨겨요
   updateCards(tick); updateBursts(dt); updateGlobePins(); updateQMarks(tick);
   const camDistC = camera.position.length();
+  animals.update(dt, tick, { P, ply: player.position, camF, boat: mode === 'boat', hidden: globeView || !!flight || camDistC > R + 45, clear: !!flight });
   const farView = globeView || camDistC > R + 45;
   // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
   for (const lg of lmGroups) {
@@ -4606,7 +4625,7 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
-window.__game = { player, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, animals, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);
