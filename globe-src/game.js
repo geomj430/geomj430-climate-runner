@@ -3673,17 +3673,33 @@ $('#sPlay').onclick = () => {
 function renderMission() {
   if (flight) { $('#mTitle').textContent = `✈️ ${flight.from ? flight.from.city + ' → ' : ''}${flight.to.city}`; $('#mHint').textContent = '비행 중 · 아래로 지나가는 바다와 기후를 살펴보세요'; return; }
   if (nearAp && !waypoint) { $('#mTitle').textContent = `✈️ ${nearAp.userData.ap.name}`; $('#mHint').textContent = '✈️ 비행기 타기 버튼을 누르면 다른 대륙의 공항으로 날아가요'; return; }
-  if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
+  if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 다른 곳을 누르면 바꾸고, 같은 곳을 다시 누르면 해제돼요'; }
   else { $('#mTitle').textContent = '🧭 자유 탐험'; $('#mHint').textContent = '미니맵이나 🌍 지구본에서 누른 곳이 목적지가 돼요'; }
 }
-function checkArrival() {
-  if (waypoint && waypoint.dir.dot(P) > Math.cos(2.0 / R)) { toast(`📍 목적지 도착: ${esc(waypoint.name)}`); waypoint = null; pin.visible = false; renderMission(); }
+// 목적지 해제 버튼은 목적지가 있을 때만 보여요(걷기 화면은 자유 탐험 창 안, 지구본 보기는 아래 가운데)
+function renderDestUi() {
+  const on = !!waypoint && !flight;
+  $('#mClear').hidden = !on; $('#gDest').hidden = !on;
+  if (on) $('#gDestName').textContent = waypoint.name;
 }
+function checkArrival() {
+  if (waypoint && waypoint.dir.dot(P) > Math.cos(2.0 / R)) { toast(`📍 목적지 도착: ${esc(waypoint.name)}`); waypoint = null; pin.visible = false; renderMission(); renderDestUi(); }
+}
+function clearWaypoint() {
+  if (!waypoint) return;
+  const nm = waypoint.name;
+  waypoint = null; pin.visible = false; renderMission(); renderDestUi(); tone(420, 0.08);
+  toast(`목적지를 해제했어요: ${esc(nm)}`, '다시 자유롭게 탐험해요');
+}
+// 지금 목적지와 거의 같은 곳(화면에서 손가락 하나 거리 안)을 다시 누르면 해제해요
+function isSameWaypoint(dir, rad) { return !!waypoint && waypoint.dir.dot(dir) > Math.cos(rad); }
+$('#mClear').onclick = clearWaypoint;
+$('#gClear').onclick = clearWaypoint;
 function setWaypoint(dir, name) {
   waypoint = { dir: dir.clone().normalize(), name };
   const lat = dirLat(waypoint.dir), lon = dirLon(waypoint.dir);
   placeOnGlobe(pin, lat, lon, 0.1); pin.visible = true;
-  renderMission(); tone(700, 0.08);
+  renderMission(); renderDestUi(); tone(700, 0.08);
 }
 function updateArrow() {
   const tg = waypoint; const ar = $('#arrow svg');
@@ -3865,8 +3881,10 @@ function drawMini() {
 mini.addEventListener('pointerdown', (e) => {
   e.stopPropagation(); e.preventDefault();
   const r = mini.getBoundingClientRect(), lon = ((e.clientX - r.left) / r.width) * 360 - 180, lat = 90 - ((e.clientY - r.top) / r.height) * 180;
-  const k = KC[cell(lat, lon)];
-  setWaypoint(llDir(lat, lon, new THREE.Vector3()), k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
+  const k = KC[cell(lat, lon)], dir = llDir(lat, lon, new THREE.Vector3());
+  // 미니맵 빨간 고리(지금 목적지)를 다시 누르면 해제해요. 고리 반지름쯤(지도 폭의 약 3%)
+  if (isSameWaypoint(dir, (12 / r.width) * 2 * Math.PI)) { clearWaypoint(); return; }
+  setWaypoint(dir, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
 });
 
 // ---------------------------------------------------------------- 입력
@@ -3880,6 +3898,7 @@ addEventListener('keydown', (e) => {
   if (k === 'm') toggleGlobe();
   if (k === 'j') openBook();
   if (k === 'k') toggleSeason();
+  if (e.code === 'Backspace' || e.code === 'Delete') { e.preventDefault(); clearWaypoint(); }
   if (k === '+' || k === '=') zoom(-1);
   if (k === '-' || k === '_') zoom(1);
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -3946,6 +3965,7 @@ function globeClick(x, y) {
   const gp = globePinAt(x, y);
   if (gp) {
     const it = gp.userData.item, kd = gp.userData.kind, nm = kd !== 'card' ? it.name : `${it.city} (${it.id} ${kname(it.id)})`;
+    if (isSameWaypoint(gp.userData.dir, 0.002)) { clearWaypoint(); return; }
     setWaypoint(gp.userData.dir.clone(), nm);
     toast(`📍 목적지를 정했어요: ${kd === 'lm' ? lmIconHTML(it.id) + ' ' : kd === 'ap' ? lmIconHTML('airport') + ' ' : '🃏 '}${esc(nm)}`, '🌍 버튼을 눌러 다시 걸어가요');
     return;
@@ -3953,6 +3973,9 @@ function globeClick(x, y) {
   if (disc < 0) return;
   const hit =o.clone().addScaledVector(d, -b - Math.sqrt(disc)).normalize();
   const lat = dirLat(hit), lon = dirLon(hit), k = KC[cell(lat, lon)];
+  // 빨간 목적지 핀 근처(화면에서 약 18px)를 다시 누르면 해제해요
+  const pxRad = 18 * Math.tan((camera.fov * DEG) / 2) * (orbitDist - R) / (innerHeight / 2) / R;
+  if (isSameWaypoint(hit, Math.max(pxRad, 0.004))) { clearWaypoint(); return; }
   setWaypoint(hit, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
   toast(`📍 목적지를 정했어요: ${esc(waypoint.name)}`, '🌍 버튼을 눌러 다시 걸어가요');
 }
@@ -4016,7 +4039,7 @@ function startFlight(id) {
   const ang = Math.acos(clamp(A.dot(B), -1, 1)), axis = new THREE.Vector3().crossVectors(A, B).normalize();
   flight = { from: from && from.userData.ap, to: to.userData.ap, toG: to, A, B, ang, axis, t: 0, f: 0, hk: 0,
     dur: clamp(8 + ang * 6, 9, 24), H: 6 + ang * 5, gA: groundAt(A), gB: groundAt(B), km: from ? realKm(from.userData.ap, to.userData.ap) : ang * 6371 };
-  waypoint = null; pin.visible = false; $('#bFly').hidden = true;
+  waypoint = null; pin.visible = false; renderDestUi(); $('#bFly').hidden = true;
   jet.visible = true; body.visible = false; boat.visible = false; jet.rotation.set(0, 0, 0);
   vy = 0; curSpd = 0; grounded = true; mode = 'walk';
   renderMission(); sfx.takeoff(); updateMusic(true);

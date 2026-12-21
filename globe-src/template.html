@@ -60,6 +60,16 @@ button{font-family:var(--display);color:var(--ink);cursor:pointer}
 #mission .mt{font:16px var(--display);line-height:1.25}
 #mission .mh{font-size:13px;color:var(--muted);line-height:1.3}
 #mission .md{font:14px var(--display);color:#c0613a}
+/* 목적지 해제 버튼(자유 탐험 창 오른쪽, 지구본 보기의 목적지 표시) */
+.xbtn{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:14px;padding:5px 11px 5px 8px;background:#fff1ec;border-color:#d98a72;color:#9c3b22}
+.xbtn svg{width:14px;height:14px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
+.xbtn:hover{background:#ffe2d8}
+.xbtn:active{transform:translateY(2px);border-bottom-width:2px}
+#mission .xbtn{margin-left:2px;align-self:center}
+#gDest{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 30px);display:none;align-items:center;gap:8px;padding:6px 8px 6px 12px;font:15px var(--display);max-width:calc(100vw - 32px)}
+body.globeView #gDest:not([hidden]){display:flex}
+#gDestName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#gDest .gpin{flex:none;width:12px;height:12px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e63946;border:2px solid #fff;box-shadow:0 0 0 1.5px #a3222c}
 #miniWrap{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:5px;border-radius:14px}
 #mini{display:block;width:220px;height:110px;border-radius:9px;cursor:crosshair}
 #miniWrap .cap{font-size:11px;color:var(--muted);text-align:center;margin-top:2px}
@@ -287,6 +297,8 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
   #arrow{width:36px;height:36px}#arrow svg{width:24px;height:24px}
   #mission .mt{font-size:13.5px}
   #mission .mh{display:none}
+  .xbtn{font-size:13px;padding:6px 10px 6px 7px}
+  #gDest{font-size:13.5px;padding:4px 6px 4px 10px}
   #touch button{width:54px;height:54px;font-size:13px}
   body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px)}
 }
@@ -334,7 +346,9 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
   <div id="mission" class="panel">
     <div id="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 L20 20 L12 15.5 L4 20 Z" fill="#e0663a" stroke="#8a3a1c" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
     <div><div class="mt" id="mTitle"></div><div class="mh" id="mHint"></div><div class="md" id="mDist"></div></div>
+    <button id="mClear" class="btn xbtn" hidden title="목적지 해제" aria-label="목적지 해제"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12"/></svg><span>해제</span></button>
   </div>
+  <div id="gDest" class="panel" hidden><span class="gpin" aria-hidden="true"></span><span id="gDestName"></span><button id="gClear" class="btn xbtn" title="목적지 해제" aria-label="목적지 해제"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12"/></svg><span>해제</span></button></div>
   <div id="miniWrap" class="panel"><canvas id="mini" width="440" height="220" aria-label="세계 지도. 누르면 그곳을 목적지로 정해요"></canvas><div class="cap">지도를 누르면 목적지 📍</div></div>
   <div id="zoom"><button class="btn" id="zIn" aria-label="가까이">＋</button><button class="btn" id="zOut" aria-label="멀리">－</button></div>
   <div id="touch"><button id="tRun">달리기</button><button id="tJump">점프</button></div>
