@@ -60,6 +60,16 @@ button{font-family:var(--display);color:var(--ink);cursor:pointer}
 #mission .mt{font:16px var(--display);line-height:1.25}
 #mission .mh{font-size:13px;color:var(--muted);line-height:1.3}
 #mission .md{font:14px var(--display);color:#c0613a}
+/* 목적지 해제 버튼(자유 탐험 창 오른쪽, 지구본 보기의 목적지 표시) */
+.xbtn{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:14px;padding:5px 11px 5px 8px;background:#fff1ec;border-color:#d98a72;color:#9c3b22}
+.xbtn svg{width:14px;height:14px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
+.xbtn:hover{background:#ffe2d8}
+.xbtn:active{transform:translateY(2px);border-bottom-width:2px}
+#mission .xbtn{margin-left:2px;align-self:center}
+#gDest{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 30px);display:none;align-items:center;gap:8px;padding:6px 8px 6px 12px;font:15px var(--display);max-width:calc(100vw - 32px)}
+body.globeView #gDest:not([hidden]){display:flex}
+#gDestName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#gDest .gpin{flex:none;width:12px;height:12px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#e63946;border:2px solid #fff;box-shadow:0 0 0 1.5px #a3222c}
 #miniWrap{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));padding:5px;border-radius:14px}
 #mini{display:block;width:220px;height:110px;border-radius:9px;cursor:crosshair}
 #miniWrap .cap{font-size:11px;color:var(--muted);text-align:center;margin-top:2px}
@@ -287,6 +297,8 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
   #arrow{width:36px;height:36px}#arrow svg{width:24px;height:24px}
   #mission .mt{font-size:13.5px}
   #mission .mh{display:none}
+  .xbtn{font-size:13px;padding:6px 10px 6px 7px}
+  #gDest{font-size:13.5px;padding:4px 6px 4px 10px}
   #touch button{width:54px;height:54px;font-size:13px}
   body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px)}
 }
@@ -334,7 +346,9 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
   <div id="mission" class="panel">
     <div id="arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 L20 20 L12 15.5 L4 20 Z" fill="#e0663a" stroke="#8a3a1c" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
     <div><div class="mt" id="mTitle"></div><div class="mh" id="mHint"></div><div class="md" id="mDist"></div></div>
+    <button id="mClear" class="btn xbtn" hidden title="목적지 해제" aria-label="목적지 해제"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12"/></svg><span>해제</span></button>
   </div>
+  <div id="gDest" class="panel" hidden><span class="gpin" aria-hidden="true"></span><span id="gDestName"></span><button id="gClear" class="btn xbtn" title="목적지 해제" aria-label="목적지 해제"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12"/></svg><span>해제</span></button></div>
   <div id="miniWrap" class="panel"><canvas id="mini" width="440" height="220" aria-label="세계 지도. 누르면 그곳을 목적지로 정해요"></canvas><div class="cap">지도를 누르면 목적지 📍</div></div>
   <div id="zoom"><button class="btn" id="zIn" aria-label="가까이">＋</button><button class="btn" id="zOut" aria-label="멀리">－</button></div>
   <div id="touch"><button id="tRun">달리기</button><button id="tJump">점프</button></div>
@@ -4848,17 +4862,33 @@ $('#sPlay').onclick = () => {
 function renderMission() {
   if (flight) { $('#mTitle').textContent = `✈️ ${flight.from ? flight.from.city + ' → ' : ''}${flight.to.city}`; $('#mHint').textContent = '비행 중 · 아래로 지나가는 바다와 기후를 살펴보세요'; return; }
   if (nearAp && !waypoint) { $('#mTitle').textContent = `✈️ ${nearAp.userData.ap.name}`; $('#mHint').textContent = '✈️ 비행기 타기 버튼을 누르면 다른 대륙의 공항으로 날아가요'; return; }
-  if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 지도를 다시 누르면 바꿀 수 있어요'; }
+  if (waypoint) { $('#mTitle').textContent = `📍 ${waypoint.name}`; $('#mHint').textContent = '목적지로 가는 중 · 다른 곳을 누르면 바꾸고, 같은 곳을 다시 누르면 해제돼요'; }
   else { $('#mTitle').textContent = '🧭 자유 탐험'; $('#mHint').textContent = '미니맵이나 🌍 지구본에서 누른 곳이 목적지가 돼요'; }
 }
-function checkArrival() {
-  if (waypoint && waypoint.dir.dot(P) > Math.cos(2.0 / R)) { toast(`📍 목적지 도착: ${esc(waypoint.name)}`); waypoint = null; pin.visible = false; renderMission(); }
+// 목적지 해제 버튼은 목적지가 있을 때만 보여요(걷기 화면은 자유 탐험 창 안, 지구본 보기는 아래 가운데)
+function renderDestUi() {
+  const on = !!waypoint && !flight;
+  $('#mClear').hidden = !on; $('#gDest').hidden = !on;
+  if (on) $('#gDestName').textContent = waypoint.name;
 }
+function checkArrival() {
+  if (waypoint && waypoint.dir.dot(P) > Math.cos(2.0 / R)) { toast(`📍 목적지 도착: ${esc(waypoint.name)}`); waypoint = null; pin.visible = false; renderMission(); renderDestUi(); }
+}
+function clearWaypoint() {
+  if (!waypoint) return;
+  const nm = waypoint.name;
+  waypoint = null; pin.visible = false; renderMission(); renderDestUi(); tone(420, 0.08);
+  toast(`목적지를 해제했어요: ${esc(nm)}`, '다시 자유롭게 탐험해요');
+}
+// 지금 목적지와 거의 같은 곳(화면에서 손가락 하나 거리 안)을 다시 누르면 해제해요
+function isSameWaypoint(dir, rad) { return !!waypoint && waypoint.dir.dot(dir) > Math.cos(rad); }
+$('#mClear').onclick = clearWaypoint;
+$('#gClear').onclick = clearWaypoint;
 function setWaypoint(dir, name) {
   waypoint = { dir: dir.clone().normalize(), name };
   const lat = dirLat(waypoint.dir), lon = dirLon(waypoint.dir);
   placeOnGlobe(pin, lat, lon, 0.1); pin.visible = true;
-  renderMission(); tone(700, 0.08);
+  renderMission(); renderDestUi(); tone(700, 0.08);
 }
 function updateArrow() {
   const tg = waypoint; const ar = $('#arrow svg');
@@ -5040,8 +5070,10 @@ function drawMini() {
 mini.addEventListener('pointerdown', (e) => {
   e.stopPropagation(); e.preventDefault();
   const r = mini.getBoundingClientRect(), lon = ((e.clientX - r.left) / r.width) * 360 - 180, lat = 90 - ((e.clientY - r.top) / r.height) * 180;
-  const k = KC[cell(lat, lon)];
-  setWaypoint(llDir(lat, lon, new THREE.Vector3()), k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
+  const k = KC[cell(lat, lon)], dir = llDir(lat, lon, new THREE.Vector3());
+  // 미니맵 빨간 고리(지금 목적지)를 다시 누르면 해제해요. 고리 반지름쯤(지도 폭의 약 3%)
+  if (isSameWaypoint(dir, (12 / r.width) * 2 * Math.PI)) { clearWaypoint(); return; }
+  setWaypoint(dir, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
 });
 
 // ---------------------------------------------------------------- 입력
@@ -5055,6 +5087,7 @@ addEventListener('keydown', (e) => {
   if (k === 'm') toggleGlobe();
   if (k === 'j') openBook();
   if (k === 'k') toggleSeason();
+  if (e.code === 'Backspace' || e.code === 'Delete') { e.preventDefault(); clearWaypoint(); }
   if (k === '+' || k === '=') zoom(-1);
   if (k === '-' || k === '_') zoom(1);
   if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -5121,6 +5154,7 @@ function globeClick(x, y) {
   const gp = globePinAt(x, y);
   if (gp) {
     const it = gp.userData.item, kd = gp.userData.kind, nm = kd !== 'card' ? it.name : `${it.city} (${it.id} ${kname(it.id)})`;
+    if (isSameWaypoint(gp.userData.dir, 0.002)) { clearWaypoint(); return; }
     setWaypoint(gp.userData.dir.clone(), nm);
     toast(`📍 목적지를 정했어요: ${kd === 'lm' ? lmIconHTML(it.id) + ' ' : kd === 'ap' ? lmIconHTML('airport') + ' ' : '🃏 '}${esc(nm)}`, '🌍 버튼을 눌러 다시 걸어가요');
     return;
@@ -5128,6 +5162,9 @@ function globeClick(x, y) {
   if (disc < 0) return;
   const hit =o.clone().addScaledVector(d, -b - Math.sqrt(disc)).normalize();
   const lat = dirLat(hit), lon = dirLon(hit), k = KC[cell(lat, lon)];
+  // 빨간 목적지 핀 근처(화면에서 약 18px)를 다시 누르면 해제해요
+  const pxRad = 18 * Math.tan((camera.fov * DEG) / 2) * (orbitDist - R) / (innerHeight / 2) / R;
+  if (isSameWaypoint(hit, Math.max(pxRad, 0.004))) { clearWaypoint(); return; }
   setWaypoint(hit, k ? `${countryKo(CT[cell(lat, lon)]) || '이곳'} (${kname(climateAt(lat, lon))})` : oceanName(lat, lon));
   toast(`📍 목적지를 정했어요: ${esc(waypoint.name)}`, '🌍 버튼을 눌러 다시 걸어가요');
 }
@@ -5191,7 +5228,7 @@ function startFlight(id) {
   const ang = Math.acos(clamp(A.dot(B), -1, 1)), axis = new THREE.Vector3().crossVectors(A, B).normalize();
   flight = { from: from && from.userData.ap, to: to.userData.ap, toG: to, A, B, ang, axis, t: 0, f: 0, hk: 0,
     dur: clamp(8 + ang * 6, 9, 24), H: 6 + ang * 5, gA: groundAt(A), gB: groundAt(B), km: from ? realKm(from.userData.ap, to.userData.ap) : ang * 6371 };
-  waypoint = null; pin.visible = false; $('#bFly').hidden = true;
+  waypoint = null; pin.visible = false; renderDestUi(); $('#bFly').hidden = true;
   jet.visible = true; body.visible = false; boat.visible = false; jet.rotation.set(0, 0, 0);
   vy = 0; curSpd = 0; grounded = true; mode = 'walk';
   renderMission(); sfx.takeoff(); updateMusic(true);
