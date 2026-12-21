@@ -231,8 +231,11 @@ img.apic{width:46px;height:46px}
 #start h1 span{color:#ffe066}
 #start .ibtns{display:flex;align-items:center;flex-wrap:wrap;gap:calc(1.4*var(--u))}
 #start .ibtn{font-family:var(--display);border:0;border-radius:999px;cursor:pointer;white-space:nowrap}
-#start .ibtn.go{font-size:calc(3.4*var(--u));padding:.45em 1.6em;background:#ff8a5c;color:#fff;box-shadow:0 calc(.7*var(--u)) 0 #d9623a;animation:ipulse 1.6s ease-in-out infinite}
+#start .ibtn.go{font-size:calc(3*var(--u));padding:.45em 1.3em;background:#ff8a5c;color:#fff;box-shadow:0 calc(.7*var(--u)) 0 #d9623a;animation:ipulse 1.6s ease-in-out infinite}
 @keyframes ipulse{50%{transform:scale(1.05)}}
+#start .ibtn.go.reset{background:#fff;color:#e2683e;box-shadow:0 calc(.7*var(--u)) 0 #f0b39a;animation:none}
+#start .ibtns:not(.irow2){display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr}
+#start .irow2{margin-top:calc(2.2*var(--u))}
 #start .ibtn.ghost{font-size:calc(2*var(--u));padding:.5em 1.2em;background:#fff;color:#2f7fc0;box-shadow:0 calc(.5*var(--u)) 0 #9cc7e6}
 #start .ibtn:active{transform:translateY(2px)}
 #start .ibtn:focus-visible{outline:3px solid #ffcf5a;outline-offset:3px}
@@ -358,9 +361,9 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
       <h1>지구본<br><span>탐험대</span></h1>
       <div class="ibtns">
         <button class="ibtn go" id="bStart">탐험 시작</button>
-        <button class="ibtn ghost" id="bHow">조작법</button>
-        <button class="ibtn ghost" id="bReset" hidden>처음부터</button>
+        <button class="ibtn go reset" id="bReset" hidden>처음부터</button>
       </div>
+      <div class="ibtns irow2"><button class="ibtn ghost" id="bHow">조작법</button></div>
     </div>
     <div class="iglobe">
 <svg viewBox="0 0 200 200" width="100%" aria-hidden="true">
