@@ -1233,16 +1233,19 @@ function createAnimals(D) {
   }
   const blush = (k, x, y, z, r) => { for (const s of [-1, 1]) k.e(PINK, s * x, y, z, r * 0.5, r * 0.32, r * 0.3); };
   // 다리 하나: 엉덩이(관절)에서 땅까지 내려오는 원기둥과 발굽
-  function leg(b, name, x, y, z, r, col, hoof, foot) {
+  function leg(b, name, x, y, z, r, col, hoof, foot, tc = col) {
     return joint(b, name, x, y, z, (k) => {
-      k.a(G.cyl(r, r * 0.82, y, 6), col, 0, -y / 2, 0);
+      const top = r * 1.6;   // 관절 위로 몸 속까지 올려 붙여요(다리를 흔들어도 이음새가 벌어지지 않게)
+      k.a(G.cyl(r, r * 0.82, y + top, 6), col, 0, (top - y) / 2, 0);
+      const th = r > 0.07 ? 1.25 : 1.75;   // 원래 굵은 다리(코끼리·곰·야크)는 살을 조금만 붙여요
+      k.e(tc, 0, -y * 0.14, 0, r * th, Math.max(r * th, y * 0.24), r * th * 1.08);   // 허벅지·어깨 살: 몸과 다리를 부드럽게 이어요
       if (hoof) k.a(G.cyl(r * 0.9, r * 1.02, Math.min(0.08, y * 0.12), 6), hoof, 0, -y + Math.min(0.04, y * 0.06), 0);
       if (foot) foot(k, y);
     });
   }
-  function legs4(b, xf, zf, xb, zb, y, r, col, hoof, foot) {
-    leg(b, 'lFL', xf, y, zf, r, col, hoof, foot); leg(b, 'lFR', -xf, y, zf, r, col, hoof, foot);
-    leg(b, 'lBL', xb, y, zb, r, col, hoof, foot); leg(b, 'lBR', -xb, y, zb, r, col, hoof, foot);
+  function legs4(b, xf, zf, xb, zb, y, r, col, hoof, foot, tc) {
+    leg(b, 'lFL', xf, y, zf, r, col, hoof, foot, tc); leg(b, 'lFR', -xf, y, zf, r, col, hoof, foot, tc);
+    leg(b, 'lBL', xb, y, zb, r, col, hoof, foot, tc); leg(b, 'lBR', -xb, y, zb, r, col, hoof, foot, tc);
   }
   // 타원체 겉면에 무늬 점(기린·재규어·꽃사슴)을 흩뿌려요. 늘 같은 자리에 찍히도록 씨앗을 써요
   function spots(k, col, cx, cy, cz, rx, ry, rz, n, size, seed, minY = -0.2) {
@@ -1268,6 +1271,7 @@ function createAnimals(D) {
     k.e(C, 0, 0.85, 0.02, 0.2, 0.12, 0.33);
     legs4(b, 0.13, 0.25, 0.13, -0.27, 0.88, 0.068, Y, '#5a3a22', (kk, y) => kk.e(S, 0, -y * 0.5, 0.035, 0.035, 0.04, 0.02));
     joint(b, 'neck', 0, 1.07, 0.3, (n) => {
+      n.e(Y, 0, 0, 0, 0.13, 0.13, 0.13);   // 목 뿌리
       const L = 0.85, a = 0.33;
       n.a(G.cyl(0.065, 0.11, L, 7), Y, 0, Math.cos(a) * L / 2, Math.sin(a) * L / 2, 1, 1, 1, 0, a);
       for (let i = 0; i < 5; i++) { const t = 0.15 + i * 0.17; n.e(S, (i % 2 ? 1 : -1) * 0.06, Math.cos(a) * L * t, Math.sin(a) * L * t + 0.06, 0.045, 0.05, 0.03); }
@@ -1291,6 +1295,7 @@ function createAnimals(D) {
     for (const z of [-0.22, -0.12, -0.02, 0.08, 0.18]) k.a(G.cyl(0.214, 0.214, 0.045, 10), K, 0, 0.64, z, 1, 1, 1, 0, Math.PI / 2);
     legs4(b, 0.11, 0.22, 0.11, -0.22, 0.56, 0.05, W, K, (kk, y) => { kk.a(G.cyl(0.052, 0.052, 0.035, 6), K, 0, -y * 0.45, 0); kk.a(G.cyl(0.05, 0.05, 0.035, 6), K, 0, -y * 0.7, 0); });
     joint(b, 'neck', 0, 0.74, 0.32, (n) => {
+      n.e(W, 0, 0, 0, 0.14, 0.14, 0.14);   // 목 뿌리
       const L = 0.36, a = 0.55;
       n.a(G.cyl(0.085, 0.13, L, 8), W, 0, Math.cos(a) * L / 2, Math.sin(a) * L / 2, 1, 1, 1, 0, a);
       for (const t of [0.3, 0.6]) n.a(G.cyl(0.11 - t * 0.04, 0.11 - t * 0.04, 0.035, 8), K, 0, Math.cos(a) * L * t, Math.sin(a) * L * t, 1, 1, 1, 0, a);
@@ -1333,6 +1338,7 @@ function createAnimals(D) {
     else k.e(H, 0, 1.08, -0.02, 0.17, 0.2, 0.22);
     legs4(b, 0.12, 0.25, 0.12, -0.26, 0.76, 0.062, C, '#7d5a35', (kk, y) => kk.e(C, 0, -y * 0.52, 0.01, 0.06, 0.06, 0.06));
     joint(b, 'neck', 0, 0.9, 0.33, (n) => {
+      n.e(C, 0, 0, 0, 0.11, 0.11, 0.11);   // 목 뿌리
       n.a(G.cyl(0.07, 0.1, 0.38, 7), C, 0, 0.05, 0.17, 1, 1, 1, 0, 1.25);
       n.a(G.cyl(0.065, 0.075, 0.3, 7), C, 0, 0.2, 0.36, 1, 1, 1, 0, 0.12);
       if (v === 2) n.e(H, 0, 0.1, 0.22, 0.08, 0.12, 0.14);
@@ -1417,6 +1423,7 @@ function createAnimals(D) {
     if (v === 'sika') spots(k, Cr, 0, 0.54, 0, 0.16, 0.16, 0.29, 14, 0.022, 41, 0.35);
     legs4(b, 0.08, 0.19, 0.08, -0.19, 0.46, 0.044, C, '#3b2a20');
     joint(b, 'neck', 0, 0.62, 0.24, (n) => {
+      n.e(C, 0, 0, 0, 0.1, 0.1, 0.1);   // 목 뿌리
       n.a(G.cyl(0.055, 0.085, 0.3, 7), C, 0, 0.13, 0.06, 1, 1, 1, 0, 0.42);
       n.e(C, 0, 0.29, 0.14, 0.085, 0.085, 0.1);
       n.e(C, 0, 0.26, 0.25, 0.055, 0.055, 0.07);
@@ -1455,8 +1462,9 @@ function createAnimals(D) {
   B.reindeer = () => root((k, b) => {
     const C = '#8b7a68', Cr = '#efe8dc', A = '#d1b48a';
     k.e(C, 0, 0.6, 0, 0.19, 0.19, 0.32).e(Cr, 0, 0.56, -0.3, 0.08, 0.08, 0.05);
-    legs4(b, 0.09, 0.21, 0.09, -0.21, 0.5, 0.052, '#6e604f', '#2f2a26');
+    legs4(b, 0.09, 0.21, 0.09, -0.21, 0.5, 0.052, '#6e604f', '#2f2a26', null, C);
     joint(b, 'neck', 0, 0.68, 0.26, (n) => {
+      n.e(C, 0, 0, 0, 0.12, 0.12, 0.12);   // 목 뿌리
       n.a(G.cyl(0.07, 0.11, 0.3, 7), C, 0, 0.12, 0.07, 1, 1, 1, 0, 0.5);
       n.e(Cr, 0, 0.02, 0.12, 0.1, 0.12, 0.08);
       n.e(C, 0, 0.27, 0.16, 0.09, 0.09, 0.11).e(Cr, 0, 0.24, 0.28, 0.06, 0.055, 0.07).e(NOSE, 0, 0.25, 0.34, 0.025, 0.02, 0.015);
@@ -1473,8 +1481,9 @@ function createAnimals(D) {
   B.moose = () => root((k, b) => {
     const C = '#4f3a2a', Lg = '#9c938a', A = '#c9ad85';
     k.e(C, 0, 0.84, 0, 0.21, 0.23, 0.38).e(C, 0, 0.98, 0.17, 0.18, 0.15, 0.18);
-    legs4(b, 0.1, 0.25, 0.1, -0.25, 0.76, 0.058, Lg, '#3a332d');
+    legs4(b, 0.1, 0.25, 0.1, -0.25, 0.76, 0.058, Lg, '#3a332d', null, C);
     joint(b, 'neck', 0, 0.92, 0.33, (n) => {
+      n.e(C, 0, 0, 0, 0.13, 0.13, 0.13);   // 목 뿌리
       n.a(G.cyl(0.09, 0.12, 0.25, 7), C, 0, 0.02, 0.1, 1, 1, 1, 0, 1.0);
       n.e(C, 0, 0.05, 0.25, 0.1, 0.1, 0.13).e('#6a4e38', 0, -0.0, 0.42, 0.085, 0.09, 0.11).e(NOSE, 0, 0.0, 0.52, 0.04, 0.03, 0.02);
       n.e(C, 0, -0.12, 0.24, 0.03, 0.08, 0.03);
@@ -1545,6 +1554,7 @@ function createAnimals(D) {
     if (al) for (let i = 0; i < 8; i++) k.e(Cd, Math.cos(i) * 0.18, 0.68 + Math.sin(i * 2.3) * 0.1, Math.sin(i) * 0.25, 0.08, 0.08, 0.08);
     legs4(b, 0.1, 0.2, 0.1, -0.2, 0.54, 0.058, C, '#4a3a30', (kk, y) => kk.e(Cd, 0, -y * 0.3, 0, 0.055, 0.1, 0.055));
     joint(b, 'neck', 0, 0.76, 0.25, (n) => {
+      n.e(C, 0, 0, 0, 0.1, 0.1, 0.1);   // 목 뿌리
       const L = al ? 0.34 : 0.45;
       n.a(G.cyl(0.07, 0.09, L, 7), C, 0, L / 2, 0.03, 1, 1, 1, 0, 0.08);
       n.e(C, 0, L + 0.05, 0.08, 0.1, 0.1, 0.12).e(Cd, 0, L + 0.03, 0.18, 0.065, 0.06, 0.07).e(NOSE, 0, L + 0.03, 0.24, 0.02, 0.015, 0.01);
@@ -1707,7 +1717,7 @@ function createAnimals(D) {
 
   // ------------------------------------------------------------ 무리 만들기·움직이기
   const MAX = LOW ? 5 : 6;            // 한 번에 땅 위에 있는 동물 수(휴대폰은 더 적게)
-  const NEAR = 5, FAR = 11, GONE = 28; // 나타나는 거리, 사라지는 거리(게임 단위, 1° ≈ 3.5)
+  const NEAR = 9, FAR = 15, GONE = 24, GONE_MAX = 45; // 나타나는 거리, 사라지는 거리(게임 단위, 1° ≈ 3.5)
   const herds = [], all = [];
   const east = new V3(), north = new V3(), tv = new V3(), tv2 = new V3(), tv3 = new V3();
   let spawnT = 0.5, whale = null, whaleT = 6;
@@ -1717,30 +1727,41 @@ function createAnimals(D) {
   const dLat = (v) => Math.asin(Math.max(-1, Math.min(1, v.y))) / (Math.PI / 180), dLon = (v) => Math.atan2(v.x, v.z) / (Math.PI / 180);
   const rnd = Math.random, rIn = (a, b) => a + rnd() * (b - a);
 
+  // 화면(카메라 시야)에 보이는 자리인지: 생기고 없어지는 건 보이지 않는 곳에서만 해요
+  const frus = new THREE.Frustum(), fm = new THREE.Matrix4(), sph = new THREE.Sphere(new V3(), 2.2);
+  let camRef = null;
+  function seen(d) {
+    if (!camRef) return false;
+    sph.center.copy(d).multiplyScalar(R + Math.max(0, D.groundH(dLat(d), dLon(d))) + 0.8);
+    return frus.intersectsSphere(sph) && sph.center.distanceTo(camRef.position) < 60;
+  }
   function bind(g) {
     const j = {}; g.traverse((o) => { if (o.name) j[o.name] = o; }); return j;
   }
+  const a0s = (key, scale) => SP[key].sc * scale * (key === 'whale' ? 1 : BIG);
   function addAnimal(h, key, v, pos, scale) {
     const s = SP[key], g = model(key, v);
     const fw = tv3.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5); fw.addScaledVector(pos, -pos.dot(fw));
     if (fw.lengthSq() < 1e-6) basis(pos), fw.copy(east);
-    const a = { g, sp: s, key, pos: pos.clone(), fw: fw.clone().normalize(), v: 0, ph: rnd() * 6, amp: 0, j: bind(g), s: s.sc * scale * (key === 'whale' ? 1 : BIG), pop: 0, dying: 0, seed: rnd() * 10, off: [rIn(-1.2, 1.2), rIn(-1.2, 1.2)], gz: rnd() * 6, h };
-    g.scale.setScalar(0.001);
+    const a = { g, sp: s, key, pos: pos.clone(), fw: fw.clone().normalize(), v: 0, ph: rnd() * 6, amp: 0, j: bind(g), s: s.sc * scale * (key === 'whale' ? 1 : BIG), pop: 1, dying: 0, seed: rnd() * 10, off: [rIn(-1.2, 1.2), rIn(-1.2, 1.2)], gz: rnd() * 6, h };
+    g.scale.setScalar(a0s(key, scale));
     orient(a, 0);
     scene.add(g); all.push(a); h.members.push(a);
     return a;
   }
   function trySpawn(ctx) {
-    const land = all.filter((a) => !a.dying && a.key !== 'whale').length;
+    const land = all.filter((a) => a.key !== 'whale').length;
     if (land >= MAX || herds.length >= 3) return;
     const P = ctx.P; let F = new V3().copy(ctx.camF).addScaledVector(P, -P.dot(ctx.camF));
     if (F.lengthSq() < 1e-6) { basis(P); F.copy(north); } F.normalize();
     const Rt = new V3().crossVectors(F, P);
-    for (let tries = 0; tries < 6; tries++) {
-      const ang = rIn(-1.05, 1.05), dist = rIn(NEAR, FAR);
+    for (let tries = 0; tries < 8; tries++) {
+      // 화면에 보이지 않는 곳(옆·뒤·언덕 너머)에서 생겨나 걸어 들어와요. 갑자기 눈앞에 쑥 나타나지 않게
+      const ang = (rnd() < 0.5 ? -1 : 1) * rIn(0.65, 1.9), dist = rIn(NEAR, FAR);   // 시야 바로 바깥(옆 앞쪽)
       const d = new V3().copy(P).addScaledVector(F, Math.cos(ang) * dist / R).addScaledVector(Rt, Math.sin(ang) * dist / R).normalize();
       if (!D.landOK(d)) continue;
       if (herds.some((h) => h.c.distanceTo(d) * R < 6)) continue;
+      if (seen(d)) continue;
       const lat = dLat(d), lon = dLon(d), info = D.place(lat, lon);
       const opts = habitat(lat, lon, info.code, info.cont, info.country, D.nearSea(lat, lon));
       if (!opts.length) continue;
@@ -1750,13 +1771,19 @@ function createAnimals(D) {
       const h = { key, c: d.clone(), tgt: d.clone(), t: rIn(2, 5), flee: 0, members: [] };
       for (let i = 0; i < n; i++) {
         const p = i ? offset(d, rIn(-1.6, 1.6), rIn(-1.6, 1.6), new V3()) : d.clone();
-        if (i && !D.landOK(p)) continue;
+        if (i && (!D.landOK(p) || seen(p))) continue;
         // 무리에는 가끔 새끼가 섞여 있어요(펭귄은 회색 솜털 새끼, 캥거루는 주머니가 빈 어른 + 작은 새끼)
         const kid = i > 0 && s.herd[1] > 1 && rnd() < 0.35;
         const vv = kid && s.kid ? s.kid : v;
         addAnimal(h, key, vv, p, kid ? (key === 'penguin' ? 0.62 : 0.6) : rIn(0.92, 1.08));
       }
-      if (h.members.length) herds.push(h);
+      if (h.members.length) {
+        herds.push(h);
+        // 처음엔 캐릭터 쪽으로 몇 걸음 걸어와서 자연스럽게 화면에 들어와요
+        const gp = tv3.copy(P).addScaledVector(F, rIn(2, 6) / R).normalize();   // 캐릭터 앞쪽을 향해
+        tv.copy(gp).sub(d); tv.addScaledVector(d, -d.dot(tv));
+        if (tv.lengthSq() > 1e-12) { const tg = tv2.copy(d).addScaledVector(tv.normalize(), rIn(4.5, 7) / R).normalize(); if (D.landOK(tg)) { h.tgt.copy(tg); h.t = rIn(7, 11); } }
+      }
       return;
     }
   }
@@ -1812,12 +1839,9 @@ function createAnimals(D) {
   function updateAnimal(a, dt, tick, ctx) {
     const s = a.sp, j = a.j, h = a.h;
     // 나타날 때는 톡 튀어나오듯 커지고, 사라질 때는 작아져요
-    if (a.dying) { a.dying += dt; if (a.dying > 0.45) { remove(a); return; } }
-    else a.pop = Math.min(1, a.pop + dt / 0.6);
-    const pk = a.dying ? Math.max(0.001, 1 - a.dying / 0.45) : 1 + 2.2 * Math.pow(a.pop - 1, 3) + 1.2 * Math.pow(a.pop - 1, 2);
-    a.g.scale.setScalar(a.s * Math.max(0.001, pk));
+    a.g.scale.setScalar(a.s);
     let want = 0;
-    if (s.spd > 0 && !a.dying) {
+    if (s.spd > 0) {
       const goal = offset(h.tgt, a.off[0], a.off[1], tv2);
       const to = tv3.copy(goal).sub(a.pos); to.addScaledVector(a.pos, -a.pos.dot(to));
       const dist = goal.distanceTo(a.pos) * R;
@@ -1833,9 +1857,10 @@ function createAnimals(D) {
     }
     a.v = lerp(a.v, want, Math.min(1, dt * 3));
     if (a.v > 0.01) advance(a, a.v * dt);
-    const moving = a.v > 0.08;
-    a.ph += dt * (s.gait === 'hop' ? (moving ? s.step * 0.9 : 0) : a.v * s.step);
-    a.amp = lerp(a.amp, moving ? s.amp * Math.min(1, a.v / s.spd + 0.3) : 0, Math.min(1, dt * 5));
+    const vv = a.wip ? s.spd : a.v;   // wip: 시험용 제자리 걷기
+    const moving = vv > 0.08;
+    a.ph += dt * (s.gait === 'hop' ? (moving ? s.step * 0.9 : 0) : vv * s.step);
+    a.amp = lerp(a.amp, moving ? s.amp * Math.min(1, vv / s.spd + 0.3) : 0, Math.min(1, dt * 5));
     const b = j.body, sn = Math.sin(a.ph), am = a.amp;
     let lift = 0;
     // 다리 움직임
@@ -1935,7 +1960,10 @@ function createAnimals(D) {
       if (ctx.hidden) { for (const a of all) a.g.visible = false; if (ctx.clear) clear(); return; }
       for (const a of all) a.g.visible = true;
       // 멀어진 동물은 작아지며 사라지고, 모자라면 새로 나타나요
-      for (const a of all.slice()) if (!a.dying && a.key !== 'whale' && a.g.position.distanceTo(ctx.ply) > GONE) a.dying = 1e-4;
+      camRef = ctx.cam || null;
+      if (camRef) frus.setFromProjectionMatrix(fm.multiplyMatrices(camRef.projectionMatrix, camRef.matrixWorldInverse));
+      // 멀어진 동물은 화면에서 안 보일 때 조용히 없애요(너무 멀면 그냥 없애요)
+      for (const a of all.slice()) if (a.key !== 'whale') { const dd = a.g.position.distanceTo(ctx.ply); if (dd > GONE_MAX || (dd > GONE && !seen(a.pos))) remove(a); }
       spawnT -= this.freeze ? 0 : dt;
       if (spawnT <= 0) { spawnT = 0.8; if (!ctx.boat) trySpawn(ctx); }
       if (ctx.boat && !whale) { whaleT -= dt; if (whaleT <= 0) whaleT = trySpawnWhale(ctx) ? rIn(12, 22) : 2; }
@@ -6229,7 +6257,7 @@ function updateWorld(dt) {
   for (const g of cardObjs) g.visible = !globeView && !save.cards[g.userData.c.id]; // 지구본 보기에선 못 찾은 카드의 빛기둥을 숨겨요
   updateCards(tick); updateBursts(dt); updateGlobePins(); updateQMarks(tick);
   const camDistC = camera.position.length();
-  animals.update(dt, tick, { P, ply: player.position, camF, boat: mode === 'boat', hidden: globeView || !!flight || camDistC > R + 45, clear: !!flight });
+  animals.update(dt, tick, { P, ply: player.position, camF, cam: camera, boat: mode === 'boat', hidden: globeView || !!flight || camDistC > R + 45, clear: !!flight });
   const farView = globeView || camDistC > R + 45;
   // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
   for (const lg of lmGroups) {
