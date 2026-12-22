@@ -962,7 +962,7 @@ let hwSnow = null;
   const mk = (p, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
   const land = mk(pos, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.93, metalness: 0 }));
   land.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); land.castShadow = true; land.receiveShadow = true; scene.add(land);
-  // 마우나케아(흰 산) 정상의 눈: 겨울(12~3월)에만 쌓여요
+  // 마우나케아(흰 산) 정상의 눈: 겨울(12~2월)에만 쌓여요
   hwSnow = mk(sp, new THREE.MeshStandardMaterial({ color: '#f5f9fd', flatShading: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   hwSnow.receiveShadow = true; scene.add(hwSnow);
   // 섬을 둘러싼 흰 파도 거품: 땅 비율을 번지게 한 값이 일정한 띠(등치선 사이)만 잘라 그려요
