@@ -66,6 +66,21 @@ await new Promise((res, rej) => {
   img.onerror = rej;
   img.src = HAWAII_PNG;
 });
+// wetdry.png: 0.5° 칸마다 우기인 달(NASA 2001~2020년 월평균 강수량, rain.py). 비트 0 = 1월 ~ 비트 11 = 12월, 1이면 우기
+const RW = 720, RH = 360, WETM = new Uint16Array(RW * RH);
+await new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = RW; cv.height = RH;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, RW, RH).data;
+    for (let i = 0; i < RW * RH; i++) WETM[i] = d[i * 4] | (d[i * 4 + 1] << 8);
+    res();
+  };
+  img.onerror = rej;
+  img.src = WETDRY_PNG;
+});
 const lcColor = (ci) => [LC[ci * 3], LC[ci * 3 + 1], LC[ci * 3 + 2]];
 // 초록빛이 강할수록 식물이 많은 곳이에요(나무 밀도에 써요)
 const greenness = (ci) => { const r = LC[ci * 3], g = LC[ci * 3 + 1], b = LC[ci * 3 + 2]; return (g - Math.max(r, b)) / 255; };
@@ -237,6 +252,9 @@ const hwKoppen = (k) => (HW_R[k] < 500 ? 'BSh' : HW_M[k] >= 700 ? 'Cfb' : HW_R[k
     LC[ci * 3] = 239; LC[ci * 3 + 1] = 225; LC[ci * 3 + 2] = 176;   // 섬 둘레 얕은 바다 밑 모래
     if (n) { KC[ci] = CLASSES.indexOf(Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0]) + 1; ELEV[ci] = Math.round(el / n / 25); CT[ci] = us; }
   }
+  // 우기·건기 자료(0.5°)는 실제 좌표라서, 키운 섬 자리에 맞는 값을 가져와요
+  const w0 = WETM.slice(), rc = (la, lo) => Math.floor((90 - la) * 2) * RW + Math.floor((lo + 180) * 2);
+  for (let la = HW_BOX[0]; la < HW_BOX[1]; la += 0.25) for (let lo = HW_BOX[2]; lo < HW_BOX[3]; lo += 0.25) WETM[rc(la, lo)] = w0[rc(...hwReal((90 - (Math.floor((90 - la) * 2) + 0.5) / 2), (Math.floor((lo + 180) * 2) + 0.5) / 2 - 180))];
   // 화산·봉우리도 키운 섬에 맞춰 옮겨요
   for (const q of [...GEO_VOLCANOES, ...GEO_PEAKS]) if (q.lat > 18.8 && q.lat < 22.4 && q.lon > -160.4 && q.lon < -154.7) { [q.lat, q.lon] = hwMove(q.lat, q.lon); q.hw = 1; }
 })();
@@ -404,40 +422,58 @@ const countryKo = (i) => (i ? COUNTRY_KO[COUNTRIES[i - 1]] || COUNTRIES[i - 1] :
 // SEA.m: 0 = 1월 1일 ~ 12 = 12월 31일 (소수까지, 부드럽게 바뀌어요)
 const SEA = { m: new Date().getMonth() + Math.min(0.95, (new Date().getDate() - 0.5) / 31), target: null, play: false };
 const TAU = Math.PI * 2;
-// 기후(쾨펜 31가지)마다: 가장 추운 달·가장 더운 달 평균 기온(대략), 겨울 건기 정도, 여름 건기 정도, 낙엽수 비율
+// 기후(쾨펜 31가지)마다: 가장 추운 달·가장 더운 달 평균 기온(대략), 건기에 풀이 마르는 정도, 낙엽수 비율
 const SEA_K = {
-  Af: [25, 27, 0, 0, 0], Am: [24, 28, 0.35, 0, 0], Aw: [22, 29, 0.85, 0, 0], As: [22, 28, 0, 0.75, 0],
-  BWh: [14, 34, 0, 0, 0], BWk: [-1, 26, 0, 0, 0], BSh: [18, 31, 0.6, 0, 0], BSk: [-2, 23, 0.3, 0.2, 0],
-  Csa: [9, 26, 0, 0.75, 0.1], Csb: [8, 19, 0, 0.55, 0.1], Csc: [2, 12, 0, 0.3, 0],
-  Cwa: [8, 27, 0.45, 0, 0.45], Cwb: [10, 20, 0.5, 0, 0.3], Cwc: [2, 12, 0.3, 0, 0.1],
-  Cfa: [4, 26, 0, 0, 0.6], Cfb: [3, 17, 0, 0, 0.45], Cfc: [-1, 11, 0, 0, 0.1],
-  ET: [-22, 5, 0, 0, 0], EF: [-35, -8, 0, 0, 0]
+  Af: [25, 27, 0, 0], Am: [24, 28, 0.35, 0], Aw: [22, 29, 0.85, 0], As: [22, 28, 0.75, 0],
+  BWh: [14, 34, 0, 0], BWk: [-1, 26, 0, 0], BSh: [18, 31, 0.6, 0], BSk: [-2, 23, 0.3, 0],
+  Csa: [9, 26, 0.75, 0.1], Csb: [8, 19, 0.55, 0.1], Csc: [2, 12, 0.3, 0],
+  Cwa: [8, 27, 0.45, 0.45], Cwb: [10, 20, 0.5, 0.3], Cwc: [2, 12, 0.3, 0.1],
+  Cfa: [4, 26, 0, 0.6], Cfb: [3, 17, 0, 0.45], Cfc: [-1, 11, 0, 0.1],
+  ET: [-22, 5, 0, 0], EF: [-35, -8, 0, 0]
 };
 for (const a of 'swf') {
-  const dw = a === 'w' ? 0.25 : 0, ds = a === 's' ? 0.35 : 0;
-  SEA_K['D' + a + 'a'] = [-6, 24, dw, ds, 0.6]; SEA_K['D' + a + 'b'] = [-12, 18, dw, ds, 0.5];
-  SEA_K['D' + a + 'c'] = [-22, 14, dw, ds, 0.2]; SEA_K['D' + a + 'd'] = [-38, 12, dw, ds, 0.25];
+  const dry = a === 'w' ? 0.25 : a === 's' ? 0.35 : 0;
+  SEA_K['D' + a + 'a'] = [-6, 24, dry, 0.6]; SEA_K['D' + a + 'b'] = [-12, 18, dry, 0.5];
+  SEA_K['D' + a + 'c'] = [-22, 14, dry, 0.2]; SEA_K['D' + a + 'd'] = [-38, 12, dry, 0.25];
 }
-// 칸마다 계절 자료: R = 눈 덮임 문턱, G = 겨울 건기, B = 여름 건기, A = 낙엽수
+// 칸마다 계절 자료: R = 눈 덮임 문턱, G = 건기에 풀이 마르는 정도, A = 낙엽수
 const SEA_DATA = new Uint8Array(WW * WH * 4);
 for (let y = 0; y < WH; y++) {
   const lat = 90 - (y + 0.5) / 4, al = Math.abs(lat);
   for (let x = 0; x < WW; x++) {
     const ci = y * WW + x, k = KC[ci], o = ci * 4;
     if (!k) { SEA_DATA[o] = 255; continue; }
-    const s = SEA_K[CLASSES[k - 1]] || [10, 20, 0, 0, 0];
+    const s = SEA_K[CLASSES[k - 1]] || [10, 20, 0, 0];
     // 찬 사막·스텝은 넓게 퍼져 있어 위도에 따라 겨울 추위가 많이 달라요(몽골·카자흐스탄은 춥고 에스파냐는 덜 추워요)
     const mid = (s[0] + s[1]) / 2 - (CLASSES[k - 1][2] === 'k' && CLASSES[k - 1][0] === 'B' ? (al - 40) * 0.8 : 0), amp = Math.max(1, (s[1] - s[0]) / 2), e = ELEV[ci] / 248;
     // 추운 달 기온이 -1℃보다 낮은 달은 눈이 쌓여요. 높은 산은 겨울에 눈이 더 내려와요
     let thr = (mid + 1) / amp + (vnoise(x * 0.18, y * 0.18) - 0.5) * 0.3 - smooth(0.4, 0.7, e) * 0.6 * smooth(15, 35, al);
     if (CLASSES[k - 1] === 'EF') thr = -1;
     SEA_DATA[o] = clamp(Math.round(((thr + 1) / 2.5) * 255), 0, 255);
-    SEA_DATA[o + 1] = s[2] * 255; SEA_DATA[o + 2] = s[3] * 255; SEA_DATA[o + 3] = lat < 0 ? 0 : s[4] * 255; // 남반구 숲은 대부분 늘푸른 나무(유칼립투스 등)
+    SEA_DATA[o + 1] = s[2] * 255; SEA_DATA[o + 3] = lat < 0 ? 0 : s[3] * 255; // 남반구 숲은 대부분 늘푸른 나무(유칼립투스 등)
   }
 }
 const seaTex = new THREE.DataTexture(SEA_DATA, WW, WH, THREE.RGBAFormat);
 seaTex.magFilter = seaTex.minFilter = THREE.LinearFilter; seaTex.generateMipmaps = false; seaTex.needsUpdate = true;
-const seaU = { tSea: { value: seaTex }, uMon: { value: SEA.m }, uDec: { value: 0 } };
+// 지금 얼마나 건기인지(0 = 우기, 1 = 건기): 달마다의 우기·건기를 달 한가운데끼리 부드럽게 이어요
+const rainCell = (lat, lon) => clamp(Math.floor((90 - lat) * 2), 0, RH - 1) * RW + ((Math.floor((lon + 180) * 2) % RW) + RW) % RW;
+const isWet = (lat, lon, mi) => !!((WETM[rainCell(lat, lon)] >> mi) & 1);
+function dryAt(bits, m) {
+  const x = (m + 11.5) % 12, i = Math.floor(x), t = x - i;
+  return 1 - ((bits >> i) & 1) * (1 - t) - ((bits >> ((i + 1) % 12)) & 1) * t;
+}
+const DRY_DATA = new Uint8Array(RW * RH * 4);
+const dryTex = new THREE.DataTexture(DRY_DATA, RW, RH, THREE.RGBAFormat);
+dryTex.magFilter = dryTex.minFilter = THREE.LinearFilter; dryTex.generateMipmaps = false;
+let dryKey = -1;
+function updateDryTex(m) {
+  const k = Math.round(m * 16); if (k === dryKey) return;
+  dryKey = k;
+  for (let i = 0; i < RW * RH; i++) DRY_DATA[i * 4] = dryAt(WETM[i], k / 16) * 255;
+  dryTex.needsUpdate = true;
+}
+updateDryTex(SEA.m);
+const seaU = { tSea: { value: seaTex }, tDry: { value: dryTex }, uMon: { value: SEA.m }, uDec: { value: 0 } };
 // 태양 적위(°): 6월 하순 +23.4(북회귀선), 12월 하순 -23.4(남회귀선), 3·9월 0(적도)
 const declOf = (m) => -23.44 * Math.cos((TAU * (m * 30.44 + 10)) / 365);
 // 반구별 '겨울 한가운데'로부터의 가까움(1 = 한겨울, -1 = 한여름)
@@ -448,8 +484,6 @@ function seaAt(lat, lon, m = SEA.m) {
   const dm = ((m - 9.7 - hs + 18) % 12) - 6;
   return {
     snow: smooth(thr - 0.05, thr + 0.45, c),
-    dryW: (SEA_DATA[o + 1] / 255) * smooth(0, 0.7, Math.cos((TAU * (m - 2 - hs)) / 12)),
-    dryS: (SEA_DATA[o + 2] / 255) * smooth(0, 0.7, Math.cos((TAU * (m - 7.5 - hs)) / 12)),
     aut: (SEA_DATA[o + 3] / 255) * Math.exp((-dm * dm) / 0.8),
     decid: SEA_DATA[o + 3] / 255
   };
@@ -473,7 +507,7 @@ function seaIceEdge(lat, lon, m = SEA.m) {
 const seaIceNow = (lat, lon) => { const n = (vnoise((lon + 180) * 0.12, lat * 0.25) - 0.5) * 4; return lat >= 0 ? lat > seaIceEdge(lat, lon) + n : lat < seaIceEdge(lat, lon) - n; };
 // 셰이더에서 쓰는 같은 계산(GLSL). p = 위·경도(°)
 const SEA_GLSL = `
-uniform sampler2D tSea; uniform float uMon; uniform float uDec;
+uniform sampler2D tSea; uniform sampler2D tDry; uniform float uMon; uniform float uDec;
 float seaHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float seaNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(seaHash(i), seaHash(i + vec2(1., 0.)), f.x), mix(seaHash(i + vec2(0., 1.)), seaHash(i + vec2(1., 1.)), f.x), f.y); }
@@ -484,7 +518,7 @@ vec4 seaState(vec2 p){
   float c = cos(6.2831853 * (uMon - .5 - hs) / 12.);
   float thr = sd.r * 2.5 - 1.;
   float snow = smoothstep(thr - .05, thr + .45, c);
-  float dry = max(sd.g * smoothstep(0., .7, cos(6.2831853 * (uMon - 2. - hs) / 12.)), sd.b * smoothstep(0., .7, cos(6.2831853 * (uMon - 7.5 - hs) / 12.)));
+  float dry = sd.g * texture2D(tDry, vec2(p.y / 360. + .5, .5 - p.x / 180.)).r;
   float dm = mod(uMon - 9.7 - hs + 18., 12.) - 6.;
   float aut = sd.a * exp(-dm * dm / .8);
   float bare = sd.a * smoothstep(.2, .75, c);
@@ -492,9 +526,8 @@ vec4 seaState(vec2 p){
 }
 // 우기(건기가 있는 기후의 비 오는 계절)에는 들판이 푸르러져요
 float seaWet(vec2 p){
-  vec4 sd = texture2D(tSea, vec2(p.y / 360. + .5, .5 - p.x / 180.));
-  float hs = p.x < 0. ? 6. : 0.;
-  return max(sd.g * smoothstep(0., .7, cos(6.2831853 * (uMon - 7.5 - hs) / 12.)), sd.b * smoothstep(0., .7, cos(6.2831853 * (uMon - 1. - hs) / 12.)));
+  vec2 uv = vec2(p.y / 360. + .5, .5 - p.x / 180.);
+  return texture2D(tSea, uv).g * (1. - texture2D(tDry, uv).r);
 }`;
 // ---------------------------------------------------------------- 렌더러
 const canvas = $('#c');
@@ -3709,14 +3742,15 @@ const MON_SEASON = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여름',
 const monIdx = (m = SEA.m) => ((Math.floor(m) % 12) + 12) % 12;
 const hemiSeason = (north, m = SEA.m) => MON_SEASON[north ? monIdx(m) : (monIdx(m) + 6) % 12];
 const ASIA_MONSOON = (lat, lon) => lat > 0 && lat < 45 && lon > 60 && lon < 150;
-// 이곳의 계절 이름: 열대는 우기·건기로, 그 밖은 봄·여름·가을·겨울로 불러요
+// 이곳의 계절 이름: 열대 몬순·사바나와 회귀선 안쪽의 건기 있는 기후는 우기·건기(실제 월 강수량), 그 밖은 봄·여름·가을·겨울로 불러요
 function localSeason(lat, lon, code) {
-  if (Math.abs(lat) < 23.44 && code) {
-    if (code === 'Af') return '늘 여름';
-    const s = seaAt(lat, lon);
-    if (s.dryW + s.dryS > 0.2) return '건기';
-    if (['Am', 'Aw', 'Cw', 'BS'].includes(code)) return '우기';
-    return '늘 여름';
+  const al = Math.abs(lat), wd = () => (isWet(lat, lon, monIdx()) ? '우기' : '건기');
+  if (code === 'Af') return '늘 여름';
+  if (code === 'Am' || code === 'Aw') return wd();
+  if (al < 23.44) {
+    if (code === 'Cw' || code === 'BS') return wd();
+    if (code === 'H') return '늘 봄';                                         // 열대의 높은 산지: 1년 내내 봄처럼 선선해요
+    if (al < 15) return code === 'Cfb' || code === 'Cs' ? '늘 봄' : '늘 여름';   // 적도 가까이는 기온의 계절 차이가 거의 없어요
   }
   return hemiSeason(lat >= 0);
 }
@@ -3745,15 +3779,15 @@ function seasonLight() {
 // 계절에 맞는 날씨(비·눈·모래바람·안개)
 function weatherFor(code, lat = here.lat, lon = here.lon) {
   if (!code) return ['none', 0];
-  const s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), dry = s.dryW + s.dryS;
+  const s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), wet = isWet(lat, lon, monIdx());
   switch (code) {
     case 'Af': return ['rain', 0.9];
-    case 'Am': return dry > 0.15 ? ['none', 0] : ['rain', 0.8];
-    case 'Aw': return dry > 0.25 ? ['none', 0] : ['rain', 0.6];
+    case 'Am': return wet ? ['rain', 0.8] : ['none', 0];
+    case 'Aw': return wet ? ['rain', 0.6] : ['none', 0];
     case 'BW': return ['dust', 0.9];
     case 'BS': return ['dust', 0.35];
-    case 'Cs': return summer < -0.3 ? ['rain', 0.4] : ['none', 0];
-    case 'Cw': return dry > 0.2 ? ['none', 0] : ['rain', 0.6];
+    case 'Cs': return wet ? ['rain', 0.4] : ['none', 0];
+    case 'Cw': return wet ? ['rain', 0.6] : ['none', 0];
     case 'Cfa': return ASIA_MONSOON(lat, lon) && summer > 0.45 ? ['rain', 0.65] : ['none', 0];
     case 'Cfb': return ['fog', 0.85];
     case 'Df': case 'Dw': return s.snow > 0.4 ? ['blizzard', code === 'Df' ? 0.7 : 0.6] : ASIA_MONSOON(lat, lon) && summer > 0.45 ? ['rain', 0.45] : ['none', 0];
@@ -3765,7 +3799,7 @@ function weatherFor(code, lat = here.lat, lon = here.lon) {
 }
 // 이곳의 계절 학습 포인트
 function seasonNotes(lat, lon, code) {
-  const N = [], si = sunInfo(lat), s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), dry = s.dryW + s.dryS, mon = ASIA_MONSOON(lat, lon);
+  const N = [], si = sunInfo(lat), s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), wet = isWet(lat, lon, monIdx()), tropic = Math.abs(lat) < 23.44, mon = ASIA_MONSOON(lat, lon) && code !== 'BW' && code !== 'BS';
   if (si.day >= 23.95) N.push('☀️ <b>백야</b>: 해가 하루 종일 지지 않아요. 자전축이 기울어 여름 쪽 극지방은 지구가 한 바퀴 돌아도 계속 햇빛을 받아요.');
   else if (si.day <= 0.05) N.push('🌙 <b>극야</b>: 하루 종일 해가 뜨지 않아 어둑해요. 겨울 쪽 극지방은 지구가 돌아도 햇빛이 닿지 않아요. 밤하늘에 오로라가 보이기도 해요.');
   if (!code) {
@@ -3776,10 +3810,11 @@ function seasonNotes(lat, lon, code) {
   if (code === 'EF') N.push('🧊 <b>빙설 기후</b>: 가장 따뜻한 달도 0℃ 아래라 1년 내내 얼음으로 덮여 있어요.');
   else if (s.snow > 0.4) N.push(code === 'ET' ? '❄️ <b>툰드라의 긴 겨울</b>: 땅이 눈과 얼음으로 덮이고, 땅속은 1년 내내 얼어 있어요(영구 동토층).' : (code === 'Df' || code === 'Dw' ? '❄️ <b>눈 덮인 겨울</b>: 가장 추운 달이 -3℃보다 낮은 냉대 기후는 겨울 내내 눈이 녹지 않아요.' : '❄️ <b>눈 덮인 겨울</b>: 겨울 기온이 영하로 내려가 땅에 눈이 쌓였어요.'));
   else if (code === 'ET') N.push('🌱 <b>툰드라의 짧은 여름</b>: 땅 겉부분만 살짝 녹아 이끼와 키 작은 풀이 자라요.');
-  if (mon) N.push(summer > 0.3 ? '🌧️ <b>여름 계절풍(몬순)</b>: 바다에서 덥고 습한 바람이 대륙으로 불어와 비가 많이 와요. 우리나라의 장마도 이때예요.' : summer < -0.3 ? '🌬️ <b>겨울 계절풍</b>: 차갑고 건조한 바람이 대륙(시베리아)에서 바다 쪽으로 불어요. 그래서 겨울은 춥고 맑은 날이 많아요.' : '🍃 계절풍이 방향을 바꾸는 때예요. 여름엔 바다→대륙, 겨울엔 대륙→바다로 불어요.');
+  if (mon) N.push(summer > 0.3 ? '🌧️ <b>여름 계절풍(몬순)</b>: 바다에서 덥고 습한 바람이 대륙으로 불어와 비가 많이 와요. 우리나라의 장마도 이때예요.' : summer < -0.3 ? tropic ? (wet ? '🌧️ <b>겨울 계절풍</b>: 북동쪽에서 부는 바람이 바다를 건너며 물기를 머금어, 바람을 맞는 해안에는 겨울에도 비가 와요.' : '🌬️ <b>겨울 계절풍</b>: 대륙에서 건조한 북동풍이 불어와 비가 적어요. 열대라서 겨울에도 따뜻해요.') : '🌬️ <b>겨울 계절풍</b>: 차갑고 건조한 바람이 대륙(시베리아)에서 바다 쪽으로 불어요. 그래서 겨울은 춥고 맑은 날이 많아요.' : '🍃 계절풍이 방향을 바꾸는 때예요. 여름엔 바다→대륙, 겨울엔 대륙→바다로 불어요.');
   if (code === 'Af') N.push('🌴 <b>열대 우림</b>: 1년 내내 덥고 비가 많아 계절 변화가 거의 없어요. 대신 오후에 소나기(스콜)가 자주 와요.');
-  if (code === 'Am' || code === 'Aw' || code === 'Cw') N.push(dry > 0.2 ? '🍂 <b>건기</b>: 비가 거의 오지 않아 풀이 누렇게 말라요. 사바나의 동물들은 물을 찾아 먼 길을 떠나요.' : '🌧️ <b>우기</b>: 태양이 머리 위로 오는 때라 공기가 데워져 비구름이 생기고 비가 많이 와요. 풀이 푸르게 자라요.');
-  if (code === 'Cs') N.push(summer > 0.2 ? '☀️ <b>지중해성 기후의 여름</b>: 고기압이 머물러 덥고 비가 거의 안 와요. 들판이 누렇고, 올리브·포도처럼 가뭄에 강한 나무를 길러요.' : '🌦️ <b>지중해성 기후의 겨울</b>: 온화하고 비가 내려 들판이 다시 푸르러요.');
+  if (code === 'Am' || code === 'Aw' || code === 'Cw' || (code === 'BS' && tropic)) N.push(!wet ? '🍂 <b>건기</b>: 비가 적은 때예요. 풀이 누렇게 말라요.' + (code === 'Aw' ? ' 사바나의 동물들은 물을 찾아 먼 길을 떠나요.' : '')
+    : '🌧️ <b>우기</b>: ' + (Math.abs(lat - si.decl) < 23.44 ? '태양이 높이 떠 공기가 데워지고 비구름이 생겨' : '바다에서 불어오는 습한 바람이 비구름을 몰고 와') + ' 비가 많이 와요. 풀이 푸르게 자라요.');
+  if (code === 'Cs') N.push(wet ? '🌦️ <b>지중해성 기후의 비 오는 철</b>: 겨울을 가운데 두고 온화하고 비가 내려 들판이 다시 푸르러요.' : summer > 0.2 ? '☀️ <b>지중해성 기후의 여름</b>: 고기압이 머물러 덥고 비가 거의 안 와요. 들판이 누렇고, 올리브·포도처럼 가뭄에 강한 나무를 길러요.' : '🌤️ <b>지중해성 기후</b>: 여름에 건조하고 겨울에 비가 와요. 지금은 비가 적은 때예요.');
   if ((code === 'Cfa' || code === 'Cfb' || code === 'Df' || code === 'Dw') && s.decid > 0.1) {
     if (s.aut > 0.3) N.push('🍁 <b>가을 단풍</b>: 낮이 짧아지고 기온이 내려가면 낙엽수의 잎이 붉고 노랗게 물들어요.');
     else if (summer < -0.4 && s.snow < 0.4) N.push('🌳 <b>잎 진 겨울 숲</b>: 낙엽수는 추운 겨울을 견디려고 잎을 떨궈요.');
@@ -3849,7 +3884,7 @@ function updateSeason(dt) {
     const st = Math.sign(d) * Math.min(Math.abs(d), dt * 4);
     SEA.m = (SEA.m + st + 12) % 12; if (Math.abs(d) < 0.01) SEA.target = null;
   }
-  seaU.uMon.value = SEA.m; seaU.uDec.value = declOf(SEA.m);
+  seaU.uMon.value = SEA.m; seaU.uDec.value = declOf(SEA.m); updateDryTex(SEA.m);
 }
 function toggleSeason(open = $('#seaPanel').hidden) {
   $('#seaPanel').hidden = !open; $('#bSea').classList.toggle('on', open);
@@ -4849,7 +4884,7 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
-window.__game = { player, animals, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, animals, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, localSeason, weatherFor, seasonNotes, isWet, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);

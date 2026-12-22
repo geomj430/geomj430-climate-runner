@@ -36,6 +36,7 @@
 | `globe-src/landcover.png`, `landcover.py` | 위성 사진에서 뽑은 실제 식생 색과 그것을 만드는 스크립트 |
 | `globe-src/rivers.json`, `rivers.py` | 주요 하천 물길 좌표와, Natural Earth 자료로 그것을 만드는 스크립트 |
 | `globe-src/islands.py` | 해상도보다 작은 섬(제주도·울릉도)과 마르마라해를 `world.png`에 그려 넣는 스크립트 |
+| `globe-src/wetdry.png`, `rain.py` | 달마다 우기·건기(0.5° 격자)와, NASA POWER 강수 평년값(2001~2020)으로 그것을 만드는 스크립트 |
 | `globe-src/prepare_data.py` | 원본 자료로 `world.png`를 만드는 스크립트 |
 
 ## 파일
