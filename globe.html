@@ -2045,13 +2045,15 @@ await new Promise((res, rej) => {
   img.src = LANDCOVER_PNG;
 });
 // hawaii.png: 하와이 제도만 촘촘하게(약 1.4km) 담은 실제 고도(R)·연 강수량(G)·땅 비율(B)
+// 다른 지역의 로우 폴리 느낌과 어울리게, 게임에서는 두 칸씩 묶어 큼직한 면(약 2.8km)으로 그려요
 const HW = { n: 418, m: 278, lat1: 22.3, lon0: -160.32, dlat: 0.0125, dlon: 0.01335, px: null };
 await new Promise((res, rej) => {
   const img = new Image();
   img.onload = () => {
     const cv = document.createElement('canvas'); cv.width = HW.n; cv.height = HW.m;
     const g = cv.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0); HW.px = g.getImageData(0, 0, HW.n, HW.m).data; res();
+    g.drawImage(img, 0, 0); HW.px = g.getImageData(0, 0, HW.n, HW.m).data;
+    HW.lat1 -= HW.dlat / 2; HW.lon0 += HW.dlon / 2; HW.n /= 2; HW.m /= 2; HW.dlat *= 2; HW.dlon *= 2; res();
   };
   img.onerror = rej;
   img.src = HAWAII_PNG;
@@ -2192,26 +2194,20 @@ const hwDist = (i, j, la, lo) => Math.hypot(i - hwRow(la), j - hwCol(lo)) * HW_K
 const HW_M = new Float32Array(HW.n * HW.m), HW_R = new Float32Array(HW.n * HW.m), HW_F = new Float32Array(HW.n * HW.m), HW_H = new Float32Array(HW.n * HW.m);
 // 실제 분화구: 위도, 경도, 게임에서 보이게 키운 반지름(km), 깊이(단위)
 const HW_CRATERS = [[19.406, -155.283, 5.2, 0.17], [19.475, -155.597, 4.4, 0.16], [20.713, -156.225, 5.6, 0.2]];
-const HW_DIAMOND = [21.262, -157.806];
-// 와이메아 협곡(카우아이섬 서쪽을 남북으로 깎은 깊은 골짜기): 가운데 1, 가장자리 0
-const hwCanyon = (i, j) => { const t = (hwRow(21.985) - i) / (hwRow(21.985) - hwRow(22.125)); return t < 0 || t > 1 ? 0 : (1 - smooth(0.8, 3.4, Math.abs(j - hwCol(-159.665 + Math.sin(t * 7) * 0.008)) * HW_KM)) * smooth(0, 0.15, t) * smooth(1, 0.8, t); };
 (function () {
-  const { n, m, px } = HW;
-  for (let k = 0; k < n * m; k++) { HW_M[k] = px[k * 4] * 17; HW_R[k] = 200 * Math.pow(50, px[k * 4 + 1] / 255); HW_F[k] = px[k * 4 + 2] / 255; }
+  const { n, m, px } = HW, n0 = HW.n * 2;
+  for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+    let sum = 0, top = 0, wet = 0, land = 0, c = 0;
+    for (const o of [0, 1, n0, n0 + 1]) { const q = (i * 2 * n0 + j * 2 + o) * 4; land += px[q + 2] / 1020; if (!px[q + 2]) continue; sum += px[q]; wet += px[q + 1]; top = Math.max(top, px[q]); c++; }
+    const k = i * n + j; HW_F[k] = land; if (c) { HW_M[k] = (sum / c + top) * 8.5; HW_R[k] = 200 * Math.pow(50, wet / c / 255); }
+  }
   for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
     const k = i * n + j, f = HW_F[k];
     let h = -0.8 + 0.8 * smooth(0, 0.5, f);                                  // 바다 밑 → 해안선(땅 비율 0.5)
     if (f > 0.5) {
       h = 0.15 * smooth(0.5, 0.75, f) + 2.65 * Math.pow(HW_M[k] / 4205, 0.88) * smooth(0.5, 0.95, f);
-      // 비가 많은 바람받이 비탈은 물에 깊이 깎였어요: 골짜기와 능선의 차이를 조금 키워요
-      if (i > 2 && j > 2 && i < m - 3 && j < n - 3) {
-        let a = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) a += HW_M[k + y * n + x];
-        h += clamp((HW_M[k] - a / 25) / 1000, -0.25, 0.25) * 0.9 * smooth(1200, 3500, HW_R[k]);
-      }
       for (const [la, lo, r, dep] of HW_CRATERS) { const d = hwDist(i, j, la, lo) / r; if (d < 1.5) h += dep * (d < 1 ? 0.35 - 1.35 * (1 - smooth(0.6, 1, d)) : 0.35 * (1 - smooth(1, 1.5, d))); }
-      h -= 0.3 * hwCanyon(i, j);
       { const d = hwDist(i, j, 19.8207, -155.4681) / 5; if (d < 1) h += 0.22 * (1 - d); }   // 마우나케아 정상: 가장 높은 봉우리
-      { const d = hwDist(i, j, ...HW_DIAMOND) / 3.4; if (d < 1) h = Math.max(h, 0.16 + 0.3 * (d > 0.55 ? smooth(1, 0.7, d) : smooth(0.1, 0.6, d))); }
       h = Math.max(h, 0.15 * smooth(0.5, 0.75, f));
     }
     HW_H[k] = h;
@@ -2940,47 +2936,36 @@ for (const q of SMALL_ISLES) {
 // (동북쪽 바람받이는 짙은 숲, 남서쪽 바람그늘은 누런 풀밭, 젊은 화산은 검은 용암 들판)
 const hwPoint = (i, j, h, out = new THREE.Vector3()) => { llDir(...hwMove(HW.lat1 - i * HW.dlat, HW.lon0 + j * HW.dlon), out); return out.multiplyScalar(R + h); };
 // 용암이 흘러 굳은 검은 길: [반폭(km), [위도, 경도]…]
-const HW_LAVA = [[3.2, [19.47, -155.6], [19.25, -155.68], [19.08, -155.75], [18.95, -155.69]], [2.6, [19.47, -155.6], [19.56, -155.48], [19.62, -155.35], [19.66, -155.24]], [2.2, [19.5, -155.62], [19.68, -155.66], [19.82, -155.78], [19.93, -155.87]],
-  [2.0, [19.68, -155.87], [19.75, -155.98], [19.78, -156.04]], [3.0, [19.4, -155.28], [19.33, -155.2], [19.31, -155.07]], [2.0, [19.4, -155.28], [19.28, -155.38], [19.2, -155.44]], [1.8, [19.4, -155.1], [19.36, -155.0], [19.42, -154.9]], [1.4, [20.68, -156.28], [20.62, -156.42]]];
+const HW_LAVA = [[3.6, [19.47, -155.6], [19.25, -155.68], [18.95, -155.69]], [3.2, [19.47, -155.6], [19.6, -155.4], [19.66, -155.24]], [3.6, [19.4, -155.28], [19.33, -155.2], [19.31, -155.07]]];
 function hwLava(i, j) {
-  const wob = (vnoise(i * 0.35, j * 0.35) - 0.5) * 2.6;
   for (const [w, ...p] of HW_LAVA) for (let q = 0; q < p.length - 1; q++) {
     const ay = hwRow(p[q][0]), ax = hwCol(p[q][1]), dy = hwRow(p[q + 1][0]) - ay, dx = hwCol(p[q + 1][1]) - ax, t = clamp(((i - ay) * dy + (j - ax) * dx) / (dx * dx + dy * dy), 0, 1);
-    if (Math.hypot(i - ay - t * dy, j - ax - t * dx) * HW_KM + wob < w) return true;
+    if (Math.hypot(i - ay - t * dy, j - ax - t * dx) * HW_KM < w) return true;
   }
   return false;
 }
 let hwSnow = null;
 (function () {
   const { n, m } = HW, C = (...a) => a.map((h) => new THREE.Color(h));
-  const RAIN = C('#2f7a3b', '#37853f', '#2a7038'), GREEN = C('#4f9a45', '#5aa54b', '#478f40'), PASTURE = C('#8fbd58', '#9ac561', '#86b452'), DRY = C('#cdb56a', '#d6bf76', '#c2a95f'), SCRUB = C('#a9b05e', '#b3b766', '#9fa557');
-  const LAVA = C('#3b3836', '#474341', '#33302f'), CINDER = C('#7b5a4b', '#86634f', '#6e5145'), HIGHL = C('#6b6058', '#746860'), CANYON = C('#b8643f', '#c67a4c', '#a55536'), CLIFF = C('#3f6f3c', '#4a7a42'), SAND = C('#f3e7c4', '#eddfb6'), TUFF = C('#b39a6c', '#a98f62');
+  const RAIN = C('#37853f', '#328040'), GREEN = C('#6fab4c', '#74b04f'), DRY = C('#cdb56a', '#d0b96e'), LAVA = C('#45413f', '#403c3a'), CINDER = C('#7f5d4c', '#7a594a'), SAND = C('#f0e4bf');
   const big = (i, j) => i > hwRow(20.35) && j > hwCol(-156.12);                 // 하와이섬(가장 젊은 섬)
-  const colorAt = (i, j, k, steep) => {
-    const mm = HW_M[k], r = HW_R[k], f = HW_F[k], nz = hash(i * 3 + 1, j * 5 + 2), nb = vnoise(i * 0.4 + 9, j * 0.4 + 4), pick = (a) => a[(nz * a.length) | 0];
-    if (hwDist(i, j, 19.406, -155.283) < 5 || hwDist(i, j, 19.475, -155.597) < 4.6) return pick(LAVA);   // 칼데라
-    if (hwDist(i, j, 20.713, -156.225) < 5.4) return pick(CINDER);                                       // 할레아칼라 분화구
-    if (hwDist(i, j, ...HW_DIAMOND) < 3) return pick(TUFF);
-    if (hwLava(i, j)) return pick(LAVA);
-    if (f < 0.93) return big(i, j) ? (r < 700 && nb > 0.66 ? pick(SAND) : pick(LAVA)) : r < 1300 || nb > 0.62 ? pick(SAND) : pick(CLIFF);   // 바닷가
-    if (hwCanyon(i, j) > 0.12) return pick(CANYON);   // 와이메아 협곡의 붉은 벽
-    if (mm > 1500 && big(i, j) && i > hwRow(19.7) && vnoise(i * 0.22 + 3, j * 0.22 + 8) > 0.78 - (mm - 1500) / 2600) return pick(LAVA);   // 마우나로아 윗비탈의 오래된 용암
-    if (mm > 3000) return big(i, j) && i > hwRow(19.65) ? pick(LAVA) : pick(CINDER);
-    if (mm > 2300 + nb * 400) return big(i, j) && i > hwRow(19.65) ? pick(nz < 0.5 ? LAVA : HIGHL) : pick(nz < 0.5 ? CINDER : HIGHL);
-    if (steep < 0.74 && r > 1400) return pick(CLIFF);
-    const rr = r * (0.8 + 0.4 * nb);
-    return pick(rr < 520 ? DRY : rr < 950 ? SCRUB : rr < 1700 ? PASTURE : rr < 2800 ? GREEN : RAIN);
+  // 색은 여섯 가지만: 검은 용암, 갈색 화산 꼭대기, 모래 해변, 비의 양에 따라 짙은 숲·풀밭·마른 풀
+  const colorAt = (i, j, k) => {
+    const mm = HW_M[k], r = HW_R[k], nz = hash(i * 3 + 1, j * 5 + 2), pick = (a) => a[(nz * a.length) | 0];
+    if (hwDist(i, j, 19.406, -155.283) < 5 || hwLava(i, j)) return pick(LAVA);
+    if (mm > 2500) return pick(big(i, j) && i > hwRow(19.65) ? LAVA : CINDER);
+    if (HW_F[k] < 0.9) return pick(big(i, j) ? LAVA : SAND);
+    return pick(r < 750 ? DRY : r < 1900 ? GREEN : RAIN);
   };
-  const pos = [], col = [], sp = [], V = [], na = new THREE.Vector3(), nb2 = new THREE.Vector3(), up = new THREE.Vector3();
+  const pos = [], col = [], sp = [], V = [];
   const at = (i, j) => (V[i * n + j] ||= hwPoint(i, j, HW_H[i * n + j]));
   for (let i = 0; i < m - 1; i++) for (let j = 0; j < n - 1; j++) {
     const k = i * n + j;
     if (Math.max(HW_F[k], HW_F[k + 1], HW_F[k + n], HW_F[k + n + 1]) < 0.03) continue;
     const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j), d = at(i + 1, j + 1);
-    na.subVectors(d, a); nb2.subVectors(b, c); na.cross(nb2).normalize(); up.copy(a).normalize();
-    const cc = colorAt(i, j, k, Math.abs(na.dot(up)));
+    const cc = colorAt(i, j, k);
     for (const q of [a, c, b, b, c, d]) { pos.push(q.x, q.y, q.z); col.push(cc.r, cc.g, cc.b); }
-    if (hwDist(i, j, 19.8207, -155.4681) < 7.5 + 4 * (vnoise(i * 0.5, j * 0.5) - 0.5)) for (const q of [a, c, b, b, c, d]) { const l = q.length(); sp.push(q.x * (1 + 0.012 / l), q.y * (1 + 0.012 / l), q.z * (1 + 0.012 / l)); }
+    if (hwDist(i, j, 19.8207, -155.4681) < 8) for (const q of [a, c, b, b, c, d]) { const l = q.length(); sp.push(q.x * (1 + 0.012 / l), q.y * (1 + 0.012 / l), q.z * (1 + 0.012 / l)); }
   }
   const mk = (p, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
   const land = mk(pos, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.93, metalness: 0 }));
@@ -2990,7 +2975,7 @@ let hwSnow = null;
   hwSnow.receiveShadow = true; scene.add(hwSnow);
   // 섬을 둘러싼 흰 파도 거품: 땅 비율을 번지게 한 값이 일정한 띠(등치선 사이)만 잘라 그려요
   let F = HW_F;
-  for (let pass = 0; pass < 2; pass++) { const G2 = new Float32Array(n * m); for (let i = 1; i < m - 1; i++) for (let j = 1; j < n - 1; j++) { let s = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) s += F[(i + y) * n + j + x]; G2[i * n + j] = s / 9; } F = G2; }
+  for (let pass = 0; pass < 1; pass++) { const G2 = new Float32Array(n * m); for (let i = 1; i < m - 1; i++) for (let j = 1; j < n - 1; j++) { let s = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) s += F[(i + y) * n + j + x]; G2[i * n + j] = s / 9; } F = G2; }
   const fp = [], clip = (poly, lv, sg) => {
     const o = [];
     poly.forEach((a, q) => { const b = poly[(q + 1) % poly.length], da = (a[2] - lv) * sg, db = (b[2] - lv) * sg; if (da >= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, lv]); } });
@@ -2999,25 +2984,25 @@ let hwSnow = null;
   for (let i = 0; i < m - 1; i++) for (let j = 0; j < n - 1; j++) {
     const v = (y, x) => [y, x, F[y * n + x]], a = v(i, j), b = v(i, j + 1), c = v(i + 1, j), d = v(i + 1, j + 1);
     for (const tri of [[a, c, b], [b, c, d]]) {
-      const lo = Math.min(tri[0][2], tri[1][2], tri[2][2]), hi = Math.max(tri[0][2], tri[1][2], tri[2][2]); if (hi < 0.1 || lo > 0.34) continue;
-      const p = clip(clip(tri, 0.1, 1), 0.34, -1);
+      const lo = Math.min(tri[0][2], tri[1][2], tri[2][2]), hi = Math.max(tri[0][2], tri[1][2], tri[2][2]); if (hi < 0.14 || lo > 0.36) continue;
+      const p = clip(clip(tri, 0.14, 1), 0.36, -1);
       for (let q = 1; q < p.length - 1; q++) for (const w of [p[0], p[q], p[q + 1]]) { const t = hwPoint(w[0], w[1], 0.07); fp.push(t.x, t.y, t.z); }
     }
   }
   const foam = mk(fp, new THREE.MeshStandardMaterial({ color: '#f4fbff', transparent: true, opacity: 0.5, roughness: 0.6, depthWrite: false, side: THREE.DoubleSide }));
   scene.add(foam);
 })();
-// 섬 크기에 맞춘 작은 나무: 바람받이는 빽빽한 우림, 바닷가는 야자수, 바람그늘은 듬성듬성한 관목
+// 섬 크기에 맞춘 작은 나무: 바람받이는 우림, 바닷가는 야자수, 바람그늘은 듬성듬성
 function hawaiiTrees() {
   const out = [], { n, m } = HW;
   for (let i = 1; i < m - 1; i++) for (let j = 1; j < n - 1; j++) {
     const k = i * n + j; if (HW_F[k] < 0.8 || HW_M[k] > 2300) continue;
-    if (hwDist(i, j, 19.406, -155.283) < 7 || hwDist(i, j, 21.29, -157.84) < 4.5 || hwDist(i, j, ...HW_DIAMOND) < 4 || hwLava(i, j) || hwCanyon(i, j) > 0.05) continue;
+    if (hwDist(i, j, 19.406, -155.283) < 7 || hwLava(i, j)) continue;
     const r = HW_R[k], z = hash(i * 7 + 3, j * 11 + 5), coast = HW_F[k] < 0.995, z2 = hash(i + 900, j + 77);
-    const dens = coast ? 0.3 : r > 2800 ? 0.42 : r > 1700 ? 0.24 : r > 950 ? 0.08 : 0.07;
+    const dens = coast ? 0.16 : r > 1900 ? 0.42 : r > 750 ? 0.08 : 0.04;
     if (z > dens) continue;
-    const type = coast ? 'palm' : r > 950 ? (HW_M[k] > 900 && r < 2800 ? 'decid' : 'rain') : r > 500 ? 'acacia' : 'shrub';
-    out.push([type, ...hwMove(HW.lat1 - (i + z2 * 0.8 - 0.4) * HW.dlat, HW.lon0 + (j + z / dens * 0.8 - 0.4) * HW.dlon), 0.1 + z2 * 0.07]);
+    const type = coast ? 'palm' : r > 750 ? 'rain' : 'acacia';
+    out.push([type, ...hwMove(HW.lat1 - (i + z2 * 0.8 - 0.4) * HW.dlat, HW.lon0 + (j + z / dens * 0.8 - 0.4) * HW.dlon), 0.17 + z2 * 0.07]);
   }
   return out;
 }
@@ -3752,7 +3737,7 @@ for (const v of GEO_VOLCANOES) {
   g.quaternion.setFromUnitVectors(UP, vd).multiply(new THREE.Quaternion().setFromAxisAngle(UP, hash(v.lat, v.lon) * 6.28)); scene.add(g);
   const tag = makeTag(`🌋 ${v.name}`, '#ffe6d6', '#8a3a1c'); tag.position.y = H + 3.4; g.add(tag); geoTags.push(tag);
 }
-// 하와이: 킬라우에아 칼데라의 용암 호수와 바다로 흘러드는 용암, 마우나케아 천문대, 호놀룰루 도심, 이름표
+// 하와이: 킬라우에아 칼데라의 용암 호수와 바다로 흘러드는 용암, 이름표
 (function () {
   const U = (la, lo) => { const [a, b] = hwMove(la, lo), d = llDir(a, b, new THREE.Vector3()); return { d, h: meshH(a, b) }; };
   const stand = (la, lo, dy = 0) => { const { d, h } = U(la, lo), g = new THREE.Group(); g.position.copy(d).multiplyScalar(R + h + dy); g.quaternion.setFromUnitVectors(UP, d); scene.add(g); return g; };
@@ -3768,12 +3753,7 @@ for (const v of GEO_VOLCANOES) {
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.computeVertexNormals();
   const lm = lavaMat.clone(); lm.side = THREE.DoubleSide; lm.polygonOffset = true; lm.polygonOffsetFactor = -3; lm.polygonOffsetUnits = -3; scene.add(new THREE.Mesh(lg, lm));
   anims.push(() => { lm.emissiveIntensity = lavaMat.emissiveIntensity; hwSnow.visible = SEA.m >= 11 || SEA.m < 3; });
-  // 마우나케아 천문대(흰 돔)
-  for (const [a, o, s] of [[19.832, -155.478, 0.06], [19.827, -155.49, 0.05], [19.838, -155.492, 0.045]]) { const g = stand(a, o); part(g, G.cyl(s, s, s, 10), '#e8ebee', 0, s / 2, 0); part(g, G.sph(s, 12, 6, 0, Math.PI / 2), '#ffffff', 0, s, 0); }
-  // 호놀룰루·와이키키의 높은 건물들
-  for (let i = 0; i < 16; i++) { const g = stand(21.283 + hash(i, 3) * 0.03, -157.875 + (i / 16) * 0.055), h = 0.1 + hash(i, 5) * 0.16; part(g, G.box(0.05, h, 0.05), ['#f3efe6', '#d9e4ec', '#efe0cd', '#c9d6df'][i % 4], 0, h / 2, 0, { r: [0, hash(i, 9) * 2, 0] }); }
   label(19.406, -155.283, '킬라우에아 화산', 1.7, '#ffe6d6', '#8a3a1c'); label(19.475, -155.608, '마우나로아산 4,169m', 1.1, '#ffe6d6', '#8a3a1c');
-  label(20.71, -156.25, '할레아칼라산 3,055m', 1.1); label(21.31, -157.86, '호놀룰루', 1.2); label(22.05, -159.6, '카우아이섬', 1.4);
 })();
 // 최고봉: 정상(둘레에서 가장 높은 곳)에 깃발을 꽂아요
 const flagMat = new THREE.MeshStandardMaterial({ color: '#e63946', side: THREE.DoubleSide, roughness: 0.8, flatShading: true });
