@@ -4312,7 +4312,7 @@ function updateWorld(dt) {
   for (const g of cardObjs) g.visible = !globeView && !save.cards[g.userData.c.id]; // 지구본 보기에선 못 찾은 카드의 빛기둥을 숨겨요
   updateCards(tick); updateBursts(dt); updateGlobePins(); updateQMarks(tick);
   const camDistC = camera.position.length();
-  animals.update(dt, tick, { P, ply: player.position, camF, boat: mode === 'boat', hidden: globeView || !!flight || camDistC > R + 45, clear: !!flight });
+  animals.update(dt, tick, { P, ply: player.position, camF, cam: camera, boat: mode === 'boat', hidden: globeView || !!flight || camDistC > R + 45, clear: !!flight });
   const farView = globeView || camDistC > R + 45;
   // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
   for (const lg of lmGroups) {
