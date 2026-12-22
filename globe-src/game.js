@@ -54,6 +54,18 @@ await new Promise((res, rej) => {
   img.onerror = rej;
   img.src = LANDCOVER_PNG;
 });
+// hawaii.png: 하와이 제도만 촘촘하게(약 1.4km) 담은 실제 고도(R)·연 강수량(G)·땅 비율(B)
+const HW = { n: 418, m: 278, lat1: 22.3, lon0: -160.32, dlat: 0.0125, dlon: 0.01335, px: null };
+await new Promise((res, rej) => {
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas'); cv.width = HW.n; cv.height = HW.m;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0); HW.px = g.getImageData(0, 0, HW.n, HW.m).data; res();
+  };
+  img.onerror = rej;
+  img.src = HAWAII_PNG;
+});
 // wetdry.png: 0.5° 칸마다 우기인 달(NASA 2001~2020년 월평균 강수량, rain.py). 비트 0 = 1월 ~ 비트 11 = 12월, 1이면 우기
 const RW = 720, RH = 360, WETM = new Uint16Array(RW * RH);
 await new Promise((res, rej) => {
@@ -177,6 +189,80 @@ const jejuNear = (lat, lon) => Math.abs(lat - JEJU.lat) < 0.75 && Math.abs(lon -
 function jejuH(lat, lon) { if (!jejuNear(lat, lon)) return -9; const [x, z] = jLocal(lat, lon); return Math.max(jejuLocalH(x, z), seongH(x, z)); }
 // 지형 면(1/3°)에서는 제주도 자리를 바다 밑으로 낮추고, 섬은 촘촘한 면으로 따로 그려요
 const jejuZone = (lat, lon) => jejuNear(lat, lon) && jEll(...jLocal(lat, lon)) < 1.4;
+// 하와이 제도: 지형 칸으로는 섬이 몇 칸뿐이라 뭉개져서, 실제 고도 자료(hawaii.png)로 섬마다 모양·산·골짜기를 촘촘히 그려요.
+// 섬 사이 간격까지 그대로 HW_S배 키워서(가운데 HW_C) 게임에서 잘 보이게 해요
+const HW_S = 1.7, HW_C = [20.75, -157];   // 카우아이섬이 북회귀선을 넘지 않는 크기·자리예요
+const HW_BOX = [17.45, 23.42, -162.7, -153.15];                       // 게임 좌표 범위: 남·북 위도, 서·동 경도
+const hwMove = (lat, lon) => [HW_C[0] + (lat - HW_C[0]) * HW_S, HW_C[1] + (lon - HW_C[1]) * HW_S];   // 실제 좌표 → 게임 좌표
+const hwReal = (lat, lon) => [HW_C[0] + (lat - HW_C[0]) / HW_S, HW_C[1] + (lon - HW_C[1]) / HW_S];
+const hwRow = (la) => (HW.lat1 - la) / HW.dlat, hwCol = (lo) => (lo - HW.lon0) / HW.dlon;
+const hwNear = (lat, lon) => lat > HW_BOX[0] && lat < HW_BOX[1] && lon > HW_BOX[2] && lon < HW_BOX[3];
+const HW_KM = HW.dlat * 111.2;
+const hwDist = (i, j, la, lo) => Math.hypot(i - hwRow(la), j - hwCol(lo)) * HW_KM;   // 격자점에서 실제 좌표까지 거리(km)
+const HW_M = new Float32Array(HW.n * HW.m), HW_R = new Float32Array(HW.n * HW.m), HW_F = new Float32Array(HW.n * HW.m), HW_H = new Float32Array(HW.n * HW.m);
+// 실제 분화구: 위도, 경도, 게임에서 보이게 키운 반지름(km), 깊이(단위)
+const HW_CRATERS = [[19.406, -155.283, 5.2, 0.17], [19.475, -155.597, 4.4, 0.16], [20.713, -156.225, 5.6, 0.2]];
+const HW_DIAMOND = [21.262, -157.806];
+// 와이메아 협곡(카우아이섬 서쪽을 남북으로 깎은 깊은 골짜기): 가운데 1, 가장자리 0
+const hwCanyon = (i, j) => { const t = (hwRow(21.985) - i) / (hwRow(21.985) - hwRow(22.125)); return t < 0 || t > 1 ? 0 : (1 - smooth(0.8, 3.4, Math.abs(j - hwCol(-159.665 + Math.sin(t * 7) * 0.008)) * HW_KM)) * smooth(0, 0.15, t) * smooth(1, 0.8, t); };
+(function () {
+  const { n, m, px } = HW;
+  for (let k = 0; k < n * m; k++) { HW_M[k] = px[k * 4] * 17; HW_R[k] = 200 * Math.pow(50, px[k * 4 + 1] / 255); HW_F[k] = px[k * 4 + 2] / 255; }
+  for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) {
+    const k = i * n + j, f = HW_F[k];
+    let h = -0.8 + 0.8 * smooth(0, 0.5, f);                                  // 바다 밑 → 해안선(땅 비율 0.5)
+    if (f > 0.5) {
+      h = 0.15 * smooth(0.5, 0.75, f) + 2.65 * Math.pow(HW_M[k] / 4205, 0.88) * smooth(0.5, 0.95, f);
+      // 비가 많은 바람받이 비탈은 물에 깊이 깎였어요: 골짜기와 능선의 차이를 조금 키워요
+      if (i > 2 && j > 2 && i < m - 3 && j < n - 3) {
+        let a = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) a += HW_M[k + y * n + x];
+        h += clamp((HW_M[k] - a / 25) / 1000, -0.25, 0.25) * 0.9 * smooth(1200, 3500, HW_R[k]);
+      }
+      for (const [la, lo, r, dep] of HW_CRATERS) { const d = hwDist(i, j, la, lo) / r; if (d < 1.5) h += dep * (d < 1 ? 0.35 - 1.35 * (1 - smooth(0.6, 1, d)) : 0.35 * (1 - smooth(1, 1.5, d))); }
+      h -= 0.3 * hwCanyon(i, j);
+      { const d = hwDist(i, j, 19.8207, -155.4681) / 5; if (d < 1) h += 0.22 * (1 - d); }   // 마우나케아 정상: 가장 높은 봉우리
+      { const d = hwDist(i, j, ...HW_DIAMOND) / 3.4; if (d < 1) h = Math.max(h, 0.16 + 0.3 * (d > 0.55 ? smooth(1, 0.7, d) : smooth(0.1, 0.6, d))); }
+      h = Math.max(h, 0.15 * smooth(0.5, 0.75, f));
+    }
+    HW_H[k] = h;
+  }
+})();
+// 그려진 면(칸마다 삼각형 두 개)과 똑같은 높이
+function hawaiiH(lat, lon) {
+  if (!hwNear(lat, lon)) return -9;
+  const [la, lo] = hwReal(lat, lon), y = hwRow(la), x = hwCol(lo), i = Math.floor(y), j = Math.floor(x);
+  if (i < 0 || j < 0 || i >= HW.m - 1 || j >= HW.n - 1) return -9;
+  const v = y - i, u = x - j, k = i * HW.n + j, a = HW_H[k], b = HW_H[k + 1], c = HW_H[k + HW.n], d = HW_H[k + HW.n + 1];
+  const h = u + v <= 1 ? a + u * (b - a) + v * (c - a) : d + (1 - u) * (c - d) + (1 - v) * (b - d);
+  return h > -0.79 ? h : -9;
+}
+const hwIdx = (lat, lon) => { const [la, lo] = hwReal(lat, lon); return clamp(Math.round(hwRow(la)), 0, HW.m - 1) * HW.n + clamp(Math.round(hwCol(lo)), 0, HW.n - 1); };
+// 기후: 해발 2,000m 이상 고산, 약 700m 이상은 서늘한 온대, 그 아래는 비의 양으로 열대 우림·사바나·스텝을 나눠요
+const hwKoppen = (k) => (HW_R[k] < 500 ? 'BSh' : HW_M[k] >= 700 ? 'Cfb' : HW_R[k] >= 1900 ? 'Af' : 'As');
+// 기후·고도·나라 칸(미니맵·동물·위치 창이 써요)도 같은 자료로 다시 칠해요
+(function () {
+  const us = WORLD_META.countries.indexOf('United States of America') + 1;
+  for (let y = Math.floor((90 - HW_BOX[1]) * 4); y <= (90 - HW_BOX[0]) * 4; y++) for (let x = Math.floor((180 + HW_BOX[2]) * 4); x <= (180 + HW_BOX[3]) * 4; x++) {
+    const ci = y * WW + x, cnt = {}; let el = 0, n = 0;
+    for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) {
+      const k = hwIdx(90 - (y + (a + 0.5) / 8) / 4, (x + (b + 0.5) / 8) / 4 - 180); if (HW_F[k] < 0.5) continue;
+      const c = hwKoppen(k); cnt[c] = (cnt[c] || 0) + 1; el += HW_M[k]; n++;
+    }
+    KC[ci] = ELEV[ci] = CT[ci] = 0;
+    LC[ci * 3] = 239; LC[ci * 3 + 1] = 225; LC[ci * 3 + 2] = 176;   // 섬 둘레 얕은 바다 밑 모래
+    if (n) { KC[ci] = CLASSES.indexOf(Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0]) + 1; ELEV[ci] = Math.round(el / n / 25); CT[ci] = us; }
+  }
+  // 우기·건기 자료(0.5°)는 실제 좌표라서, 키운 섬 자리에 맞는 값을 가져와요
+  const w0 = WETM.slice(), rc = (la, lo) => Math.floor((90 - la) * 2) * RW + Math.floor((lo + 180) * 2);
+  for (let la = HW_BOX[0]; la < HW_BOX[1]; la += 0.25) for (let lo = HW_BOX[2]; lo < HW_BOX[3]; lo += 0.25) WETM[rc(la, lo)] = w0[rc(...hwReal((90 - (Math.floor((90 - la) * 2) + 0.5) / 2), (Math.floor((lo + 180) * 2) + 0.5) / 2 - 180))];
+  // 화산·봉우리도 키운 섬에 맞춰 옮겨요
+  for (const q of [...GEO_VOLCANOES, ...GEO_PEAKS]) if (q.lat > 18.8 && q.lat < 22.4 && q.lon > -160.4 && q.lon < -154.7) { [q.lat, q.lon] = hwMove(q.lat, q.lon); q.hw = 1; }
+})();
+function hwPlaceAt(lat, lon) {
+  if (!hwNear(lat, lon)) return '';
+  const [la, lo] = hwReal(lat, lon), i = hwRow(la), j = hwCol(lo), q = HAWAII_PLACES.find((p) => hwDist(i, j, p[1], p[2]) < p[3]);
+  return q ? q[0] : '';
+}
 // 깃발이 있는 최고봉은 둘레보다 뾰족하게 조금 더 솟게 해서 높은 산임을 알아보기 쉽게 해요
 const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
   let best = -1e9, bl = pk.lat, bo = pk.lon;
@@ -185,8 +271,8 @@ const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
     const h = terrainBase(pk.lat + dy, pk.lon + dx / k);
     if (h > best) { best = h; bl = pk.lat + dy; bo = pk.lon + dx / k; }
   }
-  // 한라산은 제주도 모형이 정상까지 직접 그려요
-  return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: jejuNear(pk.lat, pk.lon) ? 0 : 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
+  // 한라산·마우나케아산은 섬 모형이 정상까지 직접 그려요
+  return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: pk.hw || jejuNear(pk.lat, pk.lon) ? 0 : 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
 });
 // 지형 점 간격보다 작은 섬(바레인): 해상도와 상관없이 보이도록 둥근 섬을 따로 그리고, 땅 높이에도 더해요
 const SMALL_ISLES = [
@@ -219,6 +305,7 @@ function lmPadW(lat, lon) {
   return w;
 }
 function terrainCoarse(lat, lon) {
+  if (hwNear(lat, lon)) return -0.8;   // 하와이는 섬 모형을 따로 그려요
   let h = Math.max(jejuZone(lat, lon) ? -0.65 : terrainBase(lat, lon), isleH(lat, lon));
   for (const b of PEAK_BUMPS) {
     const dy = lat - b.lat; if (dy > 1.3 || dy < -1.3) continue;
@@ -230,8 +317,8 @@ function terrainCoarse(lat, lon) {
   if (LM_PADS.length) { const w = lmPadW(lat, lon); if (w > 0 && h > padTop) h -= (h - padTop) * w; }
   return h;
 }
-const terrainH = (lat, lon) => Math.max(terrainCoarse(lat, lon), jejuH(lat, lon));
-const elevMeters = (lat, lon) => { sampleLE(lat, lon, _s); return _s.land < 0.5 ? 0 : Math.max(0, _s.elev * 25); };
+const terrainH = (lat, lon) => Math.max(terrainCoarse(lat, lon), jejuH(lat, lon), hawaiiH(lat, lon));
+const elevMeters = (lat, lon) => { if (hwNear(lat, lon)) { const k = hwIdx(lat, lon); return HW_F[k] < 0.5 ? 0 : HW_M[k]; } sampleLE(lat, lon, _s); return _s.land < 0.5 ? 0 : Math.max(0, _s.elev * 25); };
 const dirLat = (v) => Math.asin(clamp(v.y, -1, 1)) / DEG;
 const dirLon = (v) => Math.atan2(v.x, v.z) / DEG;
 function llDir(lat, lon, out) {
@@ -261,12 +348,14 @@ function climateOfCell(ci, lat) {
   const id = KLIM[k - 1];
   return id !== 'EF' && Math.abs(lat) < 60 && ELEV[ci] >= HIGH_E ? 'H' : id;
 }
-const climateAt = (lat, lon) => climateOfCell(cell(lat, lon), lat);
+// 하와이는 바람받이·바람그늘의 기후가 몇 km 사이에 달라져서 촘촘한 자료로 정해요
+const hwClimate = (lat, lon) => { const k = hwIdx(lat, lon); return HW_F[k] < 0.5 ? '' : HW_M[k] >= HIGHLAND_M ? 'H' : KOPPEN_TO_CLIMATE[hwKoppen(k)]; };
+const climateAt = (lat, lon) => (hwNear(lat, lon) && hwClimate(lat, lon)) || climateOfCell(cell(lat, lon), lat);
 // 나무 없는 바위섬 (독도: 동도·서도). 게임 속 독도 위치(islands.py)와 맞춰요
 const ROCKY_ISLES = [{ lat: 37.24, lon: 131.87, r: 0.12 }];   // 독도(실제 위치). 땅 칸 없이 작은 바위섬 모형만 놓아요
 const isRockyIsle = (lat, lon) => ROCKY_ISLES.some((q) => Math.abs(lat - q.lat) < q.r && Math.abs(lon - q.lon) < q.r);
-// 나무를 심지 않는 곳: 제주도(게임 속 제주도 범위, islands.py와 맞춰요)
-const NO_TREE = [{ lat: 33.37, lon: 126.55, rlat: 0.55, rlon: 0.95 }];
+// 나무를 심지 않는 곳: 제주도(게임 속 제주도 범위, islands.py와 맞춰요), 하와이(섬 크기에 맞는 작은 나무를 따로 심어요)
+const NO_TREE = [{ lat: 33.37, lon: 126.55, rlat: 0.55, rlon: 0.95 }, { lat: 20.44, lon: -157.93, rlat: 3, rlon: 4.8 }];
 const noTreeZone = (lat, lon) => NO_TREE.some((q) => Math.abs(lat - q.lat) < q.rlat && Math.abs(lon - q.lon) < q.rlon);
 // 좁은 해협: 데이터 칸(약 28km)보다 훨씬 좁아서 실제 물길을 따라 물줄기를 따로 그려요. 폭은 보이도록 조금 넓혔어요
 const STRAITS = [
@@ -674,7 +763,7 @@ function meshH(lat, lon) {
   const j = Math.min(TER_NLAT - 1, Math.floor(fj)), i = Math.floor(fi), v = fj - j, u = fi - i;
   const ha = meshVertH(i, j), ha1 = meshVertH(i + 1, j), hb = meshVertH(i, j + 1), hb1 = meshVertH(i + 1, j + 1);
   const m = u + v <= 1 ? ha + u * (ha1 - ha) + v * (hb - ha) : hb1 + (1 - u) * (hb - hb1) + (1 - v) * (ha1 - hb1);
-  return Math.max(m, isleH(lat, lon), jejuH(lat, lon));
+  return Math.max(m, isleH(lat, lon), jejuH(lat, lon), hawaiiH(lat, lon));
 }
 // ---------------------------------------------------------------- 대륙별 주요 하천 (Natural Earth)
 // 1° 칸마다 물길 조각을 모아 두면 가까운 강을 빨리 찾을 수 있어요
@@ -857,6 +946,91 @@ for (const q of SMALL_ISLES) {
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lake, 3)); lg.computeVertexNormals();
   scene.add(new THREE.Mesh(lg, new THREE.MeshStandardMaterial({ color: '#5f9aa0', roughness: 0.3, flatShading: true, side: THREE.DoubleSide })));
 })();
+// 하와이 제도 모형: 실제 고도 격자를 그대로 면으로 만들고, 강수량·고도·비탈로 색을 칠해요
+// (동북쪽 바람받이는 짙은 숲, 남서쪽 바람그늘은 누런 풀밭, 젊은 화산은 검은 용암 들판)
+const hwPoint = (i, j, h, out = new THREE.Vector3()) => { llDir(...hwMove(HW.lat1 - i * HW.dlat, HW.lon0 + j * HW.dlon), out); return out.multiplyScalar(R + h); };
+// 용암이 흘러 굳은 검은 길: [반폭(km), [위도, 경도]…]
+const HW_LAVA = [[3.2, [19.47, -155.6], [19.25, -155.68], [19.08, -155.75], [18.95, -155.69]], [2.6, [19.47, -155.6], [19.56, -155.48], [19.62, -155.35], [19.66, -155.24]], [2.2, [19.5, -155.62], [19.68, -155.66], [19.82, -155.78], [19.93, -155.87]],
+  [2.0, [19.68, -155.87], [19.75, -155.98], [19.78, -156.04]], [3.0, [19.4, -155.28], [19.33, -155.2], [19.31, -155.07]], [2.0, [19.4, -155.28], [19.28, -155.38], [19.2, -155.44]], [1.8, [19.4, -155.1], [19.36, -155.0], [19.42, -154.9]], [1.4, [20.68, -156.28], [20.62, -156.42]]];
+function hwLava(i, j) {
+  const wob = (vnoise(i * 0.35, j * 0.35) - 0.5) * 2.6;
+  for (const [w, ...p] of HW_LAVA) for (let q = 0; q < p.length - 1; q++) {
+    const ay = hwRow(p[q][0]), ax = hwCol(p[q][1]), dy = hwRow(p[q + 1][0]) - ay, dx = hwCol(p[q + 1][1]) - ax, t = clamp(((i - ay) * dy + (j - ax) * dx) / (dx * dx + dy * dy), 0, 1);
+    if (Math.hypot(i - ay - t * dy, j - ax - t * dx) * HW_KM + wob < w) return true;
+  }
+  return false;
+}
+let hwSnow = null;
+(function () {
+  const { n, m } = HW, C = (...a) => a.map((h) => new THREE.Color(h));
+  const RAIN = C('#2f7a3b', '#37853f', '#2a7038'), GREEN = C('#4f9a45', '#5aa54b', '#478f40'), PASTURE = C('#8fbd58', '#9ac561', '#86b452'), DRY = C('#cdb56a', '#d6bf76', '#c2a95f'), SCRUB = C('#a9b05e', '#b3b766', '#9fa557');
+  const LAVA = C('#3b3836', '#474341', '#33302f'), CINDER = C('#7b5a4b', '#86634f', '#6e5145'), HIGHL = C('#6b6058', '#746860'), CANYON = C('#b8643f', '#c67a4c', '#a55536'), CLIFF = C('#3f6f3c', '#4a7a42'), SAND = C('#f3e7c4', '#eddfb6'), TUFF = C('#b39a6c', '#a98f62');
+  const big = (i, j) => i > hwRow(20.35) && j > hwCol(-156.12);                 // 하와이섬(가장 젊은 섬)
+  const colorAt = (i, j, k, steep) => {
+    const mm = HW_M[k], r = HW_R[k], f = HW_F[k], nz = hash(i * 3 + 1, j * 5 + 2), nb = vnoise(i * 0.4 + 9, j * 0.4 + 4), pick = (a) => a[(nz * a.length) | 0];
+    if (hwDist(i, j, 19.406, -155.283) < 5 || hwDist(i, j, 19.475, -155.597) < 4.6) return pick(LAVA);   // 칼데라
+    if (hwDist(i, j, 20.713, -156.225) < 5.4) return pick(CINDER);                                       // 할레아칼라 분화구
+    if (hwDist(i, j, ...HW_DIAMOND) < 3) return pick(TUFF);
+    if (hwLava(i, j)) return pick(LAVA);
+    if (f < 0.93) return big(i, j) ? (r < 700 && nb > 0.66 ? pick(SAND) : pick(LAVA)) : r < 1300 || nb > 0.62 ? pick(SAND) : pick(CLIFF);   // 바닷가
+    if (hwCanyon(i, j) > 0.12) return pick(CANYON);   // 와이메아 협곡의 붉은 벽
+    if (mm > 1500 && big(i, j) && i > hwRow(19.7) && vnoise(i * 0.22 + 3, j * 0.22 + 8) > 0.78 - (mm - 1500) / 2600) return pick(LAVA);   // 마우나로아 윗비탈의 오래된 용암
+    if (mm > 3000) return big(i, j) && i > hwRow(19.65) ? pick(LAVA) : pick(CINDER);
+    if (mm > 2300 + nb * 400) return big(i, j) && i > hwRow(19.65) ? pick(nz < 0.5 ? LAVA : HIGHL) : pick(nz < 0.5 ? CINDER : HIGHL);
+    if (steep < 0.74 && r > 1400) return pick(CLIFF);
+    const rr = r * (0.8 + 0.4 * nb);
+    return pick(rr < 520 ? DRY : rr < 950 ? SCRUB : rr < 1700 ? PASTURE : rr < 2800 ? GREEN : RAIN);
+  };
+  const pos = [], col = [], sp = [], V = [], na = new THREE.Vector3(), nb2 = new THREE.Vector3(), up = new THREE.Vector3();
+  const at = (i, j) => (V[i * n + j] ||= hwPoint(i, j, HW_H[i * n + j]));
+  for (let i = 0; i < m - 1; i++) for (let j = 0; j < n - 1; j++) {
+    const k = i * n + j;
+    if (Math.max(HW_F[k], HW_F[k + 1], HW_F[k + n], HW_F[k + n + 1]) < 0.03) continue;
+    const a = at(i, j), b = at(i, j + 1), c = at(i + 1, j), d = at(i + 1, j + 1);
+    na.subVectors(d, a); nb2.subVectors(b, c); na.cross(nb2).normalize(); up.copy(a).normalize();
+    const cc = colorAt(i, j, k, Math.abs(na.dot(up)));
+    for (const q of [a, c, b, b, c, d]) { pos.push(q.x, q.y, q.z); col.push(cc.r, cc.g, cc.b); }
+    if (hwDist(i, j, 19.8207, -155.4681) < 7.5 + 4 * (vnoise(i * 0.5, j * 0.5) - 0.5)) for (const q of [a, c, b, b, c, d]) { const l = q.length(); sp.push(q.x * (1 + 0.012 / l), q.y * (1 + 0.012 / l), q.z * (1 + 0.012 / l)); }
+  }
+  const mk = (p, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
+  const land = mk(pos, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.93, metalness: 0 }));
+  land.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); land.castShadow = true; land.receiveShadow = true; scene.add(land);
+  // 마우나케아(흰 산) 정상의 눈: 겨울(12~2월)에만 쌓여요
+  hwSnow = mk(sp, new THREE.MeshStandardMaterial({ color: '#f5f9fd', flatShading: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  hwSnow.receiveShadow = true; scene.add(hwSnow);
+  // 섬을 둘러싼 흰 파도 거품: 땅 비율을 번지게 한 값이 일정한 띠(등치선 사이)만 잘라 그려요
+  let F = HW_F;
+  for (let pass = 0; pass < 2; pass++) { const G2 = new Float32Array(n * m); for (let i = 1; i < m - 1; i++) for (let j = 1; j < n - 1; j++) { let s = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) s += F[(i + y) * n + j + x]; G2[i * n + j] = s / 9; } F = G2; }
+  const fp = [], clip = (poly, lv, sg) => {
+    const o = [];
+    poly.forEach((a, q) => { const b = poly[(q + 1) % poly.length], da = (a[2] - lv) * sg, db = (b[2] - lv) * sg; if (da >= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, lv]); } });
+    return o;
+  };
+  for (let i = 0; i < m - 1; i++) for (let j = 0; j < n - 1; j++) {
+    const v = (y, x) => [y, x, F[y * n + x]], a = v(i, j), b = v(i, j + 1), c = v(i + 1, j), d = v(i + 1, j + 1);
+    for (const tri of [[a, c, b], [b, c, d]]) {
+      const lo = Math.min(tri[0][2], tri[1][2], tri[2][2]), hi = Math.max(tri[0][2], tri[1][2], tri[2][2]); if (hi < 0.1 || lo > 0.34) continue;
+      const p = clip(clip(tri, 0.1, 1), 0.34, -1);
+      for (let q = 1; q < p.length - 1; q++) for (const w of [p[0], p[q], p[q + 1]]) { const t = hwPoint(w[0], w[1], 0.07); fp.push(t.x, t.y, t.z); }
+    }
+  }
+  const foam = mk(fp, new THREE.MeshStandardMaterial({ color: '#f4fbff', transparent: true, opacity: 0.5, roughness: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+  scene.add(foam);
+})();
+// 섬 크기에 맞춘 작은 나무: 바람받이는 빽빽한 우림, 바닷가는 야자수, 바람그늘은 듬성듬성한 관목
+function hawaiiTrees() {
+  const out = [], { n, m } = HW;
+  for (let i = 1; i < m - 1; i++) for (let j = 1; j < n - 1; j++) {
+    const k = i * n + j; if (HW_F[k] < 0.8 || HW_M[k] > 2300) continue;
+    if (hwDist(i, j, 19.406, -155.283) < 7 || hwDist(i, j, 21.29, -157.84) < 4.5 || hwDist(i, j, ...HW_DIAMOND) < 4 || hwLava(i, j) || hwCanyon(i, j) > 0.05) continue;
+    const r = HW_R[k], z = hash(i * 7 + 3, j * 11 + 5), coast = HW_F[k] < 0.995, z2 = hash(i + 900, j + 77);
+    const dens = coast ? 0.3 : r > 2800 ? 0.42 : r > 1700 ? 0.24 : r > 950 ? 0.08 : 0.07;
+    if (z > dens) continue;
+    const type = coast ? 'palm' : r > 950 ? (HW_M[k] > 900 && r < 2800 ? 'decid' : 'rain') : r > 500 ? 'acacia' : 'shrub';
+    out.push([type, ...hwMove(HW.lat1 - (i + z2 * 0.8 - 0.4) * HW.dlat, HW.lon0 + (j + z / dens * 0.8 - 0.4) * HW.dlon), 0.1 + z2 * 0.07]);
+  }
+  return out;
+}
 const waterU = { value: 0 };
 const waterMat = new THREE.MeshStandardMaterial({ map: canvasTex(oceanCv), flatShading: true, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.86 });
 waterMat.onBeforeCompile = (sh) => {
@@ -1055,6 +1229,7 @@ function addTrees() {
     const chunk = Math.min(5, Math.floor((lat + 90) / 30)) * 12 + Math.min(11, Math.floor((lon + 180) / 30));
     (lists[type + '|' + chunk] ||= []).push([v.x, v.y, v.z, rnd(), 0.75 + rnd() * 0.6]);
   }
+  for (const [type, lat, lon, s] of hawaiiTrees()) { llDir(lat, lon, v); (lists[type + '|hw'] ||= []).push([v.x, v.y, v.z, hash(lat * 1e4, lon * 1e4), s]); }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), sc = new THREE.Vector3();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
   // 카메라와 캐릭터 사이를 가리는 나무는 잠깐 숨겨요
@@ -1519,6 +1694,7 @@ const lakeAt = (lat, lon) => GEO_LAKES.find((g) => inGeo(lat, lon, g));
 // 지금 있는 곳의 지형 이름 (가까운 화산·최고봉 → 호수 → 사막 → 산맥 → 고원)
 function geoNameAt(lat, lon) {
   for (const l of HUMAN_LANDMARKS) if (save.lms[l.id] && geoDist(lat, lon, l.lat, l.lon) < 0.35) return { icon: l.id, text: l.name }; // 발견한 랜드마크만 이름을 보여 줘요
+  const hp = hwPlaceAt(lat, lon); if (hp) return hp;
   for (const v of GEO_VOLCANOES) if (geoDist(lat, lon, v.lat, v.lon) < 0.45) return `🌋 ${v.name}(활화산)`;
   for (const p of GEO_PEAKS) if (geoDist(lat, lon, p.lat, p.lon) < 0.45) return `🚩 ${p.name} ${p.h.toLocaleString('ko-KR')}m(${p.of})`;
   const lk = lakeAt(lat, lon); if (lk) return `💧 ${lk.name}`;
@@ -1556,6 +1732,7 @@ const lavaMat = new THREE.MeshStandardMaterial({ color: '#ff5a1f', emissive: '#f
 const smokeMat = new THREE.MeshStandardMaterial({ color: '#b9b3ad', flatShading: true, roughness: 1, transparent: true, opacity: 0.75 });
 anims.push((t) => { lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 3) * 0.35; });
 for (const v of GEO_VOLCANOES) {
+  if (v.hw) continue;   // 하와이의 순상 화산은 섬 모형이 그려요
   const g = new THREE.Group();
   const rT = 0.42, rB = 1.7;
   // 밑면 둘레의 그려진 땅 높이를 재서, 가장 낮은 곳에 밑동을 묻고 가운데 땅보다 충분히 높게 솟게 해요(떠 보이지 않게)
@@ -1585,6 +1762,29 @@ for (const v of GEO_VOLCANOES) {
   g.quaternion.setFromUnitVectors(UP, vd).multiply(new THREE.Quaternion().setFromAxisAngle(UP, hash(v.lat, v.lon) * 6.28)); scene.add(g);
   const tag = makeTag(`🌋 ${v.name}`, '#ffe6d6', '#8a3a1c'); tag.position.y = H + 3.4; g.add(tag); geoTags.push(tag);
 }
+// 하와이: 킬라우에아 칼데라의 용암 호수와 바다로 흘러드는 용암, 마우나케아 천문대, 호놀룰루 도심, 이름표
+(function () {
+  const U = (la, lo) => { const [a, b] = hwMove(la, lo), d = llDir(a, b, new THREE.Vector3()); return { d, h: meshH(a, b) }; };
+  const stand = (la, lo, dy = 0) => { const { d, h } = U(la, lo), g = new THREE.Group(); g.position.copy(d).multiplyScalar(R + h + dy); g.quaternion.setFromUnitVectors(UP, d); scene.add(g); return g; };
+  const label = (la, lo, text, y = 1.5, bg, ink) => { const g = stand(la, lo), t = makeTag(text, bg, ink); t.position.y = y; t.scale.multiplyScalar(0.8); g.add(t); geoTags.push(t); return g; };
+  const lake = stand(19.406, -155.283, 0.02); lake.add(new THREE.Mesh(G.cyl(0.17, 0.17, 0.05, 11), lavaMat));
+  const puffs = []; for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(G.ball(0.12, 1), smokeMat); lake.add(s); puffs.push(s); }
+  anims.push((t) => puffs.forEach((s, i) => { const f = (t * 0.2 + i / 4) % 1; s.position.set(-0.5 * f + Math.sin(i * 2) * 0.05, 0.1 + f * 1.1, 0.25 * f); s.scale.setScalar(0.5 + f * 1.5); }));   // 연기는 무역풍을 따라 남서쪽으로
+  // 땅 면에 붙여 흐르는 용암 줄기(칼데라 남동쪽 비탈 → 바다)
+  const line = [[19.385, -155.262], [19.36, -155.225], [19.345, -155.18], [19.325, -155.13], [19.30, -155.10], [19.285, -155.075]], pos = [], P3 = [];
+  for (let i = 0; i < line.length - 1; i++) for (let q = 0; q < 14; q++) { const f = q / 14, s = Math.sin((i + f) * 4) * 0.006; P3.push([line[i][0] + (line[i + 1][0] - line[i][0]) * f + s, line[i][1] + (line[i + 1][1] - line[i][1]) * f + s]); }
+  const edge = (p, q, s) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, w = 0.0075 * s, { d, h } = U(p[0] - ((q[1] - p[1]) / L) * w, p[1] + ((q[0] - p[0]) / L) * w); return d.multiplyScalar(R + Math.max(0.02, h) + 0.02); };
+  for (let i = 0; i < P3.length - 2; i++) { const a = edge(P3[i], P3[i + 1], 1), b = edge(P3[i], P3[i + 1], -1), c = edge(P3[i + 1], P3[i + 2], 1), d = edge(P3[i + 1], P3[i + 2], -1); for (const v of [a, b, c, c, b, d]) pos.push(v.x, v.y, v.z); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.computeVertexNormals();
+  const lm = lavaMat.clone(); lm.side = THREE.DoubleSide; lm.polygonOffset = true; lm.polygonOffsetFactor = -3; lm.polygonOffsetUnits = -3; scene.add(new THREE.Mesh(lg, lm));
+  anims.push(() => { lm.emissiveIntensity = lavaMat.emissiveIntensity; hwSnow.visible = SEA.m >= 11 || SEA.m < 3; });
+  // 마우나케아 천문대(흰 돔)
+  for (const [a, o, s] of [[19.832, -155.478, 0.06], [19.827, -155.49, 0.05], [19.838, -155.492, 0.045]]) { const g = stand(a, o); part(g, G.cyl(s, s, s, 10), '#e8ebee', 0, s / 2, 0); part(g, G.sph(s, 12, 6, 0, Math.PI / 2), '#ffffff', 0, s, 0); }
+  // 호놀룰루·와이키키의 높은 건물들
+  for (let i = 0; i < 16; i++) { const g = stand(21.283 + hash(i, 3) * 0.03, -157.875 + (i / 16) * 0.055), h = 0.1 + hash(i, 5) * 0.16; part(g, G.box(0.05, h, 0.05), ['#f3efe6', '#d9e4ec', '#efe0cd', '#c9d6df'][i % 4], 0, h / 2, 0, { r: [0, hash(i, 9) * 2, 0] }); }
+  label(19.406, -155.283, '킬라우에아 화산', 1.7, '#ffe6d6', '#8a3a1c'); label(19.475, -155.608, '마우나로아산 4,169m', 1.1, '#ffe6d6', '#8a3a1c');
+  label(20.71, -156.25, '할레아칼라산 3,055m', 1.1); label(21.31, -157.86, '호놀룰루', 1.2); label(22.05, -159.6, '카우아이섬', 1.4);
+})();
 // 최고봉: 정상(둘레에서 가장 높은 곳)에 깃발을 꽂아요
 const flagMat = new THREE.MeshStandardMaterial({ color: '#e63946', side: THREE.DoubleSide, roughness: 0.8, flatShading: true });
 for (const pk of GEO_PEAKS) {
@@ -1601,7 +1801,7 @@ for (const pk of GEO_PEAKS) {
   const flag = new THREE.Mesh(fg, flagMat); flag.position.set(0.03, 1.42, 0); flag.castShadow = true; g.add(flag);
   const base = fg.attributes.position.array.slice();
   anims.push((t) => { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 7 - t * 7 + pk.lon) * 0.09 * x); } p.needsUpdate = true; });
-  g.scale.setScalar(jejuNear(pk.lat, pk.lon) ? 0.8 : 1.25);   // 한라산은 섬이 작아서 깃발도 작게
+  g.scale.setScalar(pk.hw ? 0.6 : jejuNear(pk.lat, pk.lon) ? 0.8 : 1.25);   // 한라산은 섬이 작아서 깃발도 작게
   // 그려진 산꼭대기 면에 딱 붙여 세워요(조금 파묻어 떠 보이지 않게)
   const fd = llDir(bl, bo, new THREE.Vector3());
   g.position.copy(fd).multiplyScalar(R + best - 0.12); g.quaternion.setFromUnitVectors(UP, fd); scene.add(g);
@@ -3505,11 +3705,11 @@ function terrainLabel(lat, lon, code, m) {
 function updateHere() {
   const lat = dirLat(P), lon = dirLon(P), ci = cell(lat, lon);
   const apG = flight ? null : apAt(P);
-  const code = climateOfCell(ci, lat) || (apG ? apClimate(apG.userData.ap) : '');
+  const code = climateAt(lat, lon) || (apG ? apClimate(apG.userData.ap) : '');
   const onWater = !apG && (mode === 'boat' || (!!flight && hDir(P) < 0));
   here.lat = lat; here.lon = lon; here.onWater = onWater;
   here.code = onWater ? '' : code;
-  here.country = onWater ? '' : apG ? apG.userData.ap.country : countryKo(CT[ci]);
+  here.country = onWater ? '' : apG ? apG.userData.ap.country : countryKo(CT[ci]) || (hawaiiH(lat, lon) > 0 ? '미국' : '');
   const lake = lakeAt(lat, lon);
   here.ocean = onWater ? (lake && !straitAt(lat, lon) ? lake.name.replace(/\(.*\)/, '') : oceanName(lat, lon)) : '';
   here.elev = onWater ? 0 : Math.round(elevMeters(lat, lon) / 50) * 50;
