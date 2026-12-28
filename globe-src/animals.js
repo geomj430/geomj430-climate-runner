@@ -3,9 +3,12 @@
 // 모형은 앞이 +z, 위가 +y 예요(캐릭터와 같음). 크기 단위는 게임 단위(캐릭터 키 약 1.3).
 'use strict';
 function createAnimals(D) {
-  const { THREE, R, LOW, colored, merge, T, G, scene } = D;
+  const { THREE, R, LOW, colored, merge, T, scene } = D;
+  // 동물은 매끈하게: 공은 더 잘게 나누고 원기둥·원뿔은 옆면을 더 많이 나눠, 부드러운 음영(smooth)으로 그려요
+  const SM = LOW ? 10 : 14;
+  const G = { ...D.G, ball: (r, d = 1) => D.G.ball(r, Math.max(d, LOW ? 1 : 2)), cyl: (rt, rb, h, n = 8) => D.G.cyl(rt, rb, h, Math.max(n, SM)), cone: (r, h, n = 8) => D.G.cone(r, h, Math.max(n, SM)) };
   const V3 = THREE.Vector3;
-  const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0 });
+  const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.8, metalness: 0 });
   const EYE = '#1d1b22', WHITE = '#ffffff', PINK = '#f4a3a8', NOSE = '#2a2226';
 
   // ------------------------------------------------------------ 모형 도우미
@@ -34,6 +37,7 @@ function createAnimals(D) {
   }
   // 길을 따라 굵기가 바뀌는 하나로 이어진 관(꼬리처럼 마디 없이 매끈하게). pts: 길 위의 점, rad(u): 0~1 위치의 반지름
   function fluff(pts, rad, seg = 14, side = 7) {
+    side = Math.max(side, SM); seg = Math.max(seg, LOW ? 14 : 20);
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p)));
     const g = new THREE.TubeGeometry(curve, seg, 1, side, false), P = g.attributes.position, c = new V3(), v = new V3();
     for (let i = 0; i <= seg; i++) {
