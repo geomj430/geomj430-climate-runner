@@ -4,6 +4,7 @@
 필요: globe-src/three.min.js (three@0.159.0, npm 패키지의 build/three.min.js)
       없으면 npm 레지스트리에서 내려받아요.
       globe-src/gltf-loader.js (three@0.159.0 의 GLTFLoader 를 전역 THREE 에 붙여 묶은 파일)
+      globe-src/fonts/ (이름표·제목 글꼴 주아. npm @fontsource/jua 6.0.0 의 한글 전체·라틴 woff2, SIL OFL 1.1)
       globe-src/character/student.glb (주인공 캐릭터, character/build_student.py 로 블렌더에서 만들어요)
 """
 import base64, io, json, os, sys, tarfile, urllib.request
@@ -22,6 +23,14 @@ def three_js():
         open(cache, 'wb').write(js)
     return open(cache, encoding='utf-8').read()
 
+def font_css():
+    # 주아를 통째로 넣어요. 구글 글꼴은 한글을 100여 조각으로 나눠 그때그때 받아서,
+    # 한 번만 그리는 캔버스 이름표에서는 아직 못 받은 글자만 다른 글꼴로 그려졌어요.
+    def face(name, extra=''):
+        b = base64.b64encode(open(os.path.join(HERE, 'fonts', name), 'rb').read()).decode()
+        return f'@font-face{{font-family:"Jua";font-style:normal;font-weight:400;font-display:block;src:url(data:font/woff2;base64,{b}) format("woff2");{extra}}}'
+    return face('jua-korean.woff2') + '\n' + face('jua-latin.woff2', 'unicode-range:U+20-5F,U+61-7E,U+A0,U+201C-201D')
+
 def main():
     tpl = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()
     png = base64.b64encode(open(os.path.join(HERE, 'world.png'), 'rb').read()).decode()
@@ -37,6 +46,8 @@ def main():
     music = open(os.path.join(HERE, 'music.js'), encoding='utf-8').read()
     animals = open(os.path.join(HERE, 'animals.js'), encoding='utf-8').read()
     npc = open(os.path.join(HERE, 'npc.js'), encoding='utf-8').read()
+    assert '/*FONTS*/' in tpl
+    tpl = tpl.replace('/*FONTS*/', font_css(), 1)
     three = three_js()
     gltf = open(os.path.join(HERE, 'gltf-loader.js'), encoding='utf-8').read()
     for name, body in (('THREE', three), ('GLTF', gltf), ('DATA', data), ('MUSIC', music), ('CONTENT', content), ('ANIMALS', animals), ('NPC', npc), ('GAME', game)):
