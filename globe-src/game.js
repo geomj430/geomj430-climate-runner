@@ -567,6 +567,54 @@ float seaWet(vec2 p){
   vec2 uv = vec2(p.y / 360. + .5, .5 - p.x / 180.);
   return texture2D(tSea, uv).g * (1. - texture2D(tDry, uv).r);
 }`;
+// 시험용: #look=0 지금 모습, 1 매끈한 땅·나무·물가·구름, 2 = 1 + 발밑의 풀·꽃·자갈
+const LOOK = +(new URLSearchParams(location.hash.slice(1)).get('look') ?? 2);
+// ---------------------------------------------------------------- 땅·바다의 잔무늬
+// 붓으로 톡톡 찍은 듯한 무늬 한 장(R 풀, G 모래 물결, B 얼룩, A 물비늘)을 땅과 바다가 함께 써요. 이어 붙여도 경계가 없어요
+const detailTex = (() => {
+  const S = 256, out = new Uint8Array(S * S * 4); let sd = 99;
+  const rn = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646;
+  const layer = (ch, bg, draw) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = bg; g.fillRect(0, 0, S, S); draw(g);
+    const d = g.getImageData(0, 0, S, S).data; for (let i = 0; i < S * S; i++) out[i * 4 + ch] = d[i * 4];
+  };
+  const wrap = (x, y, r, f) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) if (x + ox > -r && x + ox < S + r && y + oy > -r && y + oy < S + r) f(x + ox, y + oy); };
+  const gray = (v, a) => `rgba(${v},${v},${v},${a})`;
+  layer(0, '#808080', (g) => { g.lineCap = 'round'; for (let i = 0; i < 620; i++) { const x = rn() * S, y = rn() * S, a = rn() * 6.28, l = 5 + rn() * 8, c = (rn() - 0.5) * 7; g.strokeStyle = gray(rn() < 0.55 ? 215 : 45, 0.5); g.lineWidth = 2 + rn() * 2.4;
+    wrap(x, y, 20, (u, v) => { g.beginPath(); g.moveTo(u, v); g.quadraticCurveTo(u + Math.cos(a) * l / 2 - Math.sin(a) * c, v + Math.sin(a) * l / 2 + Math.cos(a) * c, u + Math.cos(a) * l, v + Math.sin(a) * l); g.stroke(); }); } });
+  layer(1, '#808080', (g) => { const im = g.getImageData(0, 0, S, S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const k = 6.2832 / S, w = Math.sin(y * k * 7 + 1.5 * Math.sin(x * k * 2) + 0.9 * Math.sin(x * k * 3 + y * k * 2)); im.data[(y * S + x) * 4] = 128 + w * 80; } g.putImageData(im, 0, 0); });
+  layer(2, '#808080', (g) => { for (let i = 0; i < 90; i++) { const x = rn() * S, y = rn() * S, r = 14 + rn() * 34, v = rn() < 0.5 ? 235 : 20; wrap(x, y, r, (u, w) => { const q = g.createRadialGradient(u, w, 0, u, w, r); q.addColorStop(0, gray(v, 0.45)); q.addColorStop(1, gray(v, 0)); g.fillStyle = q; g.fillRect(u - r, w - r, r * 2, r * 2); }); } });
+  layer(3, '#000000', (g) => { g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = rn() * S, y = rn() * S, l = 10 + rn() * 20; g.strokeStyle = gray(255, 0.5 + rn() * 0.5); g.lineWidth = 2 + rn() * 1.6; wrap(x, y, 50, (u, v) => { g.beginPath(); g.moveTo(u, v); g.quadraticCurveTo(u + l / 2, v - 4, u + l, v); g.stroke(); }); } });
+  const t = new THREE.DataTexture(out, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+})();
+const detU = { tDet: { value: detailTex } };
+const DET_GLSL = `
+uniform sampler2D tDet; varying vec3 vWp;
+// 지구 표면 어디서나 늘어지지 않게 세 방향에서 비춰 섞어요
+vec4 detail(vec3 p, float s){ vec3 w = pow(abs(normalize(p)), vec3(6.)); w /= w.x + w.y + w.z; p *= s;
+  return texture2D(tDet, p.zy) * w.x + texture2D(tDet, p.xz) * w.y + texture2D(tDet, p.xy) * w.z; }
+float waveH(vec3 p, float t){ return (sin(p.x * .9 + t * 1.3) * .5 + sin(p.z * 1.1 - t * 1.1) * .5 + sin(p.y * 1.3 + t * .8) * .4) * .07; }`;
+const waterU = { value: 0 };
+// 둥근 땅 너머라 보이지 않는 조각은 그리지 않아요. 카메라 높이에서 지평선까지의 거리 + 지평선 너머로 솟은 산이 보이는 거리
+const horizonOf = (r) => Math.sqrt(Math.max(0, r * r - R * R)) + Math.sqrt(2 * R * 12);
+const inHorizon = (b, hor) => !b || camera.position.distanceTo(b.center) - b.radius < hor;
+const tiles = [];
+// 지구 한 덩어리를 15° 조각으로 나눠요. 꼭짓점은 함께 쓰고 그릴 삼각형 목록만 나눠서 이음매가 없어요
+function addTiles(geo, nLon, nLat, mat) {
+  const src = geo.index.array, NX = 24, NY = 12, sx = nLon / NX, sy = nLat / NY, pos = geo.attributes.position;
+  for (let ty = 0; ty < NY; ty++) for (let tx = 0; tx < NX; tx++) {
+    const j0 = Math.round(ty * sy), j1 = Math.round((ty + 1) * sy), i0 = Math.round(tx * sx), i1 = Math.round((tx + 1) * sx), w = (i1 - i0) * 6, idx = new Uint32Array(w * (j1 - j0));
+    for (let j = j0; j < j1; j++) idx.set(src.subarray((j * nLon + i0) * 6, (j * nLon + i1) * 6), (j - j0) * w);
+    const g = new THREE.BufferGeometry(); for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]);
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    const c = new THREE.Vector3().fromBufferAttribute(pos, Math.round((j0 + j1) / 2) * (nLon + 1) + Math.round((i0 + i1) / 2)), v = new THREE.Vector3(); let r2 = 0;
+    for (let j = j0; j <= j1; j += Math.max(1, (j1 - j0) >> 3)) for (let i = i0; i <= i1; i += Math.max(1, (i1 - i0) >> 3)) r2 = Math.max(r2, v.fromBufferAttribute(pos, j * (nLon + 1) + i).distanceToSquared(c));
+    g.boundingSphere = new THREE.Sphere(c, Math.sqrt(r2) + 3);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); tiles.push(m);
+  }
+}
 // ---------------------------------------------------------------- 렌더러
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, alpha: true, powerPreference: 'high-performance' });
@@ -859,13 +907,14 @@ function riverNear(lat, lon, maxD) {
   const mat = new THREE.MeshStandardMaterial({ color: '#4ea3e4', roughness: 0.35, metalness: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; scene.add(m);
 })();
-const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: canvasTex(landCv), flatShading: true, roughness: 0.95, metalness: 0 }));
+const terrain = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: canvasTex(landCv), flatShading: !LOOK, roughness: 0.95, metalness: 0 }));
 terrain.receiveShadow = true;
-scene.add(terrain);
+if (LOOK) addTiles(terrainGeo, TER_NLON, TER_NLAT, terrain.material); else scene.add(terrain);
 // 계절에 따라 땅 색이 바뀌어요: 겨울 눈, 건기의 마른 풀, 가을 단풍, 잎 진 겨울 숲
 terrain.material.onBeforeCompile = (sh) => {
-  Object.assign(sh.uniforms, seaU);
-  sh.fragmentShader = SEA_GLSL + '\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  Object.assign(sh.uniforms, seaU, detU, { uTime: waterU });
+  if (LOOK) sh.vertexShader = 'varying vec3 vWp; varying float vUp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = position; vUp = dot(normalize(objectNormal), normalize(position));');
+  sh.fragmentShader = SEA_GLSL + '\n' + (LOOK ? '#define LOOK\nuniform float uTime; varying float vUp;' + DET_GLSL : '') + '\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   {
     vec2 ll = vec2(vMapUv.y * 180. - 90., vMapUv.x * 360. - 180.);
     vec4 st = seaState(ll);
@@ -882,6 +931,21 @@ terrain.material.onBeforeCompile = (sh) => {
     col = mix(col, vec3(.30, .24, .13), st.w * veg * .45 * (1. - st.x));           // 잎 진 겨울 숲
     float sn = st.x * (.82 + .18 * seaNoise(ll * 3.));
     col = mix(col, vec3(.88, .92, .97), smoothstep(.15, .6, sn) * .95);            // 눈
+    #ifdef LOOK
+      float h = length(vWp) - 200., snowK = smoothstep(.15, .6, sn) * .95;
+      if (col.b > col.g * .95 && col.b > col.r * 1.6 && snowK < .1) col = mix(col, vec3(.21, .30, .07), smoothstep(.04, .14, h));   // 바다 색이 번진 해안 언덕은 풀빛으로
+      vec4 d1 = detail(vWp, .22), d2 = detail(vWp, .047);
+      float hot = smoothstep(.0, .25, col.r - col.b) * (1. - veg) * (1. - snowK);       // 모래·마른 땅
+      col *= 1. + (d1.r - .5) * .75 * veg * (1. - snowK) + (d1.g - .5) * .18 * hot * smoothstep(.28, .42, lum) + (d2.b - .5) * .34 * (1. - snowK * .8);
+      // 가파른 비탈은 흙과 바위 층이 드러나요. 바탕색을 섞어 그 지역의 땅 빛깔은 남겨요
+      float cliff = smoothstep(.86, .62, vUp + (d1.b - .5) * .12) * (1. - snowK * .6);
+      float band = smoothstep(-.7, .7, sin(h * 9. + d2.b * 12. + d1.b * 3.));
+      col = mix(col, mix(vec3(.36, .235, .135), vec3(.45, .31, .19), band) * (.55 + .9 * smoothstep(.0, .45, lum)) + col * .25, cliff * .7);
+      // 물가: 젖은 모래와 하얀 물거품
+      float wl = waveH(vWp, uTime), e = h - wl, slope = length(vec2(dFdx(h), dFdy(h))) / max(1e-5, length(fwidth(vWp)) * .8);
+      col = mix(col, vec3(.72, .56, .33), (1. - smoothstep(.05, .17, h + (d1.b - .5) * .08)) * (1. - snowK) * .7);
+      col = mix(col, vec3(.93, .98, 1.), (1. - smoothstep(.09, .15, abs(e - .02 + (d1.b - .5) * .05) / max(slope, .06))) * smoothstep(.02, .1, slope));
+    #endif
     diffuseColor.rgb = mix(col, diffuseColor.rgb, keep);
   }`);
 };
@@ -1214,12 +1278,29 @@ function hawaiiTrees() {
   }
   return out;
 }
-const waterU = { value: 0 };
-const waterMat = new THREE.MeshStandardMaterial({ map: canvasTex(oceanCv), flatShading: true, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.86 });
+// 그려진 땅 면의 높이(-1~1)를 담은 그림. 바다가 물가까지의 깊이를 알 수 있어요
+const shoreU = { tShore: { value: null } };
+function makeShoreTex() {
+  const W = TER_NLON, H = TER_NLAT + 1, d = new Uint8Array(W * H), pa = terrainGeo.attributes.position;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = (H - 1 - j) * (W + 1) + i; d[j * W + i] = clamp((Math.hypot(pa.getX(k), pa.getY(k), pa.getZ(k)) - R) * 0.5 + 0.5, 0, 1) * 255; }
+  const t = new THREE.DataTexture(d, W, H, THREE.RedFormat); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; shoreU.tShore.value = t;
+}
+const waterMat = new THREE.MeshStandardMaterial({ map: canvasTex(oceanCv), flatShading: !LOOK, roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.86 });
 waterMat.onBeforeCompile = (sh) => {
-  sh.uniforms.uTime = waterU; Object.assign(sh.uniforms, seaU);
+  sh.uniforms.uTime = waterU; Object.assign(sh.uniforms, seaU, detU, shoreU);
   // 계절에 따라 넓어졌다 좁아지는 바다 얼음(seaIceEdge와 같은 계산)
-  sh.fragmentShader = SEA_GLSL + '\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  sh.fragmentShader = SEA_GLSL + '\n' + (LOOK ? '#define LOOK\nuniform float uTime; uniform sampler2D tShore;' + DET_GLSL : '') + '\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  #ifdef LOOK
+  {
+    float dep = -(texture2D(tShore, vMapUv + vec2(${(0.5 / TER_NLON).toFixed(7)}, ${(0.5 / (TER_NLAT + 1)).toFixed(7)})).r * 2. - 1.);   // 바닥까지의 깊이
+    vec4 a = detail(vWp + vec3(uTime * .05), .11), b = detail(vWp - vec3(uTime * .035, 0., uTime * .05), .075), c = detail(vWp + vec3(uTime * .02), .02);
+    float near = 1. - smoothstep(.1, .55, dep);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .74, .78), near * .55);
+    diffuseColor.rgb *= 1. + (c.b - .5) * .22;
+    float ring = smoothstep(.72, .95, sin(dep * 26. + uTime * 1.1 + a.b * 5.)) * near * smoothstep(.0, .06, dep);   // 물가로 밀려오는 잔물결
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .98, 1.), max(ring * .55, smoothstep(.35, .8, a.a * .7 + b.a * .7) * .32));
+  }
+  #endif
   {
     float la = vMapUv.y * 180. - 90., lo = vMapUv.x * 360. - 180.;
     float n = (seaNoise(vec2((lo + 180.) * .12, la * .25)) - .5) * 4.;
@@ -1237,13 +1318,14 @@ waterMat.onBeforeCompile = (sh) => {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .93, .96) * f, ice);
     diffuseColor.a = mix(diffuseColor.a, 1., ice * .8);
   }`);
-  sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  sh.vertexShader = 'uniform float uTime; varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    vWp = position;
     float wv = sin(position.x * 0.9 + uTime * 1.3) * 0.5 + sin(position.z * 1.1 - uTime * 1.1) * 0.5 + sin(position.y * 1.3 + uTime * 0.8) * 0.4;
     transformed += normalize(position) * wv * 0.07;`);
 };
 const water = new THREE.Mesh(buildSphere(540, 270, () => 0), waterMat);
 water.receiveShadow = true;
-scene.add(water);
+if (LOOK) addTiles(water.geometry, 540, 270, waterMat); else scene.add(water);
 // 해협 물줄기: 물길을 따라 땅 위에 얇은 물 띠를 깔아요
 (function () {
   const mat = new THREE.MeshStandardMaterial({ color: '#4c9fe2', flatShading: true, roughness: 0.35, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -1369,6 +1451,38 @@ const TREE_TYPES = {
   tundra: merge([colored(T(G.ball(0.15, 0), 0, 0.05, 0, 1.3, 0.5, 1.3), '#9aa88a'), colored(T(G.dode(0.11), 0.18, 0.05, 0), '#c9c7c0')]),
   ice: merge([colored(T(G.cone(0.13, 1.1, 5), 0, 0.55), '#a8e6f0'), colored(T(G.cone(0.1, 0.75, 5), 0.16, 0.37, 0.05), '#c9f1f7'), colored(T(G.cone(0.08, 0.55, 5), -0.13, 0.27, -0.06), '#8fd9e8')])
 };
+if (LOOK) {
+  // 둥근 잎 덩어리: 위는 밝고 아래는 어둡게 칠하고, 법선을 나무 전체 모양에 맞춰 폭신하게 보여요
+  const crown = (balls, c, hi, lo) => {
+    const g = merge(balls.map(([x, y, z, r, sy = 0.9]) => colored(T(G.ball(r, 1), x, y, z, 1, sy, 1), hi)));
+    return shade(g, c, hi, lo, 0.45);
+  };
+  const shade = (g, c, hi, lo, k) => {
+    const p = g.attributes.position, n = g.attributes.normal, col = g.attributes.color, A = new THREE.Color(lo), B = new THREE.Color(hi), v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Color();
+    g.computeBoundingBox(); const y0 = g.boundingBox.min.y, y1 = g.boundingBox.max.y;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(n, i); w.fromBufferAttribute(p, i).sub(c).normalize(); v.lerp(w, k).normalize(); n.setXYZ(i, v.x, v.y, v.z);
+      q.copy(A).lerp(B, smooth(0.05, 0.85, (p.getY(i) - y0) / (y1 - y0))); col.setXYZ(i, q.r, q.g, q.b);
+    }
+    return g;
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const trunk = (r0, r1, h, x = 0) => colored(T(G.cyl(r0, r1, h, 7), x, h / 2), TRUNK);
+  // 끝이 살짝 처진 침엽수 층
+  const tier = (r, y, h, hi, lo) => shade(colored(new THREE.LatheGeometry([[0, y + h], [r * 0.42, y + h * 0.5], [r, y + h * 0.06], [r * 0.93, y - h * 0.04], [0, y + h * 0.1]].reverse().map(([a, b]) => new THREE.Vector2(a, b)), 10), hi), V(0, y, 0), hi, lo, 0.12);
+  const fir = (top) => merge([trunk(0.05, 0.08, 0.3), tier(0.4, 0.2, 0.52, '#47976a', '#2f7350'), tier(0.31, 0.5, 0.46, '#55a673', '#37805a'), tier(0.21, 0.79, 0.42, top || '#6cbc83', top ? '#dfe9ee' : '#459467')]);
+  Object.assign(TREE_TYPES, {
+    rain: merge([trunk(0.06, 0.1, 0.6), crown([[0, 0.8, 0, 0.42], [0.27, 0.98, 0.1, 0.27], [-0.24, 0.94, -0.14, 0.28]], V(0, 0.75, 0), '#58b862', '#2f8442')]),
+    decid: merge([trunk(0.05, 0.085, 0.5), crown([[0, 0.74, 0, 0.37], [-0.2, 0.92, 0.1, 0.25], [0.2, 0.9, -0.08, 0.25]], V(0, 0.68, 0), '#a5d95e', '#6fae35')]),
+    olive: merge([trunk(0.05, 0.075, 0.32), crown([[0, 0.46, 0, 0.27], [0.18, 0.5, 0.08, 0.17], [-0.17, 0.49, -0.08, 0.18]], V(0, 0.42, 0), '#b3c47b', '#869a55')]),
+    acacia: merge([trunk(0.04, 0.07, 0.62), crown([[0, 0.7, 0, 0.42, 0.3], [0.28, 0.66, 0.1, 0.26, 0.32], [-0.27, 0.67, -0.1, 0.27, 0.32]], V(0, 0.45, 0), '#abc658', '#7f9c3b')]),
+    palm: merge([colored(T(G.cyl(0.045, 0.075, 0.95, 7), 0, 0.46, 0, 1, 1, 1, 0, 0, 0.12), '#b08a58'), ...Array.from({ length: 7 }, (_, i) => { const a = i * 0.898, c = Math.cos(a), z = Math.sin(a); return shade(colored(T(T(G.ball(0.3, 1), 0.27, 0, 0, 1, 0.16, 0.36, 0, 0, -0.32), -0.06, 0.95, 0, 1, 1, 1, -a), '#6cc868'), V(c * 0.2, 0.6, z * 0.2), '#74cd6d', '#3f9c4e', 0.4); }), colored(T(G.ball(0.07, 1), -0.02, 0.88, 0.05), TRUNK)]),
+    shrub: crown([[0, 0.09, 0, 0.17, 0.75], [0.16, 0.07, 0.05, 0.12, 0.75], [-0.13, 0.06, 0.06, 0.1, 0.75]], V(0, 0, 0), '#bdc47c', '#8f9950'),
+    cactus: merge([colored(T(G.cyl(0.09, 0.1, 0.6, 10), 0, 0.3), '#5aa851'), colored(T(G.ball(0.09, 1), 0, 0.6), '#68b55c'), colored(T(G.cyl(0.05, 0.05, 0.2, 8), 0.17, 0.46), '#5aa851'), colored(T(G.ball(0.05, 1), 0.17, 0.56), '#68b55c'), colored(T(G.ball(0.05, 1), 0.17, 0.36), '#5aa851'), colored(T(G.cyl(0.045, 0.045, 0.12, 8), 0.1, 0.36, 0, 1, 1, 1, 0, 0, Math.PI / 2), '#5aa851')]),
+    conifer: fir(), snowcon: fir('#f7fafc'),
+    tundra: merge([crown([[0, 0.04, 0, 0.17, 0.42], [-0.17, 0.03, 0.07, 0.11, 0.45]], V(0, -0.1, 0), '#a9b58f', '#808f66'), colored(T(G.dode(0.1), 0.2, 0.05, 0), '#c9c7c0')])
+  });
+}
 const VEG = {
   Af: [['rain', 1.0], ['palm', 0.25]], Am: [['rain', 0.75], ['palm', 0.3]], Aw: [['acacia', 0.32], ['rain', 0.06], ['palm', 0.04]], As: [['acacia', 0.28]],
   BWh: [['rock', 0.05], ['shrub', 0.02], ['cactus', 0.03]], BWk: [['rock', 0.06], ['shrub', 0.03]], BSh: [['acacia', 0.1], ['shrub', 0.12]], BSk: [['shrub', 0.16], ['rock', 0.03]],
@@ -1463,13 +1577,13 @@ function addTrees() {
     if (coneBare(lat, lon)) { rnd(); rnd(); continue; } // 화산의 맨바위 비탈에는 나무가 없어요
     if (guideNear(lat, lon)) { rnd(); rnd(); continue; } // 안내 NPC가 가려지지 않게 둘레를 비워요(난수 순서는 그대로 두어 다른 나무 자리는 바뀌지 않아요)
     // 30° 조각으로 나누면 화면 밖의 나무를 통째로 건너뛸 수 있어요
-    const chunk = Math.min(5, Math.floor((lat + 90) / 30)) * 12 + Math.min(11, Math.floor((lon + 180) / 30));
+    const cs = LOOK ? 12 : 30, chunk = Math.floor((lat + 90) / cs) * 100 + Math.floor((lon + 180) / cs);
     const bl = bloomOf(lat, lon, type);
     (lists[type + '|' + chunk + (bl ? '|봄꽃' : '')] ||= []).push([v.x, v.y, v.z, rnd(), 0.75 + rnd() * 0.6, bl]);
   }
   for (const [type, lat, lon, s] of hawaiiTrees()) { llDir(lat, lon, v); (lists[type + '|hw'] ||= []).push([v.x, v.y, v.z, hash(lat * 1e4, lon * 1e4), s]); }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), sc = new THREE.Vector3();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !LOOK, roughness: 0.9, metalness: 0 });
   // 카메라와 캐릭터 사이를 가리는 나무는 잠깐 숨겨요
   const patch = (sh) => {
     Object.assign(sh.uniforms, treeU, seaU);
@@ -1540,11 +1654,13 @@ const treeMeshes = [];
 addTrees();
 
 // 구름: 열대 수렴대와 중위도에 많고 사막 위에는 적어요
+let cloudMat;
 const clouds = new THREE.Group(); scene.add(clouds);
 (function () {
   const puff = (r, x, y, z) => colored(T(G.sph(r, 12, 8), x, y, z, 1, 0.78, 1), '#ffffff');
   const geo = merge([puff(1.15, 0, 0, 0), puff(0.9, 1.15, -0.15, 0.15), puff(0.85, -1.1, -0.2, -0.1), puff(0.7, 0.35, 0.5, -0.35), puff(0.6, -0.5, 0.35, 0.4)]);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: '#ffffff', emissiveIntensity: 0.18 });
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: LOOK ? '#c6ecff' : '#ffffff', emissiveIntensity: LOOK ? 0.5 : 0.18, fog: !LOOK });
+  cloudMat = mat;
   // 카메라와 캐릭터 사이를 가리는 구름은 반투명하게 해요(구름 크기에 맞춰 부드럽게)
   mat.transparent = true;
   mat.onBeforeCompile = (sh) => {
@@ -3565,7 +3681,7 @@ for (const lm of HUMAN_LANDMARKS) {
       for (const iv of i === 0 ? [0, TER_NLON] : [i]) pa.setXYZ(j * (TER_NLON + 1) + iv, rr * Math.cos(la) * Math.sin(lo), rr * Math.sin(la), rr * Math.cos(la) * Math.cos(lo));
     }
   }
-  pa.needsUpdate = true;
+  pa.needsUpdate = true; if (LOOK) terrainGeo.computeVertexNormals();
 }
 // ---------------------------------------------------------------- 국제공항 모형
 // 활주로(흰 중앙선·끝 줄무늬), 계류장에 선 작은 비행기, 유리벽에 물결 지붕을 얹은 터미널, 관제탑, 바람자루. 앞(+z, 남쪽)이 터미널 정문이에요
@@ -4026,6 +4142,7 @@ function seasonLight() {
   sun.color.copy(SUN_DAY).lerp(SUN_LOW, low).lerp(SUN_NIGHT, nf);
   hemi.intensity = 1.3 * (1 - 0.55 * nf); hemi.color.copy(HEMI_DAY).lerp(HEMI_NIGHT, nf);
   amb.intensity = 0.35 * (1 - 0.2 * nf);
+  if (LOOK) cloudMat.emissiveIntensity = 0.5 * (1 - 0.8 * nf);
   FOG_BASE.copy(FOG_DAY).lerp(FOG_NIGHT, nf);
   const k = Math.round(nf * 20);
   if (k !== skyKey) {
@@ -4807,7 +4924,63 @@ function updateCamera(dt) {
     sd.set(Math.cos(dc) * Math.sin(lon), Math.sin(dc), Math.cos(dc) * Math.cos(lon));
   }
 }
+// ---- 발밑의 풀·꽃·자갈: 캐릭터 둘레에만 심고, 걸어가면 앞쪽에 새로 심어요. 종류와 빛깔은 그곳의 기후·계절·땅색을 따라요
+const tufts = LOOK < 2 ? null : (() => {
+  const RAD = LOW ? 9 : 13, STEP = 0.17, MAX = LOW ? 500 : 1100;
+  const bend = (g) => { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.25, 0.95, n.getZ(i) * 0.25); return g; };
+  const blades = (n, h, w, sp) => bend(merge(Array.from({ length: n }, (_, i) => { const a = i * 2.4, k = 0.75 + 0.25 * hash(i, 5);
+    return colored(T(T(G.cone(w, h * k, 4), 0, (h * k) / 2, 0, 1, 1, 0.45), Math.cos(a) * sp, 0, Math.sin(a) * sp, 1, 1, 1, -a, 0, -0.35), i % 2 ? '#ffffff' : '#dcdcdc'); })));
+  const petal = Array.from({ length: 5 }, (_, i) => colored(T(G.ball(0.034, 0), Math.cos(i * 1.2566) * 0.042, 0.2, Math.sin(i * 1.2566) * 0.042, 1, 0.5, 1), '#ffffff'));
+  const GEO = { grass: blades(6, 0.2, 0.034, 0.045), tall: blades(7, 0.34, 0.026, 0.05),
+    flower: bend(merge([...petal, colored(T(G.ball(0.026, 1), 0, 0.212, 0), '#ffd84a'), colored(T(G.cyl(0.008, 0.01, 0.2, 4), 0, 0.1, 0), '#4f8f3a')])),
+    pebble: merge([colored(T(G.ball(0.07, 1), 0, 0.015, 0, 1.2, 0.6, 1), '#ffffff'), colored(T(G.ball(0.04, 1), 0.1, 0.01, 0.04, 1, 0.6, 1), '#e6e6e6')]) };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }), ms = {};
+  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, treeU, { uTime: waterU }); sh.vertexShader = 'uniform vec3 uPly; uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    vec3 org = instanceMatrix[3].xyz;
+    transformed *= 1. - smoothstep(${(RAD * 0.7).toFixed(1)}, ${RAD.toFixed(1)}, distance(org, uPly));   // 가장자리에서는 작아져서 갑자기 나타나지 않아요
+    transformed.x += sin(uTime * 1.6 + org.x * 1.3 + org.z) * .12 * position.y;`); };
+  for (const k in GEO) { const im = ms[k] = new THREE.InstancedMesh(GEO[k], mat, MAX); im.setColorAt(0, new THREE.Color()); im.count = 0; im.frustumCulled = false; im.receiveShadow = true; scene.add(im); }
+  const SPEC = { Af: [['grass', 0.6]], Am: [['grass', 0.6]], Aw: [['tall', 0.55], ['grass', 0.1]], BS: [['tall', 0.3], ['pebble', 0.06]], BW: [['pebble', 0.09]], Cs: [['tall', 0.18], ['grass', 0.25]], ET: [['grass', 0.22], ['pebble', 0.12]], EF: [], H: [['grass', 0.25], ['pebble', 0.1]] };
+  const FL = ['#ffffff', '#ffe27a', '#ffb3c7', '#c9b6f2'];
+  const last = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m = new THREE.Matrix4(), sc = new THREE.Vector3(), c = new THREE.Color(); let mon = -1;
+  function plant() {
+    last.copy(player.position); mon = Math.round(SEA.m * 4); const n = {}; for (const k in ms) n[k] = 0;
+    const la0 = dirLat(P), lo0 = dirLon(P), rd = RAD / (R * DEG);
+    for (let j = Math.ceil((la0 - rd) / STEP); j <= (la0 + rd) / STEP; j++) {
+      const cl = Math.cos(j * STEP * DEG); if (cl < 0.05) continue;
+      const N = Math.round(360 / (STEP / cl)), sl = 360 / N, w = rd / cl;
+      for (let ii = Math.ceil((lo0 - w) / sl); ii <= (lo0 + w) / sl; ii++) {
+        const i = ((ii % N) + N) % N, h1 = hash(i, j * 3 + 1), la = (j + hash(i * 3 + 1, j) - 0.5) * STEP; let lo = (i + hash(i, j * 5 + 2) - 0.5) * sl; if (lo > 180) lo -= 360;
+        if (Math.hypot(la - la0, (lo - (((lo0 % 360) + 360) % 360 > 180 ? lo0 : lo0)) * cl) > rd && Math.abs(lo - lo0) < 300) continue;
+        const ci = cell(la, lo); if (!KC[ci] || ELEV[ci] > 185) continue;
+        const code = climateAt(la, lo), sp = SPEC[code] || [['grass', 0.42]]; let pick = h1, type = null;
+        for (const [t, w2] of sp) if ((pick -= w2) < 0) { type = t; break; }
+        if (!type) continue;
+        const s = seaAt(la, lo); if (s.snow > 0.35) continue;
+        const patch = vnoise(la * 1.6 + 40, lo * cl * 1.6 + 80); if (type !== 'pebble' && patch < 0.36) continue;   // 풀은 무리 지어 자라요
+        if (lmNear(la, lo) || riverNear(la, lo, 0.09) || straitAt(la, lo, 0.06) || coneBare(la, lo)) continue;
+        const hh = meshH(la, lo); if (hh < 0.16) continue;
+        const k = hash(i * 7, j * 11), lc = lcColor(ci);
+        const warm = code[0] === 'C' && code !== 'Cs' ? hemiSeason(la >= 0) === '봄' && fourSeasons(la, code) : (code[0] === 'D' || code === 'ET') && s.snow < 0.05 && coldPhase(la, SEA.m) < -0.4;
+        if (type === 'grass' && warm && k < 0.2) type = 'flower';
+        if (n[type] >= MAX) continue;
+        if (type === 'flower') c.set(FL[Math.floor(k * 20)]);
+        else {
+          c.setRGB(lc[0] / 255, lc[1] / 255, lc[2] / 255, THREE.SRGBColorSpace);
+          if (type === 'pebble') c.lerp(q3.set(code === 'BW' ? '#c98f5c' : '#b9b7b0'), 0.75).multiplyScalar(0.85 + k * 0.3);
+          else { const dry = (code === 'Aw' || code === 'BS' || code === 'Cs') ? (isWet(la, lo, monIdx()) ? 0.15 : 0.9) : s.aut * 0.6; c.lerp(q3.set('#6fae3a'), 0.55).lerp(q3.set('#d3b25e'), dry).multiplyScalar(0.95 + k * 0.35); }
+        }
+        llDir(la, lo, d); q.setFromUnitVectors(up, d).multiply(q2.setFromAxisAngle(up, k * 6.28)); sc.setScalar((0.75 + 0.6 * h1 / 0.6) * (code[0] === 'A' && type === 'grass' ? 1.25 : 1));
+        const im = ms[type]; im.setMatrixAt(n[type], m.compose(d.multiplyScalar(R + hh - 0.02), q, sc)); im.setColorAt(n[type]++, c);
+      }
+    }
+    for (const k in ms) { ms[k].count = n[k]; ms[k].instanceMatrix.needsUpdate = ms[k].instanceColor.needsUpdate = true; }
+  }
+  const q3 = new THREE.Color();
+  return { update(show) { for (const k in ms) ms[k].visible = show; if (show && (last.distanceToSquared(player.position) > 2.2 || mon !== Math.round(SEA.m * 4))) { const t = performance.now(); plant(); window.__plant = [performance.now() - t, ...Object.values(ms).map((m) => m.count)]; } } };
+})();
 function updateWorld(dt) {
+  if (tufts) tufts.update(!globeView && !flight);
   tick += dt;
   waterU.value = tick;
   updateSeason(dt);
@@ -4831,7 +5004,9 @@ function updateWorld(dt) {
   for (const g of apGroups) g.visible = !globeView && g.position.distanceTo(player.position) < 110;
   for (const tg of geoTags) { const dd = tg.parent.position.distanceTo(player.position); tg.visible = !farView && dd < 45 && dd > 5; }
   // 멀리서 볼 때는 작은 나무를 그리지 않아 가볍게 해요
-  for (const t of treeMeshes) t.visible = !(globeView || camDistC > R + 80);
+  const treesOff = globeView || camDistC > R + 80, hor = LOOK ? horizonOf(camDistC) : 1e9;
+  for (const t of treeMeshes) t.visible = !treesOff && inHorizon(t.boundingSphere, hor);
+  for (const t of tiles) t.visible = inHorizon(t.geometry.boundingSphere, hor);
   // 날씨가 짙을수록 안개가 가까워지고 화면 색감이 바뀌어요
   const wp = WX[wKind] || WX.none, wa = clamp(wAmt, 0, 1) * (wp.ta > 0 ? 1 : 0) * (fx.weather && !flight ? 1 : 0); // 비행 중엔 구름 위라 날씨 안개가 없어요
   const hz = fx.haze ? 0.55 : 1, baseNear = (30 + camDist * 1.6) * hz, baseFar = (120 + camDist * 3.5) * hz;
@@ -5038,6 +5213,7 @@ renderMission();
 $('#loading').hidden = true;
 $('#start').hidden = false;
 const hasProgress = !!save.pos;
+makeShoreTex();
 if (hasProgress) { $('#bStart').textContent = '이어서 탐험하기'; $('#bReset').hidden = false; }
 if (IS_TOUCH) { $('#keysDesk').hidden = true; $('#keysTouch').hidden = false; }
 $('#bHow').onclick = () => { $('#how').hidden = false; $('#bHowClose').focus(); };
@@ -5189,6 +5365,8 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
+window.__pr = (v) => { renderer.setPixelRatio(v); };
+window.__info = () => { const i = renderer.info; i.autoReset = false; i.reset(); renderer.setRenderTarget(null); camera.layers.enable(0); renderer.render(scene, camera); const o = { tri: i.render.triangles, calls: i.render.calls, plant: window.__plant }; i.autoReset = true; return o; };
 window.__game = { player, animals, guide, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, localSeason, weatherFor, seasonNotes, isWet, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
