@@ -29,6 +29,7 @@
 |---|---|
 | `globe-src/content.js` | 14가지 기후 설명, 나라 이름 |
 | `globe-src/game.js` | 3D 지구본, 캐릭터, 조작, 화면 |
+| `globe-src/npc.js` | 안내 NPC(갓 쓴 안내원) 모형·동작·말풍선. 자리와 대사는 `content.js`의 `GUIDE_NPC` |
 | `globe-src/template.html` | 화면 틀과 디자인 |
 | `globe-src/character/` | 주인공 캐릭터: `student.glb`(게임에 들어가는 모델), `student.blend`(블렌더 파일), `build_student.py`(둘을 만드는 블렌더 파이썬 스크립트), `plaid.png`(치마 체크무늬) |
 | `globe-src/gltf-loader.js` | three.js의 glTF 모델 읽기 도구(GLTFLoader)를 한 파일로 묶은 것 |
