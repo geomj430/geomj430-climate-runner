@@ -561,7 +561,8 @@ scene.add(amb, hemi, sun, sun.target);
 // ---------------------------------------------------------------- 텍스처 만들기
 await nextFrame();
 loadMsg('쾨펜 기후 색을 칠하고 있어요');
-try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch (e) {}
+// 캔버스 글씨는 한 번 그리면 글꼴이 나중에 와도 바뀌지 않아요. 파일에 든 주아(한글·라틴)를 먼저 다 읽고 나서 그려요
+try { await Promise.race([document.fonts.load('40px Jua', '가A'), new Promise((r) => setTimeout(r, 8000))]); } catch (e) {}
 
 const TW = 2048, TH = 1024;
 const SAND = hex('#efe1b0'), SEABED = hex('#2f74b8'), ROCK = hex('#8e9fb4'), SNOW = [250, 252, 255];
