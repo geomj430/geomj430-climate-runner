@@ -102,5 +102,5 @@ for n,la,lo in [('seoul',37.57,126.98),('singapore',1.35,103.8),('cairo',30.0,31
 # 해상도보다 작아 사라진 섬(제주도·울릉도·독도)을 그려 넣어요
 import islands; islands.main()
 
-# 여름에 비가 몰리는데 지중해성 기후로 잘못 나뉜 곳(인도 중북부·멕시코 서부)을 바로잡아요
-import fix_cs; fix_cs.main()
+# 원본 쾨펜 지도가 실제 관측과 어긋나는 곳(인도·멕시코·러시아 북극해 연안·동해안·베이징·서울)을 바로잡아요
+import fix_climate; fix_climate.main()
