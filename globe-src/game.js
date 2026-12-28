@@ -3800,7 +3800,8 @@ function updateHere() {
 const MON_SEASON = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여름', '여름', '가을', '가을', '가을', '겨울'];
 const monIdx = (m = SEA.m) => ((Math.floor(m) % 12) + 12) % 12;
 const hemiSeason = (north, m = SEA.m) => MON_SEASON[north ? monIdx(m) : (monIdx(m) + 6) % 12];
-const ASIA_MONSOON = (lat, lon) => lat > 0 && lat < 45 && lon > 60 && lon < 150;
+// 아시아 계절풍 지역: 동아시아, 그리고 히말라야 남쪽의 남·동남아시아(중앙아시아 내륙은 계절풍 비가 닿지 않아요)
+const ASIA_MONSOON = (lat, lon) => lat > 0 && lat < 45 && lon < 150 && (lon >= 100 || (lon > 68 && lat < 33));
 // 이곳의 계절 이름: 열대 몬순·사바나와 회귀선 안쪽의 건기 있는 기후는 우기·건기(실제 월 강수량), 그 밖은 봄·여름·가을·겨울로 불러요
 function localSeason(lat, lon, code) {
   if (fourSeasons(lat, code)) return hemiSeason(lat >= 0);
@@ -3857,9 +3858,40 @@ function weatherFor(code, lat = here.lat, lon = here.lon) {
   }
   return ['none', 0];
 }
+// 아시아 계절풍 설명. 남·동남아시아의 여름 계절풍은 6~9월(이른 곳은 5월), 우리나라 둘레는 6~8월이에요
+function monsoonNote(lat, lon, code, mi, wet) {
+  const south = lat < 25, prev = isWet(lat, lon, (mi + 11) % 12), next = isWet(lat, lon, (mi + 1) % 12);
+  const turn = '🍃 <b>계절풍이 바뀌는 때</b>: 여름엔 바다에서 대륙으로, 겨울엔 대륙에서 바다로 불어요.';
+  if (code === 'Af' && !wet) return '';
+  if (!south) {
+    if (mi >= 5 && mi <= 7) return '🌧️ <b>여름 계절풍</b>: 바다에서 덥고 습한 바람이 대륙으로 불어와 비가 많이 와요.' + (mi < 7 && lon >= 105 ? ' 우리나라는 6월 하순부터 7월 하순까지 장마가 져요.' : '');
+    if (mi === 11 || mi <= 1) return '🌬️ <b>겨울 계절풍</b>: 차갑고 건조한 바람이 대륙(시베리아)에서 바다 쪽으로 불어요.' + (lon >= 105 ? ' 그래서 우리나라의 겨울은 춥고 맑은 날이 많아요.' : ' 그래서 비가 적어요.');
+    return turn;
+  }
+  if (mi >= 4 && mi <= 8) {
+    if (wet) return mi === 8 ? '🌧️ <b>여름 계절풍(몬순)</b>: 여름에 시작된 덥고 습한 남서풍이 9월까지 이어져 비가 많이 와요.' : '🌧️ <b>여름 계절풍(몬순)</b>: 바다에서 덥고 습한 남서풍이 대륙으로 불어와 비가 많이 와요.';
+    if (next && !prev) return '🍃 <b>계절풍이 바뀌는 때</b>: 곧 바다에서 습한 바람이 불어와 우기가 시작돼요.';
+    if (prev && !next) return '🍃 <b>계절풍이 바뀌는 때</b>: 습한 여름 계절풍이 물러가면서 비가 줄어요.';
+    return '⛰️ <b>여름 계절풍</b>: 바다에서 습한 바람이 불어오지만, 산지가 가로막는 곳은 여름에도 비가 적어요.';
+  }
+  if (mi >= 10 || mi <= 2) return wet ? '🌧️ <b>겨울 계절풍</b>: 북동쪽에서 부는 바람이 바다를 건너며 물기를 머금어, 바람을 맞는 해안에는 겨울에도 비가 와요.'
+    : '🌬️ <b>겨울 계절풍</b>: 대륙에서 건조한 북동풍이 불어와 비가 적어요.' + (code[0] === 'A' ? ' 열대라서 겨울에도 더워요.' : '');
+  return turn;
+}
+// 우기 설명: 적도 수렴대는 태양이 머리 위에 오는 곳을 한 달쯤 늦게 따라다녀요. 그 가까이면 수렴대로, 아니면 바다에서 온 습한 공기로 설명해요
+function wetNote(lat) {
+  const z = declOf(SEA.m - 1);
+  const itcz = Math.abs(lat) < 20 && (Math.abs(lat - z) < 15 || (lat * z > 0 && Math.abs(lat) < Math.abs(z)));
+  return '🌧️ <b>우기</b>: ' + (itcz ? '적도 부근의 비구름대(적도 수렴대)가 태양을 따라 남북으로 옮겨 다니는데, 지금은 이곳 가까이에 있어' : '바다에서 온 습한 공기가 비구름을 만들어') + ' 비가 많이 와요. 풀이 푸르게 자라요.';
+}
+function dryNote(lat, lon, code, season) {
+  const high = Math.abs(lat) > 5 && season === '겨울' && !ASIA_MONSOON(lat, lon);
+  return '🍂 <b>건기</b>: ' + (high ? '비구름대가 반대쪽 반구로 옮겨 가고, 맑고 건조한 아열대 고압대의 영향을 받아 비가 적어요.' : '비가 적은 때예요.') + ' 풀이 누렇게 말라요.'
+    + (code === 'Aw' && lon > -20 && lon < 52 ? ' 사바나의 동물들은 물을 찾아 먼 길을 떠나요.' : '');
+}
 // 이곳의 계절 학습 포인트
 function seasonNotes(lat, lon, code) {
-  const N = [], si = sunInfo(lat), s = seaAt(lat, lon), summer = -coldPhase(lat, SEA.m), wet = isWet(lat, lon, monIdx()), tropic = Math.abs(lat) < 23.44, mon = ASIA_MONSOON(lat, lon) && code !== 'BW' && code !== 'BS';
+  const N = [], si = sunInfo(lat), s = seaAt(lat, lon), mi = monIdx(), wet = isWet(lat, lon, mi), season = hemiSeason(lat >= 0), tropic = Math.abs(lat) < 23.44;
   if (si.day >= 23.95) N.push('☀️ <b>백야</b>: 해가 하루 종일 지지 않아요. 자전축이 기울어 여름 쪽 극지방은 지구가 한 바퀴 돌아도 계속 햇빛을 받아요.');
   else if (si.day <= 0.05) N.push('🌙 <b>극야</b>: 하루 종일 해가 뜨지 않아 어둑해요. 겨울 쪽 극지방은 지구가 돌아도 햇빛이 닿지 않아요. 밤하늘에 오로라가 보이기도 해요.');
   if (!code) {
@@ -3868,17 +3900,16 @@ function seasonNotes(lat, lon, code) {
     return N;
   }
   if (code === 'EF') N.push('🧊 <b>빙설 기후</b>: 가장 따뜻한 달도 0℃ 아래라 1년 내내 얼음으로 덮여 있어요.');
-  else if (s.snow > 0.4) N.push(code === 'ET' ? '❄️ <b>툰드라의 긴 겨울</b>: 땅이 눈과 얼음으로 덮이고, 땅속은 1년 내내 얼어 있어요(영구 동토층).' : (code === 'Df' || code === 'Dw' ? '❄️ <b>눈 덮인 겨울</b>: 가장 추운 달이 -3℃보다 낮은 냉대 기후는 겨울 내내 눈이 녹지 않아요.' : '❄️ <b>눈 덮인 겨울</b>: 겨울 기온이 영하로 내려가 땅에 눈이 쌓였어요.'));
+  else if (s.snow > 0.4) N.push(code === 'ET' ? '❄️ <b>툰드라의 긴 겨울</b>: 땅이 눈과 얼음으로 덮이고, 땅속은 1년 내내 얼어 있어요(영구 동토층).' : (code === 'Df' || code === 'Dw' ? `❄️ <b>눈 덮인 ${season === '겨울' ? '겨울' : '들판'}</b>: 가장 추운 달이 -3℃보다 낮은 냉대 기후는 겨울 내내 눈이 녹지 않아요.` : '❄️ <b>눈 덮인 땅</b>: 기온이 영하로 내려가 땅에 눈이 쌓였어요.'));
   else if (code === 'ET') N.push('🌱 <b>툰드라의 짧은 여름</b>: 땅 겉부분만 살짝 녹아 이끼와 키 작은 풀이 자라요.');
-  if (mon) N.push(summer > 0.3 ? '🌧️ <b>여름 계절풍(몬순)</b>: 바다에서 덥고 습한 바람이 대륙으로 불어와 비가 많이 와요. 우리나라의 장마도 이때예요.' : summer < -0.3 ? tropic ? (wet ? '🌧️ <b>겨울 계절풍</b>: 북동쪽에서 부는 바람이 바다를 건너며 물기를 머금어, 바람을 맞는 해안에는 겨울에도 비가 와요.' : '🌬️ <b>겨울 계절풍</b>: 대륙에서 건조한 북동풍이 불어와 비가 적어요. 열대라서 겨울에도 따뜻해요.') : '🌬️ <b>겨울 계절풍</b>: 차갑고 건조한 바람이 대륙(시베리아)에서 바다 쪽으로 불어요. 그래서 겨울은 춥고 맑은 날이 많아요.' : '🍃 계절풍이 방향을 바꾸는 때예요. 여름엔 바다→대륙, 겨울엔 대륙→바다로 불어요.');
+  if (ASIA_MONSOON(lat, lon) && !['BW', 'BS', 'Cs'].includes(code)) { const t = monsoonNote(lat, lon, code, mi, wet); if (t) N.push(t); }
   if (code === 'Af') N.push('🌴 <b>열대 우림</b>: 1년 내내 덥고 비가 많아 계절 변화가 거의 없어요. 대신 오후에 소나기(스콜)가 자주 와요.');
-  if (code === 'Am' || code === 'Aw' || code === 'Cw' || (code === 'BS' && tropic)) N.push(!wet ? '🍂 <b>건기</b>: 비가 적은 때예요. 풀이 누렇게 말라요.' + (code === 'Aw' ? ' 사바나의 동물들은 물을 찾아 먼 길을 떠나요.' : '')
-    : '🌧️ <b>우기</b>: ' + (Math.abs(lat - si.decl) < 23.44 ? '태양이 높이 떠 공기가 데워지고 비구름이 생겨' : '바다에서 불어오는 습한 바람이 비구름을 몰고 와') + ' 비가 많이 와요. 풀이 푸르게 자라요.');
-  if (code === 'Cs') N.push(wet ? '🌦️ <b>지중해성 기후의 비 오는 철</b>: 겨울을 가운데 두고 온화하고 비가 내려 들판이 다시 푸르러요.' : summer > 0.2 ? '☀️ <b>지중해성 기후의 여름</b>: 고기압이 머물러 덥고 비가 거의 안 와요. 들판이 누렇고, 올리브·포도처럼 가뭄에 강한 나무를 길러요.' : '🌤️ <b>지중해성 기후</b>: 여름에 건조하고 겨울에 비가 와요. 지금은 비가 적은 때예요.');
+  if (code === 'Am' || code === 'Aw' || code === 'Cw' || (code === 'BS' && tropic)) N.push(wet ? wetNote(lat) : dryNote(lat, lon, code, season));
+  if (code === 'Cs') N.push(wet ? '🌦️ <b>지중해성 기후의 비 오는 철</b>: 겨울을 가운데 두고 온화하고 비가 내려 들판이 다시 푸르러요.' : season === '여름' ? '☀️ <b>지중해성 기후의 여름</b>: 고기압이 머물러 덥고 비가 거의 안 와요. 들판이 누렇고, 올리브·포도처럼 가뭄에 강한 나무를 길러요.' : '🌤️ <b>지중해성 기후</b>: 여름에 건조하고 겨울에 비가 와요. 지금은 비가 적은 때예요.');
   if ((code === 'Cfa' || code === 'Cfb' || code === 'Df' || code === 'Dw') && s.decid > 0.1) {
     if (s.aut > 0.3) N.push('🍁 <b>가을 단풍</b>: 낮이 짧아지고 기온이 내려가면 낙엽수의 잎이 붉고 노랗게 물들어요.');
-    else if (summer < -0.4 && s.snow < 0.4) N.push('🌳 <b>잎 진 겨울 숲</b>: 낙엽수는 추운 겨울을 견디려고 잎을 떨궈요.');
-    else if (summer > 0.4) N.push('🌿 <b>여름</b>: 해가 높이 뜨고 낮이 길어 숲이 가장 푸르러요.');
+    else if (season === '겨울' && s.snow < 0.4) N.push('🌳 <b>잎 진 겨울 숲</b>: 낙엽수는 추운 겨울을 견디려고 잎을 떨궈요.');
+    else if (season === '여름') N.push('🌿 <b>여름</b>: 해가 높이 뜨고 낮이 길어 숲이 가장 푸르러요.');
   }
   if (code === 'Cfb') N.push('🌫️ <b>서안 해양성 기후</b>: 바다에서 부는 편서풍 덕분에 겨울에도 따뜻하고 여름에도 시원해요. 계절 차이가 작아요.');
   if (code === 'BW') N.push('🏜️ <b>사막</b>: 1년 내내 비가 거의 없어요. 계절 차이보다 낮과 밤의 기온 차가 더 커요.');
@@ -3930,7 +3961,7 @@ function updateSeasonHud(force) {
   const dayTxt = si.day >= 23.95 ? '24시간(백야)' : si.day <= 0.05 ? '0시간(극야)' : `약 ${si.day.toFixed(1)}시간`;
   const subsolar = Math.abs(si.decl) < 1 ? '적도' : `${Math.abs(si.decl).toFixed(1)}°${si.decl > 0 ? 'N' : 'S'}`;
   $('#sFig').innerHTML = sunSVG(lat, si.decl);
-  $('#sHere').innerHTML = `<b>이곳 ${fmtLat(lat)}</b>: ${ls}<br>낮 길이 ${dayTxt} · 한낮 해 높이 ${si.noon > 0 ? Math.round(si.noon) + '°' : '지평선 아래'}<br><small>태양이 머리 위에 오는 곳: ${subsolar}</small>`;
+  $('#sHere').innerHTML = `<b>이곳 ${fmtLat(lat)}</b>: ${ls}<br>낮 길이 ${dayTxt} · 한낮 해 높이 ${si.noon > 0 ? Math.round(si.noon) + '°' : '지평선 아래'}<br><small>태양이 머리 위에 오는 곳: ${subsolar}</small>${code[0] === 'A' && code !== 'Af' ? '<br><small>열대는 1년 내내 더워서 기온보다 비로 계절을 나눠요</small>' : ''}`;
   $('#sNote').innerHTML = seasonNotes(lat, lon, code).map((t) => `<p>${t}</p>`).join('');
 }
 function setMonth(mi, instant) { // mi: 0~11
