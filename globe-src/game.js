@@ -267,8 +267,8 @@ const PEAK_BUMPS = GEO_PEAKS.map((pk) => {
     const h = terrainBase(pk.lat + dy, pk.lon + dx / k);
     if (h > best) { best = h; bl = pk.lat + dy; bo = pk.lon + dx / k; }
   }
-  // 한라산·마우나케아산은 섬 모형이 정상까지 직접 그려요
-  return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: pk.hw || jejuNear(pk.lat, pk.lon) ? 0 : 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
+  // 한라산·마우나케아산은 섬 모형이, 백두산·후지산은 화산 모형이 정상까지 직접 그려요
+  return { lat: bl, lon: bo, k: Math.cos(bl * DEG), amp: pk.hw || pk.cone || jejuNear(pk.lat, pk.lon) ? 0 : 1.4 + (pk.h / 8849) * 1.2, sig: 0.42 };
 });
 // 지형 점 간격보다 작은 섬(바레인): 해상도와 상관없이 보이도록 둥근 섬을 따로 그리고, 땅 높이에도 더해요
 const SMALL_ISLES = [
@@ -313,7 +313,49 @@ function terrainCoarse(lat, lon) {
   if (LM_PADS.length) { const w = lmPadW(lat, lon); if (w > 0 && h > padTop) h -= (h - padTop) * w; }
   return h;
 }
-const terrainH = (lat, lon) => Math.max(terrainCoarse(lat, lon), jejuH(lat, lon), hawaiiH(lat, lon));
+// ---- 화산 모형의 높이: 활화산(용암이 흐르는 원뿔), 백두산(칼데라와 천지), 후지산(성층 화산). 물줄기를 그린 뒤 CONES에 채워요
+// 로컬 좌표(단위): x = 동쪽, z = 북쪽, th = 동쪽에서 북쪽으로 잰 각. t = 0(분화구 테두리) ~ 1(산기슭)
+const CONES = [];
+const angD = (a, b) => { let d = a - b; d -= Math.round(d / (Math.PI * 2)) * Math.PI * 2; return d; };
+const slopeProf = (t, k) => (Math.exp(-k * t) - Math.exp(-k)) / (1 - Math.exp(-k));   // 위는 가파르고 아래로 갈수록 완만한 화산 비탈
+const LAVA_LAKE = 0.62;   // 용암 호수 반지름(분화구 테두리의 비율)
+// 용암 줄기의 가운데 각도와 반폭(단위). 셰이더(VOLC_GLSL)의 lavaMid·lavaWid와 같은 식이에요
+const lavaMid = (f, t) => f[0] + 0.3 * Math.sin(t * 5 + f[2]) * t + 0.13 * Math.sin(t * 13 + f[2] * 2.3) * t;
+const lavaWid = (f, t) => f[3] * (0.75 + 0.75 * t) * Math.sqrt(clamp((f[1] - t) / 0.1, 0, 1));
+function coneRim(c, th) { return c.rT * (1 + c.wob * (Math.sin(2 * th + c.seed) + 0.6 * Math.sin(5 * th + c.seed * 2))); }
+function coneLocalH(c, x, z) {
+  const r = Math.hypot(x, z), th = Math.atan2(z, x), rim = coneRim(c, th);
+  let top = c.top;
+  for (const [a, w, h] of c.peaks) { const d = angD(th, a) / w; top += h * Math.exp(-d * d); }        // 둘레 봉우리(+)와 파인 곳(-)
+  if (r <= rim) {
+    const f = r / rim;
+    return f <= c.lake ? c.floor : c.floor + (top - c.floor) * Math.pow((f - c.lake) / (1 - c.lake), c.wall);   // 분화구 벽과 평평한 바닥(호수)
+  }
+  const t = (r - rim) / (c.rB - rim); if (t > 1) return -9;
+  let h = c.foot + (c.top - c.foot) * slopeProf(t, c.k) + (top - c.top) * Math.exp(-Math.pow(t / c.pk, 2));
+  h -= c.gully * Math.abs(Math.sin(c.nG * 0.5 * th + c.seed + Math.sin(t * 5 + c.seed) * 0.25)) * smooth(0, 0.25, t) * (1 - 0.6 * t);   // 빗물이 판 골짜기
+  for (const f of c.flows) { const d = (angD(th, lavaMid(f, t)) * r) / 0.17; if (t < f[1]) h -= 0.05 * Math.exp(-d * d); }        // 용암이 흐르는 얕은 고랑
+  return h;
+}
+const coneLocal = (c, lat, lon) => { let dx = lon - c.lon; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360; return [dx * c.ck * JU, (lat - c.lat) * JU]; };
+function coneH(lat, lon) {
+  let best = -9;
+  for (const c of CONES) {
+    if (Math.abs(lat - c.lat) * JU > c.rB) continue;
+    const [x, z] = coneLocal(c, lat, lon); if (x > c.rB || x < -c.rB) continue;
+    best = Math.max(best, coneLocalH(c, x, z));
+  }
+  return best;
+}
+// 바다 칸에 솟은 화산(크라카타우 등) 위에서는 가장 가까운 땅 칸의 기후·나라를 써요
+function landCell(lat, lon) {
+  const ci = cell(lat, lon); if (KC[ci] || coneH(lat, lon) < 0) return ci;
+  for (let r = 0.25; r <= 1.5; r += 0.25) for (let k = 0; k < 16; k++) { const a = (k / 8) * Math.PI, q = cell(lat + Math.sin(a) * r, lon + (Math.cos(a) * r) / Math.max(0.2, Math.cos(lat * DEG))); if (KC[q]) return q; }
+  return ci;
+}
+// 화산의 맨바위 비탈인지(나무를 심거나 동물이 다니지 않는 곳)
+const coneBare = (lat, lon) => CONES.some((c) => { if (Math.abs(lat - c.lat) * JU > c.rB) return false; const [x, z] = coneLocal(c, lat, lon); return Math.hypot(x, z) < c.rT + (c.rB - c.rT) * c.bare; });
+const terrainH = (lat, lon) => Math.max(terrainCoarse(lat, lon), jejuH(lat, lon), hawaiiH(lat, lon), coneH(lat, lon));
 const elevMeters = (lat, lon) => { if (hwNear(lat, lon)) { const k = hwIdx(lat, lon); return HW_F[k] < 0.5 ? 0 : HW_M[k]; } sampleLE(lat, lon, _s); return _s.land < 0.5 ? 0 : Math.max(0, _s.elev * 25); };
 const dirLat = (v) => Math.asin(clamp(v.y, -1, 1)) / DEG;
 const dirLon = (v) => Math.atan2(v.x, v.z) / DEG;
@@ -759,7 +801,7 @@ function meshH(lat, lon) {
   const j = Math.min(TER_NLAT - 1, Math.floor(fj)), i = Math.floor(fi), v = fj - j, u = fi - i;
   const ha = meshVertH(i, j), ha1 = meshVertH(i + 1, j), hb = meshVertH(i, j + 1), hb1 = meshVertH(i + 1, j + 1);
   const m = u + v <= 1 ? ha + u * (ha1 - ha) + v * (hb - ha) : hb1 + (1 - u) * (hb - hb1) + (1 - v) * (ha1 - hb1);
-  return Math.max(m, isleH(lat, lon), jejuH(lat, lon), hawaiiH(lat, lon));
+  return Math.max(m, isleH(lat, lon), jejuH(lat, lon), hawaiiH(lat, lon), coneH(lat, lon));
 }
 // ---------------------------------------------------------------- 대륙별 주요 하천 (Natural Earth)
 // 1° 칸마다 물길 조각을 모아 두면 가까운 강을 빨리 찾을 수 있어요
@@ -842,6 +884,161 @@ terrain.material.onBeforeCompile = (sh) => {
     diffuseColor.rgb = mix(col, diffuseColor.rgb, keep);
   }`);
 };
+// ---------------------------------------------------------------- 화산 모형
+// 산비탈·분화구를 하나의 면으로 그리고, 용암은 그 면 위에 셰이더로 칠해서 비탈과 고랑을 따라 흐르게 해요(띠를 덧붙이면 떠 보여요)
+const lavaU = { uLt: { value: 0 } };
+const VOLC_GLSL = `
+uniform float uLt;
+float vNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1., 0.), vec2(127.1, 311.7)), dot(i + vec2(0., 1.), vec2(127.1, 311.7)), dot(i + vec2(1., 1.), vec2(127.1, 311.7)))) * 43758.5453);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+// 온도 0~1 → 검붉은색 · 주황 · 노랑
+vec3 lavaHot(float h){ return mix(mix(vec3(.30, .012, .0), vec3(1., .13, .008), smoothstep(.0, .5, h)), vec3(1., .55, .09), smoothstep(.5, 1., h)); }
+// s: 흐름 방향 거리, q: 가운데 0 ~ 가장자리 1, cool: 0(분화구) ~ 1(끝). 식은 껍질 조각이 떠서 함께 흘러내려요
+vec3 lavaFlow(float s, float q, float cool){
+  float slow = s * 5. - uLt * .42 * (1. - .35 * q * q);
+  float n = vNoise(vec2(q * 2.2 + 7., slow)) * .62 + vNoise(vec2(q * 5. + 3., slow * 2.3)) * .38;
+  float crust = smoothstep(.5, .72, n + cool * .3 + q * q * .24 - .1);
+  float heat = 1. - cool * .55 - q * q * .5 + (n - .5) * .5;
+  return mix(lavaHot(heat), vec3(.085, .012, .006), crust * .85);
+}
+// 분화구 안 용암 호수: 검은 껍질이 갈라진 틈으로 붉은 용암이 비쳐요
+vec3 lavaLake(vec2 p){
+  vec2 w = p + .25 * vec2(vNoise(p * 1.4 + uLt * .07), vNoise(p * 1.4 + 9. - uLt * .06));
+  float c = abs(vNoise(w * 1.7) - .5) * 2.; c = min(c, abs(vNoise(w * 2.3 + 20.) - .5) * 2.2);
+  return mix(lavaHot(.95 - c * 1.2), vec3(.16, .02, .008), smoothstep(.1, .5, c) * .75);
+}`;
+// 산비탈 면: 산기슭은 둘레 땅 그림을 그대로 이어 칠하고, 위로 갈수록 화산 바위, 눈, 용암을 덧칠해요
+function coneMat(c) {
+  const mat = new THREE.MeshStandardMaterial({ map: terrain.material.map, flatShading: true, roughness: 0.95, metalness: 0 });
+  c.u = { uFl: { value: [0, 1, 2].map((i) => new THREE.Vector4(...(c.flows[i] || [0, -1, 0, 0]))) }, uRk1: { value: new THREE.Color(c.rock[0]) }, uRk2: { value: new THREE.Color(c.rock[1]) }, uFt: { value: new THREE.Vector2(...c.green) },
+    uSn: { value: -1 }, uIce: { value: 0 }, uKind: { value: { lava: 0, fuji: 1, baekdu: 2 }[c.kind] }, uLk: { value: c.lake } };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, seaU, lavaU, c.u);
+    sh.vertexShader = 'attribute vec4 aV; varying vec4 vV; varying vec3 vLc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vV = aV; vLc = vec3(aV.xy, length(position) - 200.);');
+    sh.fragmentShader = SEA_GLSL + VOLC_GLSL + `
+varying vec4 vV; varying vec3 vLc; uniform vec4 uFl[3]; uniform vec3 uRk1; uniform vec3 uRk2; uniform vec2 uFt; uniform float uSn; uniform float uIce; uniform float uKind; uniform float uLk;
+vec3 lavaE = vec3(0.); float lakeK = 0.;
+float angDiff(float a, float b){ float d = a - b; return d - floor(d / 6.2831853 + .5) * 6.2831853; }
+` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    vec2 p = vV.xy; float t = vV.z, f = vV.w, r = length(p), th = atan(p.y, p.x);   // t: 테두리 0 ~ 기슭 1, f: 분화구 안 0 ~ 테두리 1
+    vec2 ll = vec2(vMapUv.y * 180. - 90., vMapUv.x * 360. - 180.);
+    vec4 st = seaState(ll);
+    float n = vNoise(p * 2.3 + 11.), n2 = vNoise(p * 6. + 5.);
+    // 산기슭: 둘레 땅과 같은 색(계절도 함께)
+    vec3 land = diffuseColor.rgb;
+    land = mix(land, vec3(.13, .30, .05) * (.8 + .6 * dot(land, vec3(.2126, .7152, .0722))), seaWet(ll) * .45 * (1. - st.x));
+    vec3 rock = mix(uRk1, uRk2, clamp(t * 1.3 + (n - .5) * .7, 0., 1.)) * (.82 + .36 * n2);
+    vec3 col = mix(rock, land, smoothstep(uFt.x, uFt.y, t + (n - .5) * .28));
+    vec3 e1 = dFdx(vLc), e2 = dFdy(vLc); float up = abs(normalize(cross(e1, e2)).z);
+    if (uKind > 1.5) col = mix(col, uRk1 * .62, (1. - smoothstep(.42, .7, up)) * step(t, .2) * .8);   // 천지를 둘러싼 바위 벼랑
+    // 눈: 겨울 들판의 눈과, 철마다 오르내리는 산꼭대기 눈(골짜기를 따라 톱니처럼 내려와요)
+    vec3 snow = vec3(.88, .92, .97);
+    col = mix(col, snow, smoothstep(.15, .6, st.x) * .95 * (uKind < .5 ? smoothstep(.45, .8, t) : uKind > 1.5 ? max(smoothstep(.1, .3, t), smoothstep(.46, .62, up)) : 1.));
+    float edge = uSn + (vNoise(vec2(th * 5.5 + 40., t * 1.5)) - .5) * .3 * smoothstep(0., .25, uSn) + (n2 - .5) * .05;
+    float sk = 1. - smoothstep(edge - .012, edge + .012, t);
+    if (uKind > 1.5) sk *= smoothstep(.46, .62, up);
+    col = mix(col, snow, sk);
+    // 용암
+    if (uKind < .5) {
+      col = mix(col, vec3(.028, .024, .024), (1. - smoothstep(uLk, 1.06, f)) * .7);
+      if (f < 1. ) {
+        float lk = 1. - smoothstep(uLk - .01, uLk + .03, f);
+        lavaE = lavaLake(p * 7.) * lk; col *= 1. - lk;
+      }
+      for (int i = 0; i < 3; i++) {
+        vec4 F = uFl[i]; if (F.y < 0.) continue;
+        float mid = F.x + .3 * sin(t * 5. + F.z) * t + .13 * sin(t * 13. + F.z * 2.3) * t;
+        float d = abs(angDiff(th, mid)) * r + (vNoise(vec2(t * 16., F.z * 3. + sign(angDiff(th, mid)) * 4.)) - .5) * .05;
+        float w = F.w * (.75 + .75 * t) * (.75 + .5 * vNoise(vec2(t * 7. + F.z, 2.))) * sqrt(clamp((F.y - t) / .1, 0., 1.));
+        float w2 = F.w * (.75 + .75 * t) * 1.75 * sqrt(clamp((F.y + .09 - t) / .1, 0., 1.));   // 둘레에 굳은 검은 용암
+        float inC = step(f, 1.) * step(uLk, f);   // 분화구 테두리의 파인 곳을 넘쳐 나와요
+        if (f < uLk) continue;
+        float m2 = 1. - smoothstep(w2 * .8, w2 + .012, d), m = 1. - smoothstep(w - .02, w + .004, d);
+        col = mix(col, vec3(.022, .018, .019) * (.7 + .8 * n2), m2 * (1. - inC));
+        col += vec3(.5, .06, .0) * exp(-max(0., d - w) * 14.) * (1. - t / F.y) * .22 * step(t, F.y);
+        vec3 lv = lavaFlow((r - inC * .0) + F.z * 3., clamp(d / max(w, .01), 0., 1.), t / F.y);
+        lavaE = mix(lavaE, lv, m); col *= 1. - m;
+      }
+    }
+    // 천지: 짙푸른 칼데라호. 겨울에는 얼어붙어요
+    if (uKind > 1.5 && f < uLk + .02) {
+      float dp = f / uLk; vec3 wt = mix(vec3(.012, .085, .27), vec3(.05, .26, .46), smoothstep(.45, 1., dp + (n - .5) * .2));
+      col = mix(wt, vec3(.70, .82, .90) * (.93 + .1 * n), uIce * (.86 + .14 * step(.5, n2))); lakeK = 1. - uIce;
+    }
+    diffuseColor.rgb = col;
+  }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .28, lakeK);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += lavaE;');
+  };
+  return mat;
+}
+// 땅 면에 얹는 용암(하와이): aQ = (흐름 거리, 가로 -1~1, 0) 또는 (x, z, 1 = 용암 호수)
+const lavaFlatMat = new THREE.MeshStandardMaterial({ color: '#000000', roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+lavaFlatMat.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, lavaU);
+  sh.vertexShader = 'attribute vec3 aQ; varying vec3 vQ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = aQ;');
+  sh.fragmentShader = VOLC_GLSL + '\nvarying vec3 vQ;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  if (vQ.z > .5) totalEmissiveRadiance += lavaLake(vQ.xy * 12.);
+  else { float q = abs(vQ.y) + (vNoise(vec2(vQ.x * 9., sign(vQ.y) * 3.)) - .5) * .3; if (q > .95) discard; diffuseColor.rgb = vec3(.03, .026, .026); totalEmissiveRadiance += lavaFlow(vQ.x, min(1., q / .6), min(1., vQ.x * .2)) * (1. - smoothstep(.52, .62, q)); }`);
+};
+function addCone(c) {
+  c.ck = Math.cos(c.lat * DEG); c.wob ??= 0.05; c.peaks ??= []; c.flows ??= []; c.pk ??= 0.2; c.wall ??= 0.8;
+  const NR = LOW ? 20 : 26, NC = 8, NS = LOW ? 56 : 80, v = new THREE.Vector3(), rows = [];
+  for (let k = 0; k <= NC + NR; k++) {
+    const row = [];
+    for (let i = 0; i < NS; i++) {
+      const th = (i / NS) * Math.PI * 2, rim = coneRim(c, th);
+      // 분화구 안: 바닥(호수) 둘레와 테두리에 딱 맞는 고리, 바깥: 위쪽을 촘촘하게
+      const f = k <= NC ? (k < 3 ? (k / 3) * c.lake : c.lake + ((k - 3) / (NC - 3)) * (1 - c.lake)) : 1, t = k <= NC ? 0 : Math.pow((k - NC) / NR, 1.25) * 0.999;
+      const r = k <= NC ? rim * f * 0.9999 : rim + (c.rB - rim) * t, x = Math.cos(th) * r, z = Math.sin(th) * r, h = coneLocalH(c, x, z), la = c.lat + z / JU, lo = c.lon + x / (c.ck * JU);
+      // 산기슭이 바다 칸에 걸치면 산 쪽 가까운 땅의 색을 가져와요
+      let q = 1; const land = () => { sampleLE(c.lat + (z * q) / JU, c.lon + (x * q) / (c.ck * JU), _s); return _s.land > 0.9; }; while (q > 0.1 && !land()) q -= 0.06; if (q <= 0.1) q = 1;
+      llDir(la, lo, v).multiplyScalar(R + h); row.push([v.x, v.y, v.z, x, z, t, f, (c.lon + (x * q) / (c.ck * JU) + 180) / 360, (c.lat + (z * q) / JU + 90) / 180]);
+    }
+    rows.push(row);
+  }
+  const pos = [], av = [], uv = [], push = (...qs) => { for (const q of qs) { pos.push(q[0], q[1], q[2]); av.push(q[3], q[4], q[5], q[6]); uv.push(q[7], q[8]); } };
+  for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < NS; i++) {
+    const i2 = (i + 1) % NS, a = rows[k][i], b = rows[k][i2], d = rows[k + 1][i], e = rows[k + 1][i2];
+    if (k) push(a, d, b, b, d, e); else push(a, d, e);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aV', new THREE.Float32BufferAttribute(av, 4)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, coneMat(c)); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  CONES.push(c);
+}
+// 활화산
+for (const v of GEO_VOLCANOES) {
+  if (v.hw) continue;   // 하와이의 순상 화산은 섬 모형이 그려요
+  const rT = 0.42, rB = 2.25, ck = Math.cos(v.lat * DEG), hc = meshH(v.lat, v.lon); let hmin = hc;
+  // 둘레 땅에서 가장 낮은 곳에 기슭을 묻고, 가운데 땅보다 충분히 높게 솟게 해요
+  for (const rr of [0.7, 1.4, 2.2]) for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; hmin = Math.min(hmin, meshH(v.lat + (Math.sin(a) * rr) / JU, v.lon + (Math.cos(a) * rr) / (JU * ck))); }
+  const foot = Math.max(-0.8, hmin - 0.15), top = foot + Math.max(2.4, hc - foot + 1.6), seed = hash(v.lat * 10, v.lon * 10) * 6.28;
+  // 용암 줄기: [처음 각도, 길이(t), 굽이 모양, 반폭]
+  const flows = [[0, 0.86], [2.2, 0.56], [4.1, 0.72]].map(([a, L], k) => [seed + a + (hash(v.lat * 10, k) - 0.5) * 0.8, L + (hash(k, v.lon * 10) - 0.5) * 0.12, seed + k * 2.1, 0.105 - 0.015 * k]);
+  // 푸른 나라의 화산은 기슭까지 풀이 덮이고, 건조하거나 추운 곳은 바위가 드러나요
+  const lush = /^[AC]|^D/.test(climateAt(v.lat, v.lon) || 'C');
+  v.top = top;
+  addCone({ kind: 'lava', lat: v.lat, lon: v.lon, rT, rB, top, foot, floor: top - 0.24, lake: LAVA_LAKE, k: 0.9, seed, wob: 0.05, gully: 0.1, nG: 11, flows, pk: 0.1, bare: 0.8,
+    peaks: flows.map((f) => [f[0], 0.24, -0.2]), rock: ['#5a453e', '#7d6a5c'], green: lush ? [0.5, 0.85] : [0.75, 1.0] });
+}
+// 후지산: 좌우가 고른 원뿔 모양의 성층 화산. 정상 분화구, 여름엔 붉은 갈색 비탈, 가을부터 초여름까지 눈 덮인 꼭대기
+// 높이는 실제 순서(후지산 3,776m > 백두산 2,744m > 한라산 1,950m)를 지켜요
+addCone({ kind: 'fuji', lat: 35.361, lon: 138.727, rT: 0.3, rB: 2.55, top: 3.35, foot: -0.15, floor: 3.13, lake: 0.45, k: 1.0, seed: 1.3, wob: 0.03, gully: 0.05, nG: 17, bare: 0.52,
+  peaks: [[-2.4, 0.5, 0.07]], rock: ['#6b4438', '#7d5a48'], green: [0.42, 0.56] });
+// 백두산: 넓고 완만한 기슭 위에 높은 봉우리들이 천지(칼데라호)를 둘러싸고, 북쪽 달문으로 물이 빠져나가요. 가장 높은 장군봉은 남동쪽
+addCone({ kind: 'baekdu', lat: 41.993, lon: 128.078, rT: 0.92, rB: 3.7, top: 2.55, foot: 0.7, floor: 2.18, lake: 0.72, k: 1.7, seed: 0.7, wob: 0.035, gully: 0.09, nG: 13, pk: 0.13, wall: 0.7, bare: 0.5,
+  peaks: [[-0.75, 0.2, 0.38], [-0.15, 0.15, 0.2], [0.45, 0.17, 0.27], [1.05, 0.15, 0.22], [1.57, 0.14, -0.3], [2.15, 0.17, 0.26], [2.75, 0.14, 0.17], [3.35, 0.18, 0.28], [4.0, 0.16, 0.2], [4.65, 0.16, 0.25]],
+  rock: ['#b5aea3', '#948a79'], green: [0.26, 0.46] });
+// 달마다(1월~12월 가운데) 눈이 내려오는 아래쪽 경계(t)와 천지의 얼음
+const SNOW_T = { fuji: [0.36, 0.4, 0.42, 0.36, 0.24, 0.08, -0.2, -0.2, -0.1, 0.08, 0.2, 0.3], baekdu: [0.55, 0.55, 0.5, 0.38, 0.2, 0.0, -0.2, -0.2, -0.05, 0.16, 0.38, 0.5] };
+const LAKE_ICE = [1, 1, 1, 1, 0.6, 0, 0, 0, 0, 0, 0.35, 1];
+const byMonth = (a) => { const m = (SEA.m + 11.5) % 12, i = Math.floor(m), f = m - i; return a[i] * (1 - f) + a[(i + 1) % 12] * f; };
+const snowCones = CONES.filter((c) => SNOW_T[c.kind]);
+function updateCones(t) {
+  lavaU.uLt.value = t % 3600;
+  for (const c of snowCones) { c.u.uSn.value = byMonth(SNOW_T[c.kind]); c.u.uIce.value = byMonth(LAKE_ICE); }
+}
 // 물: 반투명한 각진 물결이 천천히 출렁여요
 // 작은 섬 모형: 같은 높이 함수로 촘촘한 원판을 만들어 그려요(모래빛 사막 섬)
 for (const q of SMALL_ISLES) {
@@ -1262,6 +1459,7 @@ function addTrees() {
     for (const sp of spec) { if ((pick -= sp[1]) <= 0) { type = sp[0]; break; } }
     if (type === 'cactus' && lon > -30) type = 'rock';
     if (code === 'ET' && type === 'snowcon') { rnd(); rnd(); continue; } // 툰드라에는 나무가 자라지 못해요(난수 순서는 그대로 두어 다른 곳의 나무 자리는 바뀌지 않아요)
+    if (coneBare(lat, lon)) { rnd(); rnd(); continue; } // 화산의 맨바위 비탈에는 나무가 없어요
     if (guideNear(lat, lon)) { rnd(); rnd(); continue; } // 안내 NPC가 가려지지 않게 둘레를 비워요(난수 순서는 그대로 두어 다른 나무 자리는 바뀌지 않아요)
     // 30° 조각으로 나누면 화면 밖의 나무를 통째로 건너뛸 수 있어요
     const chunk = Math.min(5, Math.floor((lat + 90) / 30)) * 12 + Math.min(11, Math.floor((lon + 180) / 30));
@@ -1791,58 +1989,55 @@ function makeTag(text, bg = '#fff8e7', ink = '#5b4636', icon) {
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })); sp.scale.set((w / 76) * 0.9, 0.9, 1); sp.renderOrder = 5; sp.layers.set(1); // 이름표는 화면 효과(흐림 등)를 받지 않게 따로 그려요
   return sp;
 }
+// 화산 연기: 부드러운 연기 뭉치가 피어올라 번지고 옅어지며 바람에 흘러가요. 모든 화산이 같은 재질(뭉치 번호마다 하나)을 나눠 써요
+const SMOKE_N = 9;
+const smokeMats = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  for (let i = 0; i < 26; i++) {
+    const a = hash(i, 3) * 6.28, d = Math.sqrt(hash(i, 5)) * 30, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, r = 16 + hash(i, 8) * 16, k = Math.round(232 - (y - 34) * 0.95);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${k},${k - 3},${k - 7},.5)`); gr.addColorStop(1, `rgba(${k},${k - 3},${k - 7},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  }
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+  return Array.from({ length: SMOKE_N }, (_, i) => new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, rotation: i * 2.4 }));
+})();
+const smokes = [];
+function addSmoke(g, y, size, wind = 0.6) {
+  const ps = smokeMats.map((m) => { const s = new THREE.Sprite(m); g.add(s); return s; });
+  smokes.push({ g, y, size, wx: Math.cos(wind), wz: Math.sin(wind), ps });
+}
+anims.push((t) => {
+  updateCones(t);
+  const f = (i) => (t * 0.07 + i / SMOKE_N) % 1;
+  smokeMats.forEach((m, i) => { const q = f(i); m.opacity = 0.8 * smooth(0, 0.12, q) * (1 - smooth(0.4, 1, q)); m.rotation = i * 2.4 + q * 0.7; });
+  for (const s of smokes) {
+    if (!globeView && s.g.position.distanceToSquared(player.position) > 160 * 160) continue;   // 안개 너머 먼 화산은 쉬어요
+    s.ps.forEach((p, i) => { const q = f(i), w = q * q * 1.5 + Math.sin(i * 2.7 + q * 3) * 0.16 * q; p.position.set(s.wx * w * s.size, s.y + q * 3 * s.size, s.wz * w * s.size); p.scale.setScalar((0.5 + q * 1.9) * s.size); });
+  }
+});
 const geoTags = [];
-// 활화산: 분화구의 용암 호수와 비탈을 흘러내리는 용암, 피어오르는 연기
-const lavaMat = new THREE.MeshStandardMaterial({ color: '#ff5a1f', emissive: '#ff3d00', emissiveIntensity: 1.3, roughness: 0.6, flatShading: true });
-const smokeMat = new THREE.MeshStandardMaterial({ color: '#b9b3ad', flatShading: true, roughness: 1, transparent: true, opacity: 0.75 });
-anims.push((t) => { lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 3) * 0.35; });
 for (const v of GEO_VOLCANOES) {
-  if (v.hw) continue;   // 하와이의 순상 화산은 섬 모형이 그려요
-  const g = new THREE.Group();
-  const rT = 0.42, rB = 1.7;
-  // 밑면 둘레의 그려진 땅 높이를 재서, 가장 낮은 곳에 밑동을 묻고 가운데 땅보다 충분히 높게 솟게 해요(떠 보이지 않게)
-  const vd = llDir(v.lat, v.lon, new THREE.Vector3()), ax = new THREE.Vector3(0, 1, 0).addScaledVector(vd, -vd.y);
-  if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0); ax.normalize(); const az = new THREE.Vector3().crossVectors(vd, ax);
-  const hc = meshH(v.lat, v.lon); let hmin = hc;
-  for (const rr of [0.6, 1.2, 1.9]) for (let k = 0; k < 12; k++) {
-    const an = (k / 12) * Math.PI * 2, q = vd.clone().addScaledVector(ax, (Math.cos(an) * rr) / R).addScaledVector(az, (Math.sin(an) * rr) / R).normalize();
-    hmin = Math.min(hmin, meshH(dirLat(q), dirLon(q)));
-  }
-  const baseY = Math.max(-0.8, hmin - 0.15), H = Math.max(2.4, hc - baseY + 1.6);
-  part(g, G.cyl(rT, rB, H, 9), '#5b4a44', 0, H / 2, 0);
-  part(g, G.cyl(rT * 0.95, rT * 0.95, 0.06, 9), '#3a2f2c', 0, H + 0.01, 0);
-  const pool = new THREE.Mesh(G.cyl(rT * 0.75, rT * 0.75, 0.08, 9), lavaMat); pool.position.y = H + 0.02; g.add(pool);
-  for (let k = 0; k < 4; k++) {
-    const a0 = k * 1.65 + hash(v.lat * 10, k) * 0.6, pts = [];
-    for (let i = 0; i <= 10; i++) {
-      const u = i / 10, a = a0 + Math.sin(u * 5 + k) * 0.12 * u, r = rT + (rB - rT) * u * (0.55 + 0.35 * hash(k, v.lon * 10));
-      pts.push(new THREE.Vector3(Math.cos(a) * (r + 0.07), H * (1 - u * (0.55 + 0.35 * hash(k, v.lon * 10))) + 0.02, Math.sin(a) * (r + 0.07)));
-    }
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.07 + 0.03 * (k % 2), 5), lavaMat); g.add(tube);
-  }
-  const puffs = [];
-  for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(G.ball(0.28, 1), smokeMat); g.add(s); puffs.push(s); }
-  anims.push((t) => puffs.forEach((s, i) => { const f = (t * 0.25 + i / 4) % 1; s.position.set(Math.sin(i * 2 + t * 0.3) * 0.2 * f, H + 0.2 + f * 2.4, f * 0.5); s.scale.setScalar(0.6 + f * 1.6); }));
-  g.position.copy(vd).multiplyScalar(R + baseY);
-  g.quaternion.setFromUnitVectors(UP, vd).multiply(new THREE.Quaternion().setFromAxisAngle(UP, hash(v.lat, v.lon) * 6.28)); scene.add(g);
-  const tag = makeTag(`🌋 ${v.name}`, '#ffe6d6', '#8a3a1c'); tag.position.y = H + 3.4; g.add(tag); geoTags.push(tag);
+  if (v.hw) continue;
+  const g = new THREE.Group(), d = llDir(v.lat, v.lon, new THREE.Vector3());
+  g.position.copy(d).multiplyScalar(R + v.top); g.quaternion.setFromUnitVectors(UP, d); scene.add(g);
+  addSmoke(g, -0.1, 1, hash(v.lat, v.lon) * 6.28);
+  const tag = makeTag(`🌋 ${v.name}`, '#ffe6d6', '#8a3a1c'); tag.position.y = 3.4; g.add(tag); geoTags.push(tag);
 }
 // 하와이: 킬라우에아 칼데라의 용암 호수와 바다로 흘러드는 용암, 이름표
 (function () {
   const U = (la, lo) => { const [a, b] = hwMove(la, lo), d = llDir(a, b, new THREE.Vector3()); return { d, h: meshH(a, b) }; };
   const stand = (la, lo, dy = 0) => { const { d, h } = U(la, lo), g = new THREE.Group(); g.position.copy(d).multiplyScalar(R + h + dy); g.quaternion.setFromUnitVectors(UP, d); scene.add(g); return g; };
   const label = (la, lo, text, y = 1.5, bg, ink) => { const g = stand(la, lo), t = makeTag(text, bg, ink); t.position.y = y; t.scale.multiplyScalar(0.8); g.add(t); geoTags.push(t); return g; };
-  const lake = stand(19.406, -155.283, 0.02); lake.add(new THREE.Mesh(G.cyl(0.17, 0.17, 0.05, 11), lavaMat));
-  const puffs = []; for (let i = 0; i < 4; i++) { const s = new THREE.Mesh(G.ball(0.12, 1), smokeMat); lake.add(s); puffs.push(s); }
-  anims.push((t) => puffs.forEach((s, i) => { const f = (t * 0.2 + i / 4) % 1; s.position.set(-0.5 * f + Math.sin(i * 2) * 0.05, 0.1 + f * 1.1, 0.25 * f); s.scale.setScalar(0.5 + f * 1.5); }));   // 연기는 무역풍을 따라 남서쪽으로
+  const lake = stand(19.406, -155.283, 0.02); { const pg = new THREE.CircleGeometry(0.2, 24); pg.rotateX(-Math.PI / 2); pg.translate(0, 0.02, 0); const pp = pg.attributes.position, aq = []; for (let i = 0; i < pp.count; i++) aq.push(pp.getX(i), pp.getZ(i), 1); pg.setAttribute('aQ', new THREE.Float32BufferAttribute(aq, 3)); lake.add(new THREE.Mesh(pg, lavaFlatMat)); }
+  addSmoke(lake, 0.1, 0.42, Math.PI * 1.15);   // 연기는 무역풍을 따라 남서쪽으로
   // 땅 면에 붙여 흐르는 용암 줄기(칼데라 남동쪽 비탈 → 바다)
-  const line = [[19.385, -155.262], [19.36, -155.225], [19.345, -155.18], [19.325, -155.13], [19.30, -155.10], [19.285, -155.075]], pos = [], P3 = [];
+  const aQ = [], line = [[19.385, -155.262], [19.36, -155.225], [19.345, -155.18], [19.325, -155.13], [19.30, -155.10], [19.285, -155.075]], pos = [], P3 = [];
   for (let i = 0; i < line.length - 1; i++) for (let q = 0; q < 14; q++) { const f = q / 14, s = Math.sin((i + f) * 4) * 0.006; P3.push([line[i][0] + (line[i + 1][0] - line[i][0]) * f + s, line[i][1] + (line[i + 1][1] - line[i][1]) * f + s]); }
-  const edge = (p, q, s) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, w = 0.0075 * s, { d, h } = U(p[0] - ((q[1] - p[1]) / L) * w, p[1] + ((q[0] - p[0]) / L) * w); return d.multiplyScalar(R + Math.max(0.02, h) + 0.02); };
-  for (let i = 0; i < P3.length - 2; i++) { const a = edge(P3[i], P3[i + 1], 1), b = edge(P3[i], P3[i + 1], -1), c = edge(P3[i + 1], P3[i + 2], 1), d = edge(P3[i + 1], P3[i + 2], -1); for (const v of [a, b, c, c, b, d]) pos.push(v.x, v.y, v.z); }
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.computeVertexNormals();
-  const lm = lavaMat.clone(); lm.side = THREE.DoubleSide; lm.polygonOffset = true; lm.polygonOffsetFactor = -3; lm.polygonOffsetUnits = -3; scene.add(new THREE.Mesh(lg, lm));
-  anims.push(() => { lm.emissiveIntensity = lavaMat.emissiveIntensity; hwSnow.visible = SEA.m >= 11 || SEA.m < 3; });
+  const edge = (p, q, s) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, at = (w) => U(p[0] - ((q[1] - p[1]) / L) * w, p[1] + ((q[0] - p[0]) / L) * w), { d, h } = at(0.014 * s); return d.multiplyScalar(R + Math.max(0.02, h, at(0.007 * s).h, at(0).h - 0.01) + 0.05); };
+  for (let i = 0; i < P3.length - 2; i++) { const a = edge(P3[i], P3[i + 1], 1), b = edge(P3[i], P3[i + 1], -1), c = edge(P3[i + 1], P3[i + 2], 1), d = edge(P3[i + 1], P3[i + 2], -1); for (const v of [a, b, c, c, b, d]) pos.push(v.x, v.y, v.z); const s0 = i * 0.05, s1 = s0 + 0.05; aQ.push(s0, 1, 0, s0, -1, 0, s1, 1, 0, s1, 1, 0, s0, -1, 0, s1, -1, 0); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lg.setAttribute('aQ', new THREE.Float32BufferAttribute(aQ, 3)); lg.computeVertexNormals();
+  scene.add(new THREE.Mesh(lg, lavaFlatMat));
+  anims.push(() => { hwSnow.visible = SEA.m >= 11 || SEA.m < 3; });
   label(19.406, -155.283, '킬라우에아 화산', 1.7, '#ffe6d6', '#8a3a1c'); label(19.475, -155.608, '마우나로아산 4,169m', 1.1, '#ffe6d6', '#8a3a1c');
 })();
 // 최고봉: 정상(둘레에서 가장 높은 곳)에 깃발을 꽂아요
@@ -1861,7 +2056,7 @@ for (const pk of GEO_PEAKS) {
   const flag = new THREE.Mesh(fg, flagMat); flag.position.set(0.03, 1.42, 0); flag.castShadow = true; g.add(flag);
   const base = fg.attributes.position.array.slice();
   anims.push((t) => { const p = fg.attributes.position; for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 7 - t * 7 + pk.lon) * 0.09 * x); } p.needsUpdate = true; });
-  g.scale.setScalar(pk.hw ? 0.6 : jejuNear(pk.lat, pk.lon) ? 0.8 : 1.25);   // 한라산은 섬이 작아서 깃발도 작게
+  g.scale.setScalar(pk.hw || pk.cone === 'baekdu' ? 0.6 : pk.cone || jejuNear(pk.lat, pk.lon) ? 0.8 : 1.25);   // 한라산은 섬이 작아서, 백두산·후지산은 산 모양이 잘 보이게 깃발도 작게
   // 그려진 산꼭대기 면에 딱 붙여 세워요(조금 파묻어 떠 보이지 않게)
   const fd = llDir(bl, bo, new THREE.Vector3());
   g.position.copy(fd).multiplyScalar(R + best - 0.12); g.quaternion.setFromUnitVectors(UP, fd); scene.add(g);
@@ -3763,9 +3958,9 @@ function terrainLabel(lat, lon, code, m) {
   return relief > 900 ? '아주 높은 산(고산 지대)' : '세계의 지붕 같은 고원';
 }
 function updateHere() {
-  const lat = dirLat(P), lon = dirLon(P), ci = cell(lat, lon);
+  const lat = dirLat(P), lon = dirLon(P), ci = landCell(lat, lon);
   const apG = flight ? null : apAt(P);
-  const code = climateAt(lat, lon) || (apG ? apClimate(apG.userData.ap) : '');
+  const code = climateAt(lat, lon) || climateOfCell(ci, lat) || (apG ? apClimate(apG.userData.ap) : '');
   const onWater = !apG && (mode === 'boat' || (!!flight && hDir(P) < 0));
   here.lat = lat; here.lon = lon; here.onWater = onWater;
   here.code = onWater ? '' : code;
@@ -4435,7 +4630,7 @@ const animals = createAnimals({
   // 걸어 다닐 수 있는 땅: 바다·해협·호수·강·랜드마크 마당·공항은 빼요
   landOK(d) {
     const la = dirLat(d), lo = dirLon(d);
-    return KC[cell(la, lo)] > 0 && meshH(la, lo) > 0.05 && hDir(d) > 0.02 && !straitAt(la, lo, 0.05) && !lakeAt(la, lo) && !riverNear(la, lo, 0.05) && !lmNear(la, lo) && !apAt(d);
+    return KC[cell(la, lo)] > 0 && meshH(la, lo) > 0.05 && hDir(d) > 0.02 && !straitAt(la, lo, 0.05) && !lakeAt(la, lo) && !riverNear(la, lo, 0.05) && !lmNear(la, lo) && !coneBare(la, lo) && !apAt(d);
   },
   seaOK: (d) => hDir(d) < -0.4 && !straitAt(dirLat(d), dirLon(d), 0.3) && !apAt(d),
   nearSea(lat, lon) {   // 바닷가(약 1.2° 안에 바다)인지: 바다표범·북극곰은 바닷가에만
