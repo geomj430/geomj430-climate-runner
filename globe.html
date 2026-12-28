@@ -3178,6 +3178,56 @@ const VEG = {
     geo.setAttribute('aSea', new THREE.BufferAttribute(a, 1));
   }
 }
+// ---- 봄꽃: 온대 기후에서 계절 이름이 '봄'인 달(북반구 3~5월, 남반구 9~11월)에만 넓은잎나무·올리브 자리에 꽃이 피어요
+// 꽃 나무 모양 = 원래 나무 + 꽃송이(aSea 4). 꽃송이는 봄이 아닐 때 잎 속으로 오므라들어 보이지 않아요
+const BLOOM_TYPES = {};
+{
+  // [가운데 x, y, z, 반지름]인 잎 덩어리 겉면에 꽃송이를 고르게 흩어 놓아요
+  const bloomTree = (name, balls, center) => {
+    const puffs = [];
+    for (const [bx, by, bz, r, n, s] of balls) for (let i = 0; i < n; i++) {
+      const y = 0.95 - 1.45 * (i + 0.5) / n, h = Math.sqrt(1 - y * y), a = i * 2.39996;
+      puffs.push(colored(T(new THREE.OctahedronGeometry(s * (0.8 + 0.4 * hash(i, n)), 0), bx + Math.cos(a) * h * r, by + y * r, bz + Math.sin(a) * h * r, 1, 0.8, 1, a, i), i % 3 ? '#ffffff' : '#e2e2e2'));
+    }
+    const base = TREE_TYPES[name], geo = merge([base, ...puffs]), n = geo.attributes.position.count, sea = new Float32Array(n).fill(4);
+    sea.set(base.attributes.aSea.array); geo.setAttribute('aSea', new THREE.BufferAttribute(sea, 1));
+    BLOOM_TYPES[name] = { geo, center: new THREE.Vector3(...center) };
+  };
+  bloomTree('decid', [[0, 0.76, 0, 0.33, 15, 0.13], [-0.18, 0.98, 0.1, 0.21, 7, 0.1]], [0, 0.78, 0]);
+  bloomTree('olive', [[0, 0.46, 0, 0.27, 14, 0.075]], [0, 0.46, 0]);
+}
+// 지역마다 봄에 꽃 피는 대표 나무: c 꽃 색, w 비율, mix 꽃이 잎을 덮는 정도, at 한창때(봄이 시작된 뒤 몇 달째, 없으면 위도로 정함)
+const BLOOMS = {
+  easia: [{ c: '#ffc4d6', w: 5, mix: 0.9 }, { c: '#fff1f1', w: 3, mix: 0.9 }, { c: '#f28fb5', w: 2, mix: 0.85 }],   // 벚나무, 목련·배나무, 복사나무
+  sasia: [{ c: '#e887c4', w: 6, mix: 0.8, at: 0.9 }, { c: '#ff4d4a', w: 3, mix: 0.45, at: 0.9 }],                    // 카츠나르(자주꽃나무), 팔라시(붉은 꽃. 주황으로 칠하면 가을 단풍처럼 보여요)
+  europe: [{ c: '#fff6f0', w: 6, mix: 0.88 }, { c: '#ffd3de', w: 4, mix: 0.88 }],                                   // 산사나무·벚나무, 사과나무
+  namerica: [{ c: '#e58cc0', w: 4, mix: 0.85 }, { c: '#fff4ee', w: 4, mix: 0.88 }, { c: '#ffcbd9', w: 2, mix: 0.88 }], // 박태기나무류(레드버드), 꽃산딸나무, 벚나무
+  med: [{ c: '#f6efc9', w: 6, mix: 0.25, at: 1.9 }, { c: '#e689bb', w: 4, mix: 0.85, at: 1.1 }],                     // 올리브(늦봄의 작은 크림색 꽃), 유다박태기나무
+  aus: [{ c: '#ffd23c', w: 8, mix: 0.6, at: 1.0 }, { c: '#fff0d8', w: 2, mix: 0.4, at: 1.8 }],                       // 황금아카시아(와틀), 유칼립투스
+  nz: [{ c: '#ffcf3a', w: 7, mix: 0.65, at: 1.1 }, { c: '#fffaf0', w: 3, mix: 0.6, at: 1.8 }],                       // 코와이, 흰 꽃 나무
+  samerica: [{ c: '#a98be8', w: 6, mix: 0.85, at: 1.8 }, { c: '#ffd447', w: 2, mix: 0.8, at: 0.8 }, { c: '#ee8fc0', w: 2, mix: 0.8, at: 0.8 }], // 자카란다, 노랑·분홍 이페
+  chile: [{ c: '#ffcf4a', w: 7, mix: 0.6, at: 1.0 }, { c: '#fff4dc', w: 3, mix: 0.4, at: 1.8 }],                     // 에스피노(아카시아), 흰 꽃 나무
+  safrica: [{ c: '#a98be8', w: 6, mix: 0.85, at: 1.8 }, { c: '#f3a6c6', w: 4, mix: 0.6, at: 1.5 }]                   // 자카란다(남아메리카에서 들여옴), 케이프밤나무
+};
+function bloomZone(lat, lon, id) {
+  if (lat < 0) return lon < -30 ? (id === 'Cs' || lon < -71 ? 'chile' : 'samerica') : lon < 60 ? 'safrica' : lon < 160 ? 'aus' : 'nz';
+  if (lon < -30) return id === 'Cs' && lat < 42 ? 'med' : 'namerica';
+  if (id === 'Cs') return 'med';
+  return lon < 60 ? 'europe' : lon < 92 ? 'sasia' : 'easia';
+}
+// 나무 하나의 봄꽃: 온대가 아니거나 '봄'이 없는 곳(열대의 우기·건기, 늘 봄)이면 null. from~to = 봄이 시작된 뒤 몇 달째에 피어 있는지(0~3)
+function bloomOf(lat, lon, type) {
+  if (!BLOOM_TYPES[type]) return null;
+  const id = climateAt(lat, lon); if (id[0] !== 'C' || !fourSeasons(lat, id)) return null;
+  const h = (k) => hash(lat * 1e3 + k * 17.3, lon * 1e3 - k * 9.1);
+  if (h(1) > 0.88) return null;                                        // 꽃이 눈에 띄지 않는 나무도 섞여 있어요
+  const list = BLOOMS[bloomZone(lat, lon, id)]; let pick = h(2) * list.reduce((a, b) => a + b.w, 0), sp = list[0];
+  for (const b of list) if ((pick -= b.w) <= 0) { sp = b; break; }
+  // 꽃 소식은 따뜻한 저위도에서 고위도로 올라가요. 나무마다 피는 때가 조금씩 달라 봄 석 달 내내 어딘가엔 꽃이 있어요
+  const front = sp.at ?? 0.7 + 1.4 * smooth(22, 56, Math.abs(lat));
+  const mid = h(3) < 0.35 ? 0.3 + 2.4 * h(4) : clamp(front + (h(4) - 0.5) * 1.4, 0.3, 2.7);
+  return { c: new THREE.Color(sp.c), mix: sp.mix, from: Math.max(0, mid - 0.9), to: Math.min(3, mid + 0.9) };
+}
 for (const a of 'swf') for (const b of 'abcd') VEG['D' + a + b] = b === 'a' || b === 'b' ? [['decid', 0.22], ['conifer', 0.5]] : [['conifer', 0.4], ['snowcon', 0.35]];
 function addTrees() {
   const N = LOW ? 130000 : 260000;
@@ -3202,15 +3252,16 @@ function addTrees() {
     if (type === 'cactus' && lon > -30) type = 'rock';
     // 30° 조각으로 나누면 화면 밖의 나무를 통째로 건너뛸 수 있어요
     const chunk = Math.min(5, Math.floor((lat + 90) / 30)) * 12 + Math.min(11, Math.floor((lon + 180) / 30));
-    (lists[type + '|' + chunk] ||= []).push([v.x, v.y, v.z, rnd(), 0.75 + rnd() * 0.6]);
+    const bl = bloomOf(lat, lon, type);
+    (lists[type + '|' + chunk + (bl ? '|봄꽃' : '')] ||= []).push([v.x, v.y, v.z, rnd(), 0.75 + rnd() * 0.6, bl]);
   }
   for (const [type, lat, lon, s] of hawaiiTrees()) { llDir(lat, lon, v); (lists[type + '|hw'] ||= []).push([v.x, v.y, v.z, hash(lat * 1e4, lon * 1e4), s]); }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), sc = new THREE.Vector3();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
   // 카메라와 캐릭터 사이를 가리는 나무는 잠깐 숨겨요
-  mat.onBeforeCompile = (sh) => {
+  const patch = (sh) => {
     Object.assign(sh.uniforms, treeU, seaU);
-    sh.vertexShader = 'uniform vec3 uCam; uniform vec3 uPly; varying float vHide; attribute float aSea; varying vec4 vSea;\n' + SEA_GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = 'uniform vec3 uCam; uniform vec3 uPly; varying float vHide; attribute float aSea; varying vec4 vSea;\n#ifdef BLOOM\nuniform vec3 uBlC; attribute vec4 aBl; attribute vec2 aBlT; varying vec4 vBl;\n#endif\n' + SEA_GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 org = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
       vec3 sg = uPly - uCam; float tt = clamp(dot(org - uCam, sg) / max(dot(sg, sg), 1e-4), 0.0, 1.0);
       float dd = length(org - (uCam + sg * tt));
@@ -3224,16 +3275,42 @@ function addTrees() {
         vSea.x = st.x * smoothstep(.3, .8, up) * .9;
         if (aSea < 1.5) { vSea.z = smoothstep(0., .25, st.z) * .9; vSea.w = smoothstep(0., .2, st.w) * .85 * (1. - st.x * .5); }
         else if (aSea < 2.5) vSea.y = st.y * .9;
-      }`);
-    sh.fragmentShader = 'varying float vHide; varying vec4 vSea;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (vHide > 0.5) discard;').replace('#include <color_fragment>', `#include <color_fragment>
+        #ifdef BLOOM
+          // 봄꽃: t = 이곳의 봄이 시작된 뒤 몇 달째인지. 눈이 쌓여 있으면 피지 않아요
+          float t = mod(uMon - (od.y < 0. ? 8. : 2.), 12.);
+          float bl = smoothstep(aBlT.x, aBlT.x + .25, t) * (1. - smoothstep(aBlT.y - .25, aBlT.y, t)) * (1. - smoothstep(.15, .6, st.x));
+          vBl = vec4(aBl.rgb, aBl.a * bl);
+          if (aSea > 3.5) { transformed = mix(uBlC, transformed, bl); vBl = vec4(aBl.rgb * color.r, 1.); }
+        #endif
+      }
+      #ifdef BLOOM
+      else vBl = vec4(0.);
+      #endif`);
+    sh.fragmentShader = 'varying float vHide; varying vec4 vSea;\n#ifdef BLOOM\nvarying vec4 vBl;\n#endif\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (vHide > 0.5) discard;').replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55, .40, .17), vSea.y);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.75, .20, .03), vSea.z);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24, .17, .10), vSea.w * (1. - vSea.z));
+      #ifdef BLOOM
+      diffuseColor.rgb = mix(diffuseColor.rgb, vBl.rgb, vBl.a);
+      #endif
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.90, .94, .98), vSea.x);`);
   };
+  mat.onBeforeCompile = patch;
+  const bloomMat = {};
+  for (const type in BLOOM_TYPES) {
+    const m = bloomMat[type] = mat.clone(); m.defines = { ...m.defines, BLOOM: 1 };
+    m.onBeforeCompile = (sh) => { patch(sh); sh.uniforms.uBlC = { value: BLOOM_TYPES[type].center }; };
+  }
   for (const key in lists) {
-    const L = lists[key], type = key.split('|')[0];
-    const im = new THREE.InstancedMesh(TREE_TYPES[type], mat, L.length);
+    const L = lists[key], [type, , flower] = key.split('|');
+    let geo = TREE_TYPES[type];
+    if (flower) {   // 모양은 함께 쓰고, 꽃 색·피는 때만 나무마다 달라요
+      const src = BLOOM_TYPES[type].geo, col = new Float32Array(L.length * 4), tm = new Float32Array(L.length * 2);
+      geo = new THREE.BufferGeometry(); for (const a in src.attributes) geo.setAttribute(a, src.attributes[a]);
+      L.forEach(([, , , , , b], i) => { col.set([b.c.r, b.c.g, b.c.b, b.mix], i * 4); tm.set([b.from, b.to], i * 2); });
+      geo.setAttribute('aBl', new THREE.InstancedBufferAttribute(col, 4)); geo.setAttribute('aBlT', new THREE.InstancedBufferAttribute(tm, 2));
+    }
+    const im = new THREE.InstancedMesh(geo, flower ? bloomMat[type] : mat, L.length);
     L.forEach((it, i) => {
       d.set(it[0], it[1], it[2]);
       const h = meshH(dirLat(d), dirLon(d));   // 화면에 그려진 땅 면 높이에 맞춰 심어요(떠 보이지 않게)
@@ -5714,15 +5791,16 @@ const hemiSeason = (north, m = SEA.m) => MON_SEASON[north ? monIdx(m) : (monIdx(
 const ASIA_MONSOON = (lat, lon) => lat > 0 && lat < 45 && lon > 60 && lon < 150;
 // 이곳의 계절 이름: 열대 몬순·사바나와 회귀선 안쪽의 건기 있는 기후는 우기·건기(실제 월 강수량), 그 밖은 봄·여름·가을·겨울로 불러요
 function localSeason(lat, lon, code) {
-  const al = Math.abs(lat), wd = () => (isWet(lat, lon, monIdx()) ? '우기' : '건기');
+  if (fourSeasons(lat, code)) return hemiSeason(lat >= 0);
   if (code === 'Af') return '늘 여름';
-  if (code === 'Am' || code === 'Aw') return wd();
-  if (al < 23.44) {
-    if (code === 'Cw' || code === 'BS') return wd();
-    if (code === 'H') return '늘 봄';                                         // 열대의 높은 산지: 1년 내내 봄처럼 선선해요
-    if (al < 15) return code === 'Cfb' || code === 'Cs' ? '늘 봄' : '늘 여름';   // 적도 가까이는 기온의 계절 차이가 거의 없어요
-  }
-  return hemiSeason(lat >= 0);
+  if (code === 'Am' || code === 'Aw' || code === 'Cw' || code === 'BS') return isWet(lat, lon, monIdx()) ? '우기' : '건기';
+  return code === 'H' || code === 'Cfb' || code === 'Cs' ? '늘 봄' : '늘 여름';   // 열대의 높은 산지는 1년 내내 봄처럼 선선하고, 적도 가까이는 기온의 계절 차이가 거의 없어요
+}
+// 봄·여름·가을·겨울로 부르는 곳인지(계절 이름과 봄꽃이 함께 써요). 열대 기후, 회귀선 안쪽의 건기 있는 기후·고산, 적도 가까이는 아니에요
+function fourSeasons(lat, code) {
+  if (code === 'Af' || code === 'Am' || code === 'Aw') return false;
+  const al = Math.abs(lat);
+  return al >= 15 && (al >= 23.44 || (code !== 'Cw' && code !== 'BS' && code !== 'H'));
 }
 // 빛: 한낮 해 높이에 따라 햇빛 각도·밝기·색이 바뀌고, 극야에는 어스름한 푸른빛이 돼요
 const SUN_DAY = new THREE.Color(0xfff2de), SUN_LOW = new THREE.Color(0xffcf98), SUN_NIGHT = new THREE.Color(0x9fb3ff);
