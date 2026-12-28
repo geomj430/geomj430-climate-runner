@@ -32,6 +32,16 @@ function createAnimals(D) {
     const k = kit(); fill(k, b); if (k.n()) b.add(k.mesh());
     return g;
   }
+  // 길을 따라 굵기가 바뀌는 하나로 이어진 관(꼬리처럼 마디 없이 매끈하게). pts: 길 위의 점, rad(u): 0~1 위치의 반지름
+  function fluff(pts, rad, seg = 14, side = 7) {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p)));
+    const g = new THREE.TubeGeometry(curve, seg, 1, side, false), P = g.attributes.position, c = new V3(), v = new V3();
+    for (let i = 0; i <= seg; i++) {
+      curve.getPointAt(i / seg, c); const r = rad(i / seg);
+      for (let j = 0; j <= side; j++) { const n = i * (side + 1) + j; v.fromBufferAttribute(P, n).sub(c).multiplyScalar(r).add(c); P.setXYZ(n, v.x, v.y, v.z); }
+    }
+    g.computeVertexNormals(); return g;
+  }
   // 반짝이는 눈(검은 눈동자 + 흰 빛 점): 귀여움의 핵심
   function eyes(k, x, y, z, r, col = EYE) {
     for (const s of [-1, 1]) {
@@ -210,6 +220,44 @@ function createAnimals(D) {
     eyes(k, 0.08, 0.47, 0.06, 0.02);
     for (const s of [-1, 1]) joint(b, s < 0 ? 'wingR' : 'wingL', s * 0.1, 0.34, 0, (w) => w.e(K, s * 0.01, -0.05, -0.02, 0.025, 0.1, 0.1, -0.2));
     for (const s of [-1, 1]) leg(b, s < 0 ? 'lBR' : 'lBL', s * 0.045, 0.18, 0, 0.012, '#6c88b0', null, (kk, y) => kk.a(G.box(0.03, 0.01, 0.06), '#6c88b0', 0, -y + 0.005, 0.02));
+  });
+  // 까치(한국): 검은 머리·등·가슴, 흰 배와 어깨 무늬, 푸른빛 도는 날개, 몸보다 긴 꼬리. 깡충깡충 뛰어다녀요
+  B.magpie = () => root((k, b) => {
+    const K = '#1c1d24', W = '#f7f7f3', Bl = '#2c5683', Tl = '#2a6670';
+    k.e(K, 0, 0.21, 0, 0.085, 0.085, 0.13, 0.25).e(W, 0, 0.185, -0.01, 0.088, 0.065, 0.1, 0.25);
+    k.e(K, 0, 0.255, 0.08, 0.06, 0.06, 0.055);
+    k.e(K, 0, 0.32, 0.1, 0.065, 0.062, 0.068);
+    k.a(G.cone(0.018, 0.075, 5), K, 0, 0.315, 0.185, 1, 1, 1, 0, Math.PI / 2 + 0.1);
+    eyes(k, 0.045, 0.335, 0.145, 0.016);
+    blush(k, 0.05, 0.305, 0.135, 0.025);
+    for (const s of [-1, 1]) joint(b, s < 0 ? 'wingR' : 'wingL', s * 0.075, 0.24, 0.0, (w) => {
+      w.e(Bl, s * 0.012, -0.02, -0.04, 0.022, 0.06, 0.11, -0.3);
+      w.e(W, s * 0.018, 0.0, 0.01, 0.016, 0.035, 0.05, -0.3);   // 어깨의 흰 무늬
+      w.e('#3a6fa0', s * 0.01, -0.04, -0.12, 0.016, 0.03, 0.05, -0.3);
+    });
+    joint(b, 'tail', 0, 0.19, -0.11, (t) => { t.e(Tl, 0, 0.03, -0.17, 0.035, 0.012, 0.18, 0.18); t.e('#24525a', 0, 0.06, -0.31, 0.03, 0.01, 0.06, 0.18); });
+    for (const s of [-1, 1]) leg(b, s < 0 ? 'lBR' : 'lBL', s * 0.035, 0.12, 0.01, 0.01, K, null, (kk, y) => kk.a(G.box(0.03, 0.008, 0.05), K, 0, -y + 0.004, 0.015));
+  });
+  // 붉은다람쥐(유럽): 적갈색 털, 크림색 배, 귀 끝의 털 뭉치, 몸만 한 복슬 꼬리를 등 위로 말아 올려요
+  B.squirrel = () => root((k, b) => {
+    const C = '#c65a26', D2 = '#a8461a', Cr = '#f6e4c8';
+    k.e(C, 0, 0.13, 0, 0.065, 0.075, 0.095, 0.55).e(Cr, 0, 0.13, 0.04, 0.045, 0.06, 0.05, 0.55);
+    for (const s of [-1, 1]) k.e(C, s * 0.045, 0.085, -0.03, 0.035, 0.045, 0.055);   // 뒷다리 허벅지
+    joint(b, 'neck', 0, 0.2, 0.06, (n) => {
+      n.e(C, 0, 0.03, 0.02, 0.06, 0.058, 0.06).e(Cr, 0, 0.005, 0.06, 0.035, 0.03, 0.03).e(PINK, 0, 0.02, 0.08, 0.012, 0.01, 0.008);
+      for (const s of [-1, 1]) {
+        const a = -s * 0.25, d = 0.03;   // 귀 끝 털 뭉치: 귀 끝을 감싸며 위로 이어져 솟아요(귀와 같은 축)
+        n.a(G.cone(0.02, 0.065, 6), C, s * 0.035, 0.09, 0.0, 1, 1, 0.6, 0, 0, a);
+        n.a(G.cone(0.0115, 0.06, 6), D2, s * 0.035 - Math.sin(a) * d, 0.09 + Math.cos(a) * d, 0.0, 1, 1, 0.6, 0, 0, a);
+      }
+      eyes(n, 0.035, 0.04, 0.05, 0.015);
+      blush(n, 0.04, 0.01, 0.05, 0.02);
+    });
+    for (const s of [-1, 1]) joint(b, s < 0 ? 'wingR' : 'wingL', s * 0.03, 0.15, 0.07, (w) => w.e(C, 0, -0.035, 0.02, 0.014, 0.035, 0.016, 0.4));
+    // 꼬리: 마디 없이 하나로 이어진 굵은 털 관. 엉덩이에서 뒤로 뻗었다가 등 위로 솟아 끝이 앞으로 살짝 말려요
+    joint(b, 'tail', 0, 0.08, -0.07, (t) => t.a(fluff([[0, 0, 0.01], [0, 0.02, -0.06], [0, 0.08, -0.115], [0, 0.16, -0.12], [0, 0.225, -0.085], [0, 0.255, -0.03], [0, 0.245, 0.01]],
+      (u) => (0.024 + 0.046 * Math.sin(Math.min(1, u * 1.7) * Math.PI / 2)) * Math.pow(Math.cos(Math.max(0, u - 0.72) / 0.28 * Math.PI / 2), 0.55), 18), C));   // 끝은 둥글게 오므려 닫아요
+    for (const s of [-1, 1]) leg(b, s < 0 ? 'lBR' : 'lBL', s * 0.045, 0.06, -0.01, 0.014, C, null, (kk, y) => kk.e(C, 0, -y + 0.01, 0.025, 0.018, 0.01, 0.04));
   });
   // 오랑우탄: 주황빛 긴 털, 아주 긴 팔(앞다리로 짚고 걸어요), 넓적한 얼굴
   B.orangutan = () => root((k, b) => {
@@ -450,6 +498,8 @@ function createAnimals(D) {
     toucan: { ko: '큰부리새', gait: 'hop', spd: 1.0, step: 9, amp: 0.3, hop: 0.12, herd: [1, 2], flee: 3.5, graze: 0.3, sc: 1.4 },
     orangutan: { ko: '오랑우탄', gait: 'walk', spd: 0.7, step: 4.5, amp: 0.5, herd: [1, 2], flee: 3.5, graze: 0.3, sc: 1.15 },
     deer: { ko: '사슴', gait: 'walk', spd: 1.4, step: 5.0, amp: 0.45, herd: [2, 3], flee: 5, graze: 1.0, sc: 1.0 },
+    squirrel: { ko: '다람쥐', gait: 'hop', spd: 1.4, step: 9, amp: 0.4, hop: 0.1, herd: [1, 2], flee: 4, graze: 0.4, sc: 1.6 },
+    magpie: { ko: '까치', gait: 'hop', spd: 1.1, step: 10, amp: 0.3, hop: 0.09, herd: [1, 3], flee: 3.5, graze: 0.5, sc: 1.5 },
     stork: { ko: '황새', gait: 'walk', spd: 0.7, step: 6.0, amp: 0.45, herd: [1, 2], flee: 4, graze: 1.0, sc: 1.0 },
     reindeer: { ko: '순록', gait: 'walk', spd: 1.3, step: 4.4, amp: 0.45, herd: [3, 4], flee: 4.5, graze: 1.1, sc: 1.0 },
     moose: { ko: '무스', gait: 'walk', spd: 1.0, step: 3.0, amp: 0.38, herd: [1, 1], flee: 4, graze: 0.9, sc: 1.0 },
@@ -474,7 +524,7 @@ function createAnimals(D) {
   // ------------------------------------------------------------ 어디에 어떤 동물이 사나
   // 기후(14가지)와 대륙으로 정해요. [종류, 모양 변형]
   function habitat(lat, lon, code, cont, country, coast) {
-    const am = cont === 'namerica' || cont === 'samerica';
+    const am = cont === 'namerica' || cont === 'samerica', korea = country === 'South Korea' || country === 'North Korea';
     const pol = coast ? [['seal']] : [];
     switch (code) {
       case 'Af': case 'Am':
@@ -494,23 +544,25 @@ function createAnimals(D) {
         if (cont === 'oceania') return country === 'Australia' ? [['kangaroo']] : [];
         if (cont === 'samerica') return [['llama']];
         if (cont === 'namerica') return [['deer', 'red']];
-        if (cont === 'europe') return [['stork', 'W']];
+        if (cont === 'europe') return [['squirrel']];
         return [];
       case 'Cs': case 'Cfb': case 'Cfa': case 'Cw':
         if (cont === 'asia') {
           if (country === 'Japan') return [['deer', 'sika'], ['stork', 'E']];
+          if (korea) return [['deer', 'water'], ['magpie']];   // 한국은 고라니·까치
           if (lon > 100 && lat > 20) return [['deer', 'water'], ['stork', 'E']];
           if (lon > 68) return [['elephant', 'asia']];
           return [['deer', 'red'], ['stork', 'W']];
         }
-        if (cont === 'europe') return [['deer', 'red'], ['stork', 'W']];
+        if (cont === 'europe') return [['deer', 'red'], ['squirrel']];   // 유럽은 붉은사슴·붉은다람쥐
         if (cont === 'namerica') return [['deer', 'red']];
         if (cont === 'samerica') return lat > -30 ? [['toucan']] : [['llama']];
         if (cont === 'africa') return [['zebra'], ['stork', 'W']];
         if (country === 'Australia') return lon > 140 && code !== 'Cs' ? [['kangaroo'], ['koala']] : [['kangaroo']];
         return [];
       case 'Dw': case 'Df':
-        if (cont === 'asia' && lat < 44 && lon > 115) return [['deer', 'water'], ['stork', 'E']];   // 한반도·중국 동북부: 고라니·황새
+        if (korea) return [['deer', 'water'], ['magpie']];   // 한반도: 고라니·까치
+        if (cont === 'asia' && lat < 44 && lon > 115) return [['deer', 'water'], ['stork', 'E']];   // 중국 동북부: 고라니·황새
         if (cont === 'namerica') return lat > 55 ? [['moose'], ['bear', 'brown'], ['reindeer']] : [['moose'], ['bear', 'brown']];
         return lat > 58 ? [['reindeer'], ['moose'], ['bear', 'brown']] : [['moose'], ['bear', 'brown'], ['deer', 'red']];
       case 'ET':
@@ -706,7 +758,7 @@ function createAnimals(D) {
     }
     if (j.tail && s.gait !== 'hop') j.tail.rotation.z = Math.sin(tick * (s.gait === 'walk' ? 3 : 2) + a.seed) * 0.3;
     if (j.trunk1) { const w = Math.sin(tick * 1.1 + a.seed); j.trunk1.rotation.x = -0.1 + w * 0.12; j.trunk2.rotation.x = -0.15 + w * 0.2; j.trunk3.rotation.x = -0.3 + Math.sin(tick * 1.7 + a.seed) * 0.35; }
-    if (a.key === 'toucan' && j.wingL) { const f = Math.max(0, Math.sin(tick * 0.8 + a.seed) - 0.85) * 8; const fl = Math.sin(tick * 22) * f * 0.6; j.wingL.rotation.z = fl; j.wingR.rotation.z = -fl; }
+    if ((a.key === 'toucan' || a.key === 'magpie') && j.wingL) { const f = Math.max(0, Math.sin(tick * 0.8 + a.seed) - 0.85) * 8; const fl = Math.sin(tick * 22) * f * 0.6; j.wingL.rotation.z = fl; j.wingR.rotation.z = -fl; }
     orient(a, lift);
   }
 
