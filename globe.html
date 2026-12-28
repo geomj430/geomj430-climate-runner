@@ -1254,6 +1254,16 @@ function createAnimals(D) {
     const k = kit(); fill(k, b); if (k.n()) b.add(k.mesh());
     return g;
   }
+  // 길을 따라 굵기가 바뀌는 하나로 이어진 관(꼬리처럼 마디 없이 매끈하게). pts: 길 위의 점, rad(u): 0~1 위치의 반지름
+  function fluff(pts, rad, seg = 14, side = 7) {
+    const curve = new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p)));
+    const g = new THREE.TubeGeometry(curve, seg, 1, side, false), P = g.attributes.position, c = new V3(), v = new V3();
+    for (let i = 0; i <= seg; i++) {
+      curve.getPointAt(i / seg, c); const r = rad(i / seg);
+      for (let j = 0; j <= side; j++) { const n = i * (side + 1) + j; v.fromBufferAttribute(P, n).sub(c).multiplyScalar(r).add(c); P.setXYZ(n, v.x, v.y, v.z); }
+    }
+    g.computeVertexNormals(); return g;
+  }
   // 반짝이는 눈(검은 눈동자 + 흰 빛 점): 귀여움의 핵심
   function eyes(k, x, y, z, r, col = EYE) {
     for (const s of [-1, 1]) {
@@ -1458,18 +1468,17 @@ function createAnimals(D) {
     joint(b, 'neck', 0, 0.2, 0.06, (n) => {
       n.e(C, 0, 0.03, 0.02, 0.06, 0.058, 0.06).e(Cr, 0, 0.005, 0.06, 0.035, 0.03, 0.03).e(PINK, 0, 0.02, 0.08, 0.012, 0.01, 0.008);
       for (const s of [-1, 1]) {
-        n.a(G.cone(0.02, 0.06, 5), C, s * 0.035, 0.09, 0.0, 1, 1, 0.6, 0, 0, -s * 0.25);
-        n.a(G.cone(0.012, 0.05, 4), D2, s * 0.042, 0.135, -0.005, 1, 1, 1, 0, 0, -s * 0.25);   // 귀 끝 털 뭉치
+        const a = -s * 0.25, d = 0.03;   // 귀 끝 털 뭉치: 귀 끝을 감싸며 위로 이어져 솟아요(귀와 같은 축)
+        n.a(G.cone(0.02, 0.065, 6), C, s * 0.035, 0.09, 0.0, 1, 1, 0.6, 0, 0, a);
+        n.a(G.cone(0.0115, 0.06, 6), D2, s * 0.035 - Math.sin(a) * d, 0.09 + Math.cos(a) * d, 0.0, 1, 1, 0.6, 0, 0, a);
       }
       eyes(n, 0.035, 0.04, 0.05, 0.015);
       blush(n, 0.04, 0.01, 0.05, 0.02);
     });
     for (const s of [-1, 1]) joint(b, s < 0 ? 'wingR' : 'wingL', s * 0.03, 0.15, 0.07, (w) => w.e(C, 0, -0.035, 0.02, 0.014, 0.035, 0.016, 0.4));
-    joint(b, 'tail', 0, 0.08, -0.08, (t) => {
-      t.e(C, 0, 0.05, -0.06, 0.045, 0.08, 0.05, -0.6);
-      t.e(C, 0, 0.16, -0.08, 0.05, 0.075, 0.05, 0.1);
-      t.e(D2, 0, 0.23, -0.04, 0.042, 0.045, 0.045, 0.6);
-    });
+    // 꼬리: 마디 없이 하나로 이어진 굵은 털 관. 엉덩이에서 뒤로 뻗었다가 등 위로 솟아 끝이 앞으로 살짝 말려요
+    joint(b, 'tail', 0, 0.08, -0.07, (t) => t.a(fluff([[0, 0, 0.01], [0, 0.02, -0.06], [0, 0.08, -0.115], [0, 0.16, -0.12], [0, 0.225, -0.085], [0, 0.255, -0.03], [0, 0.245, 0.01]],
+      (u) => (0.024 + 0.046 * Math.sin(Math.min(1, u * 1.7) * Math.PI / 2)) * Math.pow(Math.cos(Math.max(0, u - 0.72) / 0.28 * Math.PI / 2), 0.55), 18), C));   // 끝은 둥글게 오므려 닫아요
     for (const s of [-1, 1]) leg(b, s < 0 ? 'lBR' : 'lBL', s * 0.045, 0.06, -0.01, 0.014, C, null, (kk, y) => kk.e(C, 0, -y + 0.01, 0.025, 0.018, 0.01, 0.04));
   });
   // 오랑우탄: 주황빛 긴 털, 아주 긴 팔(앞다리로 짚고 걸어요), 넓적한 얼굴
