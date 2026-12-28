@@ -201,9 +201,6 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .btn.small{font-size:16px;padding:7px 16px;border-bottom-width:4px}
 .subform{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fdf0d5;border-radius:16px;padding:10px 12px}
 .subform label{font:16px var(--display)}
-.nickhint{flex-basis:100%;margin:2px 0 0;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:#fff;border:2px solid #e4573d;color:#b8321c;font:16px var(--display);line-height:1.35}
-.nickhint svg{flex:none;width:20px;height:20px}
-.nickhint b{font-weight:400;background:#ffe08a;padding:0 4px;border-radius:4px;color:#8a2412}
 .subform input{flex:1;min-width:120px;font:16px var(--body);padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink)}
 .subform input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .subform select{font:16px var(--body);padding:8px 10px;border-radius:12px;border:2px solid var(--line);background:#fff;color:var(--ink)}
@@ -319,9 +316,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
       <label for="schoolInput">소속</label>
       <select id="schoolInput" name="school" required><option value="">소속 선택</option></select>
       <label for="nickInput">닉네임</label>
-      <input id="nickInput" name="nickname" maxlength="12" autocomplete="nickname" placeholder="예: 10101 홍길동" aria-describedby="nickHint" required>
+      <input id="nickInput" name="nickname" maxlength="12" autocomplete="nickname" placeholder="예: 10101 홍길동" required>
       <button id="subBtn" class="btn primary small" type="submit">순위표에 올리기</button>
-      <p class="nickhint" id="nickHint"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#e4573d"/><path d="M10 5v6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="10" cy="14.5" r="1.4" fill="#fff"/></svg><span>상품 지급을 위해 닉네임은 <b>학번과 이름</b>을 입력하세요.</span></p>
     </form>
     <p class="submit" id="oSubmit"></p>
     <p class="note">지나온 기후</p>
