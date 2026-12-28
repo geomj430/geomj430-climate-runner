@@ -1261,6 +1261,7 @@ function addTrees() {
     let pick = rnd() * tot, type = spec[0][0];
     for (const sp of spec) { if ((pick -= sp[1]) <= 0) { type = sp[0]; break; } }
     if (type === 'cactus' && lon > -30) type = 'rock';
+    if (code === 'ET' && type === 'snowcon') { rnd(); rnd(); continue; } // 툰드라에는 나무가 자라지 못해요(난수 순서는 그대로 두어 다른 곳의 나무 자리는 바뀌지 않아요)
     if (guideNear(lat, lon)) { rnd(); rnd(); continue; } // 안내 NPC가 가려지지 않게 둘레를 비워요(난수 순서는 그대로 두어 다른 나무 자리는 바뀌지 않아요)
     // 30° 조각으로 나누면 화면 밖의 나무를 통째로 건너뛸 수 있어요
     const chunk = Math.min(5, Math.floor((lat + 90) / 30)) * 12 + Math.min(11, Math.floor((lon + 180) / 30));
