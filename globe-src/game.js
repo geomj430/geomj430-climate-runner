@@ -1154,6 +1154,7 @@ for (const lm of HUMAN_LANDMARKS) {
 // 인문 랜드마크 둘레에는 나무·사구를 두지 않아요
 const lmNear = (lat, lon) => HUMAN_LANDMARKS.some((l) => { const r = l.rr || 0.4; return Math.abs(lat - l.lat) < r && Math.abs(lon - l.lon) * Math.cos(lat * DEG) < r; })
   || AIRPORTS.some((a) => Math.abs(lat - a.lat) < 0.95 && Math.abs(lon - a.lon) * Math.cos(lat * DEG) < 0.95); // 공항 둘레(둔덕 포함)도 비워요
+const guideNear = (lat, lon) => Math.hypot(lat - GUIDE_NPC.lat, (lon - GUIDE_NPC.lon) * Math.cos(lat * DEG)) < 0.62;
 const TRUNK = '#7a5a3c';
 const treeU = { uCam: { value: new THREE.Vector3(0, 0, 1e4) }, uPly: { value: new THREE.Vector3(0, 0, 1e4) } };
 const TREE_TYPES = {
@@ -1260,6 +1261,7 @@ function addTrees() {
     let pick = rnd() * tot, type = spec[0][0];
     for (const sp of spec) { if ((pick -= sp[1]) <= 0) { type = sp[0]; break; } }
     if (type === 'cactus' && lon > -30) type = 'rock';
+    if (guideNear(lat, lon)) { rnd(); rnd(); continue; } // 안내 NPC가 가려지지 않게 둘레를 비워요(난수 순서는 그대로 두어 다른 나무 자리는 바뀌지 않아요)
     // 30° 조각으로 나누면 화면 밖의 나무를 통째로 건너뛸 수 있어요
     const chunk = Math.min(5, Math.floor((lat + 90) / 30)) * 12 + Math.min(11, Math.floor((lon + 180) / 30));
     const bl = bloomOf(lat, lon, type);
@@ -4411,6 +4413,21 @@ const animals = createAnimals({
   place(lat, lon) { const c = CT[cell(lat, lon)], name = c ? COUNTRIES[c - 1] : ''; return { code: climateAt(lat, lon), cont: continentOf(name, lat, lon), country: name }; }
 });
 
+// ---------------------------------------------------------------- 안내 NPC (npc.js)
+const guide = createGuide({
+  THREE, colored, merge, T, G, scene, npc: GUIDE_NPC,
+  place(obj, lat, lon) { const d = placeOnGlobe(obj, lat, lon); obj.position.copy(d).multiplyScalar(R + meshH(lat, lon)); return d; },
+  onTalk: () => sfx.open()
+});
+const GUIDE_GAP = 1.1; // 주인공이 NPC를 뚫고 지나가지 않게 두는 거리
+function pushFromGuide() {
+  if (P.dot(guide.dir) < Math.cos(GUIDE_GAP / R)) return;
+  const away = tmpV.copy(P).addScaledVector(guide.dir, -P.dot(guide.dir));
+  if (away.lengthSq() < 1e-12) away.copy(F).negate();
+  P.copy(guide.dir).multiplyScalar(Math.cos(GUIDE_GAP / R)).addScaledVector(away.normalize(), Math.sin(GUIDE_GAP / R)).normalize();
+  F.addScaledVector(P, -P.dot(F)).normalize();
+}
+
 // ---------------------------------------------------------------- 게임 루프
 const clock = new THREE.Clock();
 let tick = 0, lastHud = 0;
@@ -4449,7 +4466,7 @@ function step(dt) {
   const gRaw = hDir(P), inStrait = gRaw > -0.05 && !!straitAt(dirLat(P), dirLon(P));
   const onWater = (gRaw < -0.05 || inStrait) && !apAt(P); // 공항 섬(인천) 위는 걸어 다녀요
   mode = onWater ? 'boat' : 'walk';
-  let speed = mode === 'boat' ? (run ? 18 : 11) : run ? 8 : 5; // 땅 달리기 9→8(살짝 느리게)
+  let speed = mode === 'boat' ? (run ? 9 : 6) : run ? 8 : 5; // 땅 달리기 9→8(살짝 느리게), 배 11/18→6/9
   if (mag > 0.08 && mode === 'walk') {
     const ahead = tmpV.copy(P).addScaledVector(F, 0.8 / R).normalize();
     const slope = (Math.max(0, hDir(ahead)) - Math.max(0, gRaw)) / 0.8;
@@ -4462,6 +4479,7 @@ function step(dt) {
     F.multiplyScalar(Math.cos(a)).addScaledVector(P, -Math.sin(a));
     P.copy(np).normalize();
     F.addScaledVector(P, -P.dot(F)).normalize();
+    pushFromGuide();
   } else curSpd = 0;
   // 높이: 땅을 부드럽게 따라가요
   const surface = inStrait ? Math.max(0, gRaw) + 0.14 : onWater ? 0.06 : groundAt(P);
@@ -4572,6 +4590,7 @@ function updateWorld(dt) {
   const camDistC = camera.position.length();
   animals.update(dt, tick, { P, ply: player.position, camF, cam: camera, boat: mode === 'boat', hidden: globeView || !!flight || camDistC > R + 45, clear: !!flight });
   const farView = globeView || camDistC > R + 45;
+  guide.update(dt, tick, { ply: player.position, cam: camera, hidden: farView || !!flight, busy: paused });
   // 랜드마크는 발견한 뒤에만 보여요. 처음 발견하면 땅에서 솟아오르듯 커지며 나타나요
   for (const lg of lmGroups) {
     lg.visible = !globeView && !!save.lms[lg.userData.lm.id] && lg.position.distanceTo(player.position) < 110;
@@ -4942,7 +4961,7 @@ function startFromMyLocation() {
     toast(`📍 내 위치에서 출발! ${here.onWater ? here.ocean : here.country || ''}`, hint);
   }, () => fallback('위치를 쓰지 않아 포항에서 출발해요'), { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
 }
-window.__game = { player, animals, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, localSeason, weatherFor, seasonNotes, isWet, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
+window.__game = { player, animals, guide, wear: (id) => wearOutfit(id, true), save: () => save, openBook, season: SEA, nightMesh, setMonth(mi) { setMonth(mi, true); updateSeason(0); updateSeasonHud(true); }, toggleSeason, localSeason, weatherFor, seasonNotes, isWet, music: () => music && { reg: musicReg, ...music.state() }, climateAt, fxState: () => ({ ...fx, fps: Math.round(fps.v), manual: save.fxManual }), face(la, lo) { const t = llDir(la, lo, new THREE.Vector3()); F.copy(t).addScaledVector(P, -P.dot(t)).normalize(); camF.copy(F); }, wx: () => [wKind, wAmt.toFixed(2), wTarget, $("#wx").style.opacity, scene.fog.near.toFixed(0), scene.fog.far.toFixed(0), wMat.opacity.toFixed(2)], cd: () => camDist, proj: (v) => { const p = v.clone().project(camera); return [((p.x + 1) / 2 * innerWidth).toFixed(0), ((1 - p.y) / 2 * innerHeight).toFixed(0)]; }, P, F, setPos(lat, lon, yawDeg = 0) { llDir(lat, lon, P); F.set(0, 1, 0).addScaledVector(P, -P.y).normalize(); if (F.lengthSq() < 0.5) F.set(1, 0, 0); turn(yawDeg * DEG); alt = Math.max(0, hDir(P)); camF.copy(F); player.position.copy(P).multiplyScalar(R + alt); camPos.copy(player.position).addScaledVector(P, 5).addScaledVector(F, -8); camLook.copy(player.position); camUp.copy(P); }, keys, here: () => here, toggleGlobe, fly: (id) => startFlight(id), airports: apGroups, flight: () => flight, turn, setCam(d, p) { camDist = d; camPitch = p; }, camShake: () => camera.position.clone() };
 loop();
 })().catch((e) => {
   console.error(e);

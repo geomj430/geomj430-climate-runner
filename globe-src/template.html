@@ -121,6 +121,15 @@ body.hintUnder #hint{visibility:hidden}
 body.globeView #touch,body.globeView #joy,body.globeView #mission{display:none!important}
 body.globeView #hint{bottom:max(14px,env(safe-area-inset-bottom))}
 
+/* 안내 NPC 말풍선: 자리와 꼬리 방향(data-dir)·꼬리 위치(--tail)는 npc.js가 정해요 */
+#hud > #npcTalk{position:absolute;left:0;top:0;width:min(400px,calc(100vw - 24px));pointer-events:none}
+#npcTalk .txt{background:#fffdf5;border:3px solid var(--ink);border-radius:20px;padding:12px 16px;font:16.5px/1.55 var(--display);word-break:keep-all;animation:pop .3s ease-out}
+#npcTalk::after{content:"";position:absolute;width:18px;height:18px;background:#fffdf5;border:solid var(--ink);border-width:0 3px 3px 0}
+#npcTalk[data-dir=up]::after{left:var(--tail);bottom:-8px;transform:translateX(-50%) rotate(45deg)}
+#npcTalk[data-dir=left]::after{top:var(--tail);right:-8px;transform:translateY(-50%) rotate(-45deg)}
+#npcTalk[data-dir=right]::after{top:var(--tail);left:-8px;transform:translateY(-50%) rotate(135deg)}
+@media (max-height:520px){#hud > #npcTalk{width:min(290px,calc(100vw - 24px))} #npcTalk .txt{font-size:14px;line-height:1.5;padding:9px 13px;border-radius:16px}}
+
 /* modals */
 .modal{position:fixed;inset:0;background:rgba(18,24,48,.55);display:grid;place-items:center;padding:16px;z-index:20}
 .sheet{background:var(--panel);border:3px solid var(--line);border-bottom-width:6px;border-radius:22px;width:min(600px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;position:relative;-webkit-user-select:text;user-select:text}
@@ -319,6 +328,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 <canvas id="c" tabindex="0" aria-label="3D 지구본 게임 화면"></canvas>
 
 <div id="hud" hidden>
+  <div id="npcTalk" hidden role="status"><div class="txt"></div></div>
   <div id="loc" class="panel" aria-live="polite">
     <div class="line1">
       <span class="where"><span id="lPlace">—</span><span class="coord" id="lCoord"></span></span>
@@ -425,6 +435,7 @@ body.touch #zoom{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 80px)}
 <script>/*MUSIC*/</script>
 <script>/*CONTENT*/</script>
 <script>/*ANIMALS*/</script>
+<script>/*NPC*/</script>
 <script>/*GAME*/</script>
 </body>
 </html>
