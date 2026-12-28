@@ -40,18 +40,22 @@ function createAnimals(D) {
     }
   }
   const blush = (k, x, y, z, r) => { for (const s of [-1, 1]) k.e(PINK, s * x, y, z, r * 0.5, r * 0.32, r * 0.3); };
-  // 다리 하나: 엉덩이(관절)에서 땅까지 내려오는 원기둥과 발굽
+  // 다리 하나: 엉덩이(관절)에서 땅까지. 위는 굵고 아래로 갈수록 가늘어지는 허벅지·정강이로 이어지고,
+  // 윗부분은 관절 위 몸 속까지 올라가 다리를 흔들어도 이음새가 벌어지지 않아요
   function leg(b, name, x, y, z, r, col, hoof, foot, tc = col) {
     return joint(b, name, x, y, z, (k) => {
-      const top = r * 1.6;   // 관절 위로 몸 속까지 올려 붙여요(다리를 흔들어도 이음새가 벌어지지 않게)
-      k.a(G.cyl(r, r * 0.82, y + top, 6), col, 0, (top - y) / 2, 0);
-      const th = r > 0.07 ? 1.25 : 1.75;   // 원래 굵은 다리(코끼리·곰·야크)는 살을 조금만 붙여요
-      k.e(tc, 0, -y * 0.14, 0, r * th, Math.max(r * th, y * 0.24), r * th * 1.08);   // 허벅지·어깨 살: 몸과 다리를 부드럽게 이어요
+      const top = r * 1.8, kn = y * 0.45, tw = r > 0.07 ? 1.3 : 1.6;   // 원래 굵은 다리(코끼리·곰·야크)는 덜 굵혀요
+      k.a(G.cyl(r * tw, r * 1.02, top + kn, 7), tc, 0, (top - kn) / 2, 0);        // 허벅지·어깨: 몸에서 자라나듯 굵게
+      k.a(G.cyl(r * 1.02, r * 0.82, y - kn + 0.002, 7), col, 0, -kn - (y - kn) / 2, 0); // 정강이
       if (hoof) k.a(G.cyl(r * 0.9, r * 1.02, Math.min(0.08, y * 0.12), 6), hoof, 0, -y + Math.min(0.04, y * 0.06), 0);
       if (foot) foot(k, y);
     });
   }
+  // 네 다리 + 엉덩이·어깨 살(움직이지 않는 몸 쪽 볼록한 부분). 다리 뿌리를 몸 아래쪽에 덮어 매끈하게 이어요
   function legs4(b, xf, zf, xb, zb, y, r, col, hoof, foot, tc) {
+    const c = tc || col, hk = kit(), tw = r > 0.07 ? 1.3 : 1.6;
+    for (const [x, z] of [[xf, zf], [-xf, zf], [xb, zb], [-xb, zb]]) hk.e(c, x * 0.92, y + r * 1.1, z, r * tw * 1.15, r * 2.0, r * tw * 1.5);
+    b.add(hk.mesh());
     leg(b, 'lFL', xf, y, zf, r, col, hoof, foot, tc); leg(b, 'lFR', -xf, y, zf, r, col, hoof, foot, tc);
     leg(b, 'lBL', xb, y, zb, r, col, hoof, foot, tc); leg(b, 'lBR', -xb, y, zb, r, col, hoof, foot, tc);
   }
