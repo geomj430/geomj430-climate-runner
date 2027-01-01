@@ -1230,7 +1230,9 @@ function createAnimals(D) {
   const { THREE, R, LOW, colored, merge, T, scene } = D;
   // 동물은 매끈하게: 공은 더 잘게 나누고 원기둥·원뿔은 옆면을 더 많이 나눠, 부드러운 음영(smooth)으로 그려요
   const SM = LOW ? 10 : 14;
-  const G = { ...D.G, ball: (r, d = 1) => D.G.ball(r, Math.max(d, LOW ? 1 : 2)), cyl: (rt, rb, h, n = 8) => D.G.cyl(rt, rb, h, Math.max(n, SM)), cone: (r, h, n = 8) => D.G.cone(r, h, Math.max(n, SM)) };
+  // 각 부품이 어떤 모양인지 적어 두어, 아래 skin() 이 부품들을 하나의 매끈한 살갗으로 이어 붙일 수 있게 해요
+  const tag = (g, prim) => { g.userData.prim = prim; return g; };
+  const G = { ...D.G, ball: (r, d = 1) => tag(D.G.ball(r, Math.max(d, LOW ? 1 : 2)), { t: 'e', r }), cyl: (rt, rb, h, n = 8) => tag(D.G.cyl(rt, rb, h, Math.max(n, SM)), { t: 'c', rt, rb, h }), cone: (r, h, n = 8) => tag(D.G.cone(r, h, Math.max(n, SM)), { t: 'k' }) };
   const V3 = THREE.Vector3;
   const MAT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.8, metalness: 0 });
   const EYE = '#1d1b22', WHITE = '#ffffff', PINK = '#f4a3a8', NOSE = '#2a2226';
@@ -1240,13 +1242,154 @@ function createAnimals(D) {
   function kit() {
     const ps = [];
     const k = {
-      a(geo, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, ry = 0, rx = 0, rz = 0) { ps.push(colored(T(geo, x, y, z, sx, sy, sz, ry, rx, rz), col)); return k; },
-      // 둥근 덩어리(로우 폴리 공)를 타원체로 늘려 붙여요
+      paint: false,   // true 인 동안 붙이는 부품은 모양은 바꾸지 않고 살갗에 무늬(색)만 칠해요(기린·재규어 점 등)
+      a(geo, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, ry = 0, rx = 0, rz = 0) {
+        const prim = geo.userData.prim;
+        const m = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V3(sx, sy, sz));
+        geo.applyMatrix4(m); geo.computeBoundingBox();
+        ps.push({ geo, col, prim, m, inv: prim ? m.clone().invert() : null, s: [sx, sy, sz], paint: k.paint });
+        return k;
+      },
+      // 둥근 덩어리를 타원체로 늘려 붙여요
       e(col, x, y, z, rx, ry, rz, tilt = 0, d = 1) { return k.a(G.ball(1, d), col, x, y, z, rx, ry, rz, 0, tilt); },
       n: () => ps.length,
-      mesh() { const m = new THREE.Mesh(merge(ps), MAT); m.castShadow = !LOW; m.receiveShadow = true; return m; }
+      mesh() { const m = new THREE.Mesh(skin(ps), MAT); m.castShadow = !LOW; m.receiveShadow = true; return m; }
     };
     return k;
+  }
+
+  // ------------------------------------------------------------ 매끈한 살갗
+  // 몸통·다리·목 같은 둥근 부품들을 거리장(SDF)으로 부드럽게 녹여 붙인 뒤, 그 겉면을 격자로 떠서(surface nets)
+  // 이음새와 주름 없이 하나로 이어진 살갗을 만들어요. 눈·코·뿔·발굽처럼 작거나 뾰족한 부품은 그대로 붙여 또렷하게 둬요.
+  const RAWC = new Set([EYE, NOSE].map((c) => c.toLowerCase()));   // 눈·코는 늘 또렷하게(흰색 눈 반짝이·분홍 볼처럼 작은 것도 따로)
+  const sdCone = (x, y, z, h, r1, r2) => {   // y 축 원뿔대(아래 반지름 r1, 위 r2, 높이 2h)
+    const qx = Math.hypot(x, z), qy = y;
+    const cax = qx - Math.min(qx, qy < 0 ? r1 : r2), cay = Math.abs(qy) - h;
+    const k2x = r2 - r1, k2y = 2 * h, t = Math.min(1, Math.max(0, ((r2 - qx) * k2x + (h - qy) * k2y) / (k2x * k2x + k2y * k2y)));
+    const cbx = qx - r2 + k2x * t, cby = qy - h + k2y * t;
+    const sg = cbx < 0 && cay < 0 ? -1 : 1;
+    return sg * Math.sqrt(Math.min(cax * cax + cay * cay, cbx * cbx + cby * cby));
+  };
+  // 꼭짓점을 같이 쓰는(인덱스) 한 덩어리로 합쳐 메모리를 아껴요
+  function mergeIdx(parts) {
+    let nv = 0, ni = 0;
+    for (const p of parts) { nv += p.attributes.position.count; ni += p.index ? p.index.count : p.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), ix = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let o = 0, oi = 0;
+    for (const p of parts) {
+      const n = p.attributes.position.count;
+      pos.set(p.attributes.position.array, o * 3); nor.set(p.attributes.normal.array, o * 3); col.set(p.attributes.color.array, o * 3);
+      if (p.index) { const a = p.index.array; for (let i = 0; i < a.length; i++) ix[oi++] = a[i] + o; } else for (let i = 0; i < n; i++) ix[oi++] = i + o;
+      o += n;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere();
+    return g;
+  }
+  function skin(ps) {
+    const raw = [], shp = [], pnt = [];
+    let mn = new V3(Infinity, Infinity, Infinity), mx = new V3(-Infinity, -Infinity, -Infinity);
+    for (const p of ps) if (p.prim && p.prim.t !== 'k' && !RAWC.has(String(p.col).toLowerCase())) { if (!p.paint) { mn.min(p.geo.boundingBox.min); mx.max(p.geo.boundingBox.max); } } 
+    const size = Math.max(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z);
+    let cell = size > 0 && isFinite(size) ? size / (LOW ? 22 : 30) : 0;
+    // 가는 줄무늬를 칠해야 하면 그만큼 격자를 촘촘하게(너무 촘촘해지지는 않게)
+    for (const p of ps) if (cell && p.paint && p.prim && p.prim.t === 'c') cell = Math.max(Math.min(cell, p.prim.h / 2 * Math.min(...p.s.map(Math.abs)) / 1.3), size / (LOW ? 34 : 48));
+    for (const p of ps) {
+      const pr = p.prim, ok = cell && pr && pr.t !== 'k' && !RAWC.has(String(p.col).toLowerCase());
+      let rmin = 0;
+      if (ok) {
+        const sm = Math.min(...p.s.map(Math.abs));
+        rmin = pr.t === 'e' ? pr.r * sm : pr.t === 'c' ? Math.max(pr.rt, pr.rb, 1e-6) * sm * (Math.min(pr.rt, pr.rb) > 0 ? 1 : 0.6) : pr.rmax * sm;
+      }
+      // 무늬: 굵직한 점은 살갗 꼭짓점에 칠하고, 줄무늬처럼 가는 무늬는 또렷하도록 얇은 조각을 그대로 덧붙여요
+      if (ok && p.paint) { const sm = Math.min(...p.s.map(Math.abs)); rmin = pr.t === 'c' ? Math.min(pr.h / 2, Math.max(pr.rt, pr.rb)) * sm : rmin; if (rmin < cell * 0.9) { raw.push(colored(p.geo, p.col)); continue; } }
+      if (!ok || rmin < cell * 1.3 || ((String(p.col).toLowerCase() === WHITE || String(p.col).toLowerCase() === PINK) && rmin < size * 0.06)) { raw.push(colored(p.geo, p.col)); continue; }
+      p.c3 = new THREE.Color(p.col); p.sm = Math.min(...p.s.map(Math.abs));
+      (p.paint ? pnt : shp).push(p);
+    }
+    if (!shp.length) return mergeIdx(raw);
+    const kb = cell * 1.6;   // 부품끼리 녹아 붙는 폭
+    const q = new V3();
+    const dist = (p, x, y, z) => {
+      const bb = p.geo.boundingBox, pad = kb * 2;
+      if (x < bb.min.x - pad || x > bb.max.x + pad || y < bb.min.y - pad || y > bb.max.y + pad || z < bb.min.z - pad || z > bb.max.z + pad) return 1e3;
+      q.set(x, y, z).applyMatrix4(p.inv);
+      const pr = p.prim;
+      if (pr.t === 'e') {   // 타원체(회전한 틀 안에서 반지름 r*s)
+        const ax = pr.r * p.s[0], ay = pr.r * p.s[1], az = pr.r * p.s[2], X = q.x * p.s[0], Y = q.y * p.s[1], Z = q.z * p.s[2];
+        const k0 = Math.hypot(X / ax, Y / ay, Z / az), k1 = Math.hypot(X / (ax * ax), Y / (ay * ay), Z / (az * az));
+        return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ax, ay, az);
+      }
+      if (pr.t === 'c') return sdCone(q.x, q.y, q.z, pr.h / 2, pr.rb, pr.rt) * p.sm;
+      let best = 1e3; const P = pr.pts;   // 관: 굵기가 변하는 마디들
+      for (let i = 0; i + 1 < P.length; i++) {
+        const a = P[i], b = P[i + 1], bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], L2 = bx * bx + by * by + bz * bz || 1e-9;
+        const t = Math.min(1, Math.max(0, ((q.x - a[0]) * bx + (q.y - a[1]) * by + (q.z - a[2]) * bz) / L2));
+        const d = Math.hypot(q.x - a[0] - bx * t, q.y - a[1] - by * t, q.z - a[2] - bz * t) - (a[3] + (b[3] - a[3]) * t);
+        if (d < best) best = d;
+      }
+      return best * p.sm;
+    };
+    const field = (x, y, z) => {
+      let d = 1e3;
+      for (const p of shp) { const e = dist(p, x, y, z); if (e < 1e3) { const h = Math.max(kb - Math.abs(d - e), 0) / kb; d = Math.min(d, e) - h * h * kb * 0.25; } }
+      return d;
+    };
+    // 격자 위 거리값
+    const o = mn.clone().addScalar(-kb * 1.5), nx = Math.ceil((mx.x - mn.x + kb * 3) / cell) + 1, ny = Math.ceil((mx.y - mn.y + kb * 3) / cell) + 1, nz = Math.ceil((mx.z - mn.z + kb * 3) / cell) + 1;
+    const F = new Float32Array(nx * ny * nz), id = (i, j, l) => i + nx * (j + ny * l);
+    for (let l = 0; l < nz; l++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) F[id(i, j, l)] = field(o.x + i * cell, o.y + j * cell, o.z + l * cell);
+    // 칸마다 겉면이 지나가면 꼭짓점 하나(지나가는 모서리 점들의 평균)
+    const VI = new Int32Array(nx * ny * nz).fill(-1), vp = [];
+    const E = [[0, 0, 0, 1, 0, 0], [0, 1, 0, 1, 1, 0], [0, 0, 1, 1, 0, 1], [0, 1, 1, 1, 1, 1], [0, 0, 0, 0, 1, 0], [1, 0, 0, 1, 1, 0], [0, 0, 1, 0, 1, 1], [1, 0, 1, 1, 1, 1], [0, 0, 0, 0, 0, 1], [1, 0, 0, 1, 0, 1], [0, 1, 0, 0, 1, 1], [1, 1, 0, 1, 1, 1]];
+    for (let l = 0; l < nz - 1; l++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const e of E) {
+        const a = F[id(i + e[0], j + e[1], l + e[2])], b = F[id(i + e[3], j + e[4], l + e[5])];
+        if ((a < 0) !== (b < 0)) { const t = a / (a - b); sx += e[0] + (e[3] - e[0]) * t; sy += e[1] + (e[4] - e[1]) * t; sz += e[2] + (e[5] - e[2]) * t; n++; }
+      }
+      if (n) { VI[id(i, j, l)] = vp.length / 3; vp.push(o.x + (i + sx / n) * cell, o.y + (j + sy / n) * cell, o.z + (l + sz / n) * cell); }
+    }
+    // 꼭짓점을 겉면(거리 0)으로 한 번 더 당기고, 기울기로 매끈한 법선을 구해요
+    const nv = vp.length / 3, nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), e2 = cell * 0.5;
+    const grad = (x, y, z, out) => { out.set(field(x + e2, y, z) - field(x - e2, y, z), field(x, y + e2, z) - field(x, y - e2, z), field(x, y, z + e2) - field(x, y, z - e2)).normalize(); return out; };
+    const gv = new V3(), tmp = new THREE.Color();
+    for (let v = 0; v < nv; v++) {
+      let x = vp[v * 3], y = vp[v * 3 + 1], z = vp[v * 3 + 2];
+      for (let it = 0; it < 2; it++) { const f = field(x, y, z); grad(x, y, z, gv); x -= gv.x * f; y -= gv.y * f; z -= gv.z * f; }
+      vp[v * 3] = x; vp[v * 3 + 1] = y; vp[v * 3 + 2] = z;
+      grad(x, y, z, gv); nor[v * 3] = gv.x; nor[v * 3 + 1] = gv.y; nor[v * 3 + 2] = gv.z;
+      // 색: 가장 가까운 부품의 색을 주로, 맞닿은 곳은 살짝 섞어 경계를 부드럽게
+      let wr = 0, wg = 0, wb = 0, ws = 0, dm = 1e3; const ds = shp.map((p) => { const d = dist(p, x, y, z); if (d < dm) dm = d; return d; });
+      shp.forEach((p, i) => { const w = Math.exp(-(ds[i] - dm) / (cell * 0.35)); wr += p.c3.r * w; wg += p.c3.g * w; wb += p.c3.b * w; ws += w; });
+      tmp.setRGB(wr / ws, wg / ws, wb / ws);
+      for (const p of pnt) { const d = dist(p, x, y, z); if (d < cell * 0.6) tmp.lerp(p.c3, Math.min(1, (cell * 0.6 - d) / (cell * 0.5))); }
+      col[v * 3] = tmp.r; col[v * 3 + 1] = tmp.g; col[v * 3 + 2] = tmp.b;
+    }
+    // 부호가 바뀌는 격자 모서리마다 둘러싼 네 칸의 꼭짓점으로 사각형(삼각형 2개)
+    const idx = [];
+    const quad = (a, b, c, d2, flip) => { if (a < 0 || b < 0 || c < 0 || d2 < 0) return; if (flip) idx.push(a, c, b, a, d2, c); else idx.push(a, b, c, a, c, d2); };
+    for (let l = 1; l < nz - 1; l++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const f0 = F[id(i, j, l)] < 0;
+      if (i < nx - 1 && f0 !== (F[id(i + 1, j, l)] < 0)) quad(VI[id(i, j - 1, l - 1)], VI[id(i, j, l - 1)], VI[id(i, j, l)], VI[id(i, j - 1, l)], f0);
+      if (j < ny - 1 && f0 !== (F[id(i, j + 1, l)] < 0)) quad(VI[id(i - 1, j, l - 1)], VI[id(i - 1, j, l)], VI[id(i, j, l)], VI[id(i, j, l - 1)], f0);
+      if (l < nz - 1 && f0 !== (F[id(i, j, l + 1)] < 0)) quad(VI[id(i - 1, j - 1, l)], VI[id(i, j - 1, l)], VI[id(i, j, l)], VI[id(i - 1, j, l)], f0);
+    }
+    // 삼각형 앞면이 늘 바깥(법선 쪽)을 보도록 감는 방향을 맞춰요
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+      const ux = vp[b] - vp[a], uy = vp[b + 1] - vp[a + 1], uz = vp[b + 2] - vp[a + 2], wx = vp[c] - vp[a], wy = vp[c + 1] - vp[a + 1], wz = vp[c + 2] - vp[a + 2];
+      const fx = uy * wz - uz * wy, fy = uz * wx - ux * wz, fz = ux * wy - uy * wx;
+      if (fx * (nor[a] + nor[b] + nor[c]) + fy * (nor[a + 1] + nor[b + 1] + nor[c + 1]) + fz * (nor[a + 2] + nor[b + 2] + nor[c + 2]) < 0) { const k2 = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = k2; }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vp), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setIndex(idx);
+    raw.push(g);
+    return mergeIdx(raw);
   }
   // 이름 붙은 관절: 다리·목·꼬리처럼 움직이는 부분
   function joint(parent, name, x, y, z, fill) {
@@ -1254,9 +1397,10 @@ function createAnimals(D) {
     if (fill) { const k = kit(); fill(k, g); if (k.n()) g.add(k.mesh()); }
     parent.add(g); return g;
   }
+  let rootKit = null;   // 지금 만드는 몸통 살갗(엉덩이·어깨 살도 여기에 녹여 붙여요)
   function root(fill) {
     const g = new THREE.Group(), b = new THREE.Group(); b.name = 'body'; g.add(b);
-    const k = kit(); fill(k, b); if (k.n()) b.add(k.mesh());
+    const k = kit(), prev = rootKit; rootKit = k; fill(k, b); rootKit = prev; if (k.n()) b.add(k.mesh());
     return g;
   }
   // 길을 따라 굵기가 바뀌는 하나로 이어진 관(꼬리처럼 마디 없이 매끈하게). pts: 길 위의 점, rad(u): 0~1 위치의 반지름
@@ -1268,7 +1412,8 @@ function createAnimals(D) {
       curve.getPointAt(i / seg, c); const r = rad(i / seg);
       for (let j = 0; j <= side; j++) { const n = i * (side + 1) + j; v.fromBufferAttribute(P, n).sub(c).multiplyScalar(r).add(c); P.setXYZ(n, v.x, v.y, v.z); }
     }
-    g.computeVertexNormals(); return g;
+    const sp = []; for (let i = 0; i <= 24; i++) { curve.getPointAt(i / 24, c); sp.push([c.x, c.y, c.z, rad(i / 24)]); }
+    g.computeVertexNormals(); return tag(g, { t: 't', pts: sp, rmax: Math.max(...sp.map((p) => p[3])) });
   }
   // [[u, 반지름], ...] 점들 사이를 부드럽게 이어 fluff 의 굵기 함수로 써요
   const lerpProf = (ks) => (u) => {
@@ -1288,17 +1433,19 @@ function createAnimals(D) {
   function leg(b, name, x, y, z, r, col, hoof, foot, tc = col) {
     return joint(b, name, x, y, z, (k) => {
       const top = r * 1.8, kn = y * 0.45, tw = r > 0.07 ? 1.3 : 1.6;   // 원래 굵은 다리(코끼리·곰·야크)는 덜 굵혀요
-      k.a(G.cyl(r * tw, r * 1.02, top + kn, 7), tc, 0, (top - kn) / 2, 0);        // 허벅지·어깨: 몸에서 자라나듯 굵게
-      k.a(G.cyl(r * 1.02, r * 0.82, y - kn + 0.002, 7), col, 0, -kn - (y - kn) / 2, 0); // 정강이
+      // 허벅지(몸에서 자라나듯 굵게)에서 정강이까지 마디 없이 하나로 이어진 다리
+      const u1 = (top + kn) / (top + y);
+      k.a(fluff([[0, top, 0], [0, (top - kn) / 2, 0], [0, -kn, 0], [0, -kn - (y - kn) / 2, 0], [0, -y + r * 0.3, 0]], lerpProf([[0, r * tw], [u1 * 0.5, r * tw * 0.9], [u1, r * 1.0], [1, r * 0.84]]), 10, 8), tc === col ? col : tc);
+      if (tc !== col) k.a(G.cyl(r * 1.0, r * 0.84, y - kn, 7), col, 0, -kn - (y - kn) / 2, 0);   // 허벅지와 다른 색 정강이
       if (hoof) k.a(G.cyl(r * 0.9, r * 1.02, Math.min(0.08, y * 0.12), 6), hoof, 0, -y + Math.min(0.04, y * 0.06), 0);
       if (foot) foot(k, y);
     });
   }
   // 네 다리 + 엉덩이·어깨 살(움직이지 않는 몸 쪽 볼록한 부분). 다리 뿌리를 몸 아래쪽에 덮어 매끈하게 이어요
   function legs4(b, xf, zf, xb, zb, y, r, col, hoof, foot, tc) {
-    const c = tc || col, hk = kit(), tw = r > 0.07 ? 1.3 : 1.6;
-    for (const [x, z] of [[xf, zf], [-xf, zf], [xb, zb], [-xb, zb]]) hk.e(c, x * 0.92, y + r * 1.1, z, r * tw * 1.15, r * 2.0, r * tw * 1.5);
-    b.add(hk.mesh());
+    const c = tc || col, own = !rootKit, hk = rootKit || kit(), tw = r > 0.07 ? 1.3 : 1.6;
+    for (const [x, z] of [[xf, zf], [-xf, zf], [xb, zb], [-xb, zb]]) hk.e(c, x * 0.92, y + r * 1.6, z, r * tw * 0.95, r * 1.5, r * tw * 1.2);   // 몸에 녹아 붙는 작은 엉덩이·어깨 살
+    if (own) b.add(hk.mesh());
     leg(b, 'lFL', xf, y, zf, r, col, hoof, foot, tc); leg(b, 'lFR', -xf, y, zf, r, col, hoof, foot, tc);
     leg(b, 'lBL', xb, y, zb, r, col, hoof, foot, tc); leg(b, 'lBR', -xb, y, zb, r, col, hoof, foot, tc);
   }
@@ -1306,10 +1453,12 @@ function createAnimals(D) {
   function spots(k, col, cx, cy, cz, rx, ry, rz, n, size, seed, minY = -0.2) {
     let s = seed;
     const rr = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; };
+    const pm = k.paint; k.paint = true;   // 점은 살갗에 칠하는 무늬
     for (let i = 0; i < n; i++) {
       const u = minY + rr() * (1 - minY), t = rr() * Math.PI * 2, q = Math.sqrt(1 - u * u);
       k.e(col, cx + q * Math.cos(t) * rx * 0.96, cy + u * ry * 0.96, cz + q * Math.sin(t) * rz * 0.96, size, size * 0.9, size, 0, 0);
     }
+    k.paint = pm;
   }
   const tail = (b, x, y, z, len, r, col, tip, tilt = 0.5) => joint(b, 'tail', x, y, z, (k) => {
     k.a(G.cyl(r * 0.6, r, len, 5), col, 0, -Math.cos(tilt) * len / 2, -Math.sin(tilt) * len / 2, 1, 1, 1, 0, tilt);
@@ -1347,19 +1496,22 @@ function createAnimals(D) {
   B.zebra = () => root((k, b) => {
     const W = '#f7f6f2', K = '#26262c';
     k.a(G.cyl(0.21, 0.21, 0.5, 10), W, 0, 0.64, 0, 1, 1, 1, 0, Math.PI / 2).e(W, 0, 0.64, 0.25, 0.21, 0.21, 0.16).e(W, 0, 0.64, -0.25, 0.21, 0.21, 0.17);
+    k.paint = true;   // 줄무늬는 살갗에 칠하는 무늬
     for (const z of [-0.22, -0.12, -0.02, 0.08, 0.18]) k.a(G.cyl(0.214, 0.214, 0.045, 10), K, 0, 0.64, z, 1, 1, 1, 0, Math.PI / 2);
-    legs4(b, 0.11, 0.22, 0.11, -0.22, 0.56, 0.05, W, K, (kk, y) => { kk.a(G.cyl(0.052, 0.052, 0.035, 6), K, 0, -y * 0.45, 0); kk.a(G.cyl(0.05, 0.05, 0.035, 6), K, 0, -y * 0.7, 0); });
+    k.paint = false;
+    legs4(b, 0.11, 0.22, 0.11, -0.22, 0.56, 0.05, W, K, (kk, y) => { kk.paint = true; kk.a(G.cyl(0.056, 0.056, 0.035, 6), K, 0, -y * 0.45, 0); kk.a(G.cyl(0.053, 0.053, 0.035, 6), K, 0, -y * 0.7, 0); kk.paint = false; });
     joint(b, 'neck', 0, 0.74, 0.32, (n) => {
       n.e(W, 0, 0, 0, 0.14, 0.14, 0.14);   // 목 뿌리
       const L = 0.36, a = 0.55;
       n.a(G.cyl(0.085, 0.13, L, 8), W, 0, Math.cos(a) * L / 2, Math.sin(a) * L / 2, 1, 1, 1, 0, a);
-      for (const t of [0.3, 0.6]) n.a(G.cyl(0.11 - t * 0.04, 0.11 - t * 0.04, 0.035, 8), K, 0, Math.cos(a) * L * t, Math.sin(a) * L * t, 1, 1, 1, 0, a);
-      n.a(G.box(0.04, L * 1.1, 0.07), K, 0, Math.cos(a) * L / 2 + 0.07, Math.sin(a) * L / 2 - 0.06, 1, 1, 1, 0, a);
+      n.paint = true; for (const t of [0.3, 0.6]) n.a(G.cyl(0.14 - t * 0.05, 0.14 - t * 0.05, 0.035, 8), K, 0, Math.cos(a) * L * t, Math.sin(a) * L * t, 1, 1, 1, 0, a);
+      n.paint = false;
+      n.a(G.box(0.045, L * 1.1, 0.1), K, 0, Math.cos(a) * L / 2 + 0.07, Math.sin(a) * L / 2 - 0.06, 1, 1, 1, 0, a);
       n.e(W, 0, 0.36, 0.24, 0.1, 0.1, 0.13);
       n.e(W, 0, 0.3, 0.36, 0.075, 0.075, 0.1);
       n.e(K, 0, 0.27, 0.45, 0.065, 0.06, 0.05);
       for (const s of [-1, 1]) n.a(G.cone(0.035, 0.12, 5), W, s * 0.06, 0.47, 0.18, 1, 1, 0.6, 0, 0, -s * 0.35);
-      n.a(G.cyl(0.101, 0.101, 0.03, 8), K, 0, 0.36, 0.3, 1, 1, 1, 0, 0.3);
+      n.paint = true; n.a(G.cyl(0.101, 0.101, 0.03, 8), K, 0, 0.36, 0.3, 1, 1, 1, 0, 0.3); n.paint = false;
       eyes(n, 0.08, 0.39, 0.3, 0.026);
     });
     tail(b, 0, 0.7, -0.38, 0.32, 0.018, W, K, 0.35);
@@ -1374,7 +1526,7 @@ function createAnimals(D) {
       const er = v === 'asia' ? 0.18 : 0.28;   // 아프리카코끼리 귀가 훨씬 커요
       for (const s of [-1, 1]) {
         n.e(C, s * 0.29, -0.04, 0.02, 0.045, er, er * 0.85, 0, 1);
-        n.e('#e6aeaa', s * 0.305, -0.04, 0.03, 0.02, er * 0.72, er * 0.58, 0, 1);
+        n.paint = true; n.e('#e6aeaa', s * 0.32, -0.04, 0.03, 0.03, er * 0.72, er * 0.58, 0, 1); n.paint = false;   // 귀 안쪽 분홍(살갗에 칠해요)
         n.a(G.cone(0.03, 0.2, 5), '#f6f1e6', s * 0.11, -0.16, 0.34, 1, 1, 1, 0, 1.9);
       }
       eyes(n, 0.17, 0.08, 0.3, 0.035);
@@ -1795,6 +1947,11 @@ function createAnimals(D) {
   };
   const BIG = 1.25;   // 캐릭터 곁에서 잘 보이도록 실제 비율보다 조금 크게(귀엽게) 그려요
   const tmpl = {};
+  // 살갗 만들기는 시간이 조금 걸려서, 게임을 시작하기 전(시작 화면)부터 한 종씩 틈틈이 미리 만들어 둬요
+  // (처음 나타날 때 화면이 잠깐 멈추지 않게)
+  const WARM = Object.keys(SP).map((k) => [k]).concat([['deer', 'red'], ['deer', 'water'], ['deer', 'sika'], ['elephant', 'asia'], ['camel', 1], ['camel', 2], ['llama', 'alpaca'], ['stork', 'E'], ['stork', 'W'], ['penguin', 'emp'], ['penguin', 'chick'], ['kangaroo', 'joey'], ['bear', 'brown']]);
+  const warm = () => { const w = WARM.shift(); if (!w) return; try { model(w[0], w[1]); } catch (e) { /* 없는 변형은 건너뜀 */ } (window.requestIdleCallback || setTimeout)(() => setTimeout(warm, 120)); };
+  setTimeout(warm, 300);
   function model(key, v) {
     const s = SP[key], id = (s.model || key) + '|' + (v ?? s.v ?? '');
     if (!tmpl[id]) tmpl[id] = B[s.model || key](v ?? s.v);
