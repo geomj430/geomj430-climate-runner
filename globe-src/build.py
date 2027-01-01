@@ -45,12 +45,13 @@ def main():
     game = open(os.path.join(HERE, 'game.js'), encoding='utf-8').read()
     music = open(os.path.join(HERE, 'music.js'), encoding='utf-8').read()
     animals = open(os.path.join(HERE, 'animals.js'), encoding='utf-8').read()
+    trees = open(os.path.join(HERE, 'trees.js'), encoding='utf-8').read()
     npc = open(os.path.join(HERE, 'npc.js'), encoding='utf-8').read()
     assert '/*FONTS*/' in tpl
     tpl = tpl.replace('/*FONTS*/', font_css(), 1)
     three = three_js()
     gltf = open(os.path.join(HERE, 'gltf-loader.js'), encoding='utf-8').read()
-    for name, body in (('THREE', three), ('GLTF', gltf), ('DATA', data), ('MUSIC', music), ('CONTENT', content), ('ANIMALS', animals), ('NPC', npc), ('GAME', game)):
+    for name, body in (('THREE', three), ('GLTF', gltf), ('DATA', data), ('MUSIC', music), ('CONTENT', content), ('ANIMALS', animals), ('NPC', npc), ('TREES', trees), ('GAME', game)):
         assert '</script' not in body.lower(), name
         tpl = tpl.replace(f'<script>/*{name}*/</script>', f'<script>\n{body}\n</script>', 1)
     out = os.path.join(ROOT, 'globe.html')
