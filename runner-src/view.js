@@ -83,12 +83,24 @@ function vignette() { if (!vig) { vig = mk(240, 135); const c = vig.getContext('
 
 /* ---------- 움직이는 것들 ---------- */
 const shadow = (x, w, a) => { w = Math.max(4, Math.round(w)); const X = Math.round(x - w / 2); px(X, GY + 1, `rgba(20,14,24,${a})`, w, 1); px(X + 2, GY + 2, `rgba(20,14,24,${a})`, w - 4, 1); px(X + 2, GY, `rgba(20,14,24,${a})`, w - 4, 1); };
+/* 장애물 테두리: 밝은 선 바깥에 어두운 선을 한 겹 더 둘러 어떤 배경에서도 떨어져 보이게 한다 */
+const OUT = {};
+function outlined(key) {
+  if (OUT[key]) return OUT[key]; const c = sp(key), w = c.width + 8, h = c.height + 8, m = mk(w, h), q = m.getContext('2d', { willReadFrequently: true }); q.drawImage(c, 4, 4);
+  const im = q.getImageData(0, 0, w, h), d = im.data, on = new Uint8Array(w * h), far = new Uint8Array(w * h), out = new Uint8Array(w * h), near = (M, i, R) => { const X = i % w, Y = i / w | 0; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const a = X + x, b = Y + y; if (Math.abs(x) + Math.abs(y) < R + 2 && a >= 0 && b >= 0 && a < w && b < h && M[b * w + a]) return true; } return false; };
+  for (let i = 0; i < w * h; i++) on[i] = d[i * 4 + 3] > 60; for (let i = 0; i < w * h; i++) far[i] = !near(on, i, 2);
+  const st = [0]; while (st.length) { const i = st.pop(); if (out[i] || !far[i]) continue; out[i] = 1; const X = i % w; if (X) st.push(i - 1); if (X < w - 1) st.push(i + 1); if (i >= w) st.push(i - w); if (i < w * (h - 1)) st.push(i + w); } // 바깥쪽만 두르고 뿔·꼬리 사이 좁은 틈은 그대로 둔다
+  for (let i = 0; i < w * h; i++) { if (on[i] || !near(out, i, 2)) continue; const X = i % w, l = (X && on[i - 1]) || on[i + 1] || on[i - w] || on[i + w]; if (!l && !near(on, i, 1) && out[i]) continue; d.set(l ? [255, 246, 208, 255] : [26, 16, 24, 255], i * 4); }
+  q.putImageData(im, 0, 0); return OUT[key] = m;
+}
 function drawOb(o) {
   const [n, fps, op] = FRAMES[o.key] || FRAMES.rock, key = `o:${FRAMES[o.key] ? o.key : 'rock'}:${n > 1 ? Math.floor(t * fps + (o.ph || 0)) % n : 0}`, c = sp(key), cx = wx(o.x + o.w / 2), bot = gyOf(o.y + o.h);
   if (o.dead) { g.globalAlpha = clamp(1.3 - o.deadT / .9, 0, 1); put(key, cx - c.width / 2, bot - c.height + 2, { fy: 1 }); g.globalAlpha = 1; for (let k = 0; k < 5; k++) { const a = k * 1.26 + o.deadT * 4, r = 6 + o.deadT * 20; star(cx + Math.cos(a) * r, bot - c.height / 2 + Math.sin(a) * r * .6, '#ffe070', o.deadT < .5 ? 2 : 1); } return; }
   if (!op.hang) { const air = GY - bot; shadow(cx, c.width * .72 - air * .2, air > 4 ? .24 : .4); } else shadow(cx, c.width * .7, .2);
-  put(key, cx - c.width / 2, op.hang ? bot - c.height : bot - c.height + 2);
+  g.drawImage(outlined(key), Math.round(cx - c.width / 2 - 4) * S, (op.hang ? bot - c.height - 4 : bot - c.height - 2) * S, (c.width + 8) * S, (c.height + 8) * S);
 }
+/* 길 높이의 배경을 살짝 흐리게 눌러 장애물이 앞으로 나와 보이게 한다 */
+function veil(parts) { for (const [id, , x0, x1] of parts) { const s = SC[id]; if (!s) continue; const c = mixc(s.q.sky[2], s.q.sky[1], .5), k = g.createLinearGradient(0, 150, 0, GY * S); k.addColorStop(0, rgba(c, 0)); k.addColorStop(.55, rgba(c, .3)); k.addColorStop(1, rgba(c, .34)); g.fillStyle = k; g.fillRect(x0, 150, x1 - x0, 139 * S - 150); } }
 const star = (x, y, c, r = 1) => { px(x, y, c, 1); if (r > 1) { px(x - 1, y, c, 3, 1); px(x, y - 1, c, 1, 3); } if (r > 2) { px(x - 2, y, c, 5, 1); px(x, y - 2, c, 1, 5); } };
 function drawIt(it) {
   const f = Math.floor(t * 6 + it.ph), x = wx(it.x), y = gyOf(it.y + Math.sin(t * 4 + it.ph) * 4), c = sp(`i:${it.type}:${f & 3}`), glow = { water: '120,200,255', warm: '255,150,90', heart: '255,120,150', gem: '255,214,90', card: '190,150,255', orb: '255,230,255' }[it.type];
@@ -106,7 +118,7 @@ function drawB(B, X, base, happy) {
   let x = X - (B.face === 1 ? 38 : 34) + (tel ? Math.round(Math.sin(t * 70)) : 0) - (B.st === 'throw' && B.cool > .35 ? 1 : 0), y = base - c.height + 2 + (B.st === 'idle' && Math.sin(t * 5) > .4 ? -1 : 0);
   if (!happy) shadow(X, Math.max(14, B.w / S * (1 + B.yo / 300)), .42);
   if (B.st === 'enter') { const q = clamp(B.t / .5, 0, 1), h = Math.max(1, Math.round(c.height * q)); g.drawImage(c, 0, 0, c.width, h, x * S, (base + 2 - h) * S, c.width * S, h * S); }
-  else { if (B.st === 'dead') g.globalAlpha = Math.max(0, 1 - B.t / 1.4); else if (B.inv > 0 && Math.floor(B.inv * 14) % 2) g.globalAlpha = .4; put(key, x, y, { fx: B.face === 1, fy: B.st === 'dead' }); g.globalAlpha = 1; }
+  else { if (B.st === 'dead') g.globalAlpha = Math.max(0, 1 - B.t / 1.4); else if (B.inv > 0 && Math.floor(B.inv * 14) % 2) g.globalAlpha = .4; if (happy) put(key, x, y); else { const m = outlined(key); g.save(); g.translate((x - 4) * S, (y - 4) * S); if (B.face === 1) { g.translate(m.width * S, 0); g.scale(-1, 1); } if (B.st === 'dead') { g.translate(0, m.height * S); g.scale(1, -1); } g.drawImage(m, 0, 0, m.width * S, m.height * S); g.restore(); } g.globalAlpha = 1; }
   if (happy) return;
   if (run) for (let k = 0; k < 6; k++) { const p = (t * 3 + k / 6) % 1; px(B.face === 1 ? X - 22 - p * 20 : X + 20 + p * 20, GY - 2 - p * 7 - (k & 1) * 2, `rgba(236,206,156,${.7 * (1 - p)})`, 2 + p * 4); }
   if (B.st === 'enter' && B.t < .9) for (let k = 0; k < 10; k++) { const a = k * TAU / 10, r = 10 + B.t * 30; px(X + Math.cos(a) * r - 3, base - 15 + Math.sin(a) * r * .6 - 3, `rgba(255,250,236,${.9 * (1 - B.t / .9)})`, 7); }
@@ -202,15 +214,14 @@ function finish(id, p, parts, spots) {
   if (s) { fxLoop(hd ? s.q.fx : s.q.fxB, hd); if (hd && parts.length === 1) loop(level ? s.fg : s.fgS, Math.round(off * 1.35) * S, 660 * S, 0, W, level < 1, 15); } g.imageSmoothingEnabled = false; if (hd) vignette();
 }
 function playScene() {
-  const id = ZONES[G.zi].id, p = G.zoneDist / ZONE_LEN, pits = G.obs.filter(o => o.pit); off = Math.floor(scroll / S); const parts = world(id, p, true);
+  const id = ZONES[G.zi].id, p = G.zoneDist / ZONE_LEN, pits = G.obs.filter(o => o.pit); off = Math.floor(scroll / S); const parts = world(id, p, true); veil(parts);
   for (const o of pits) { const w = Math.round(o.w / S), key = `p:${o.key}:${w}:${Math.floor(t * 3) % 3}`; put(key, wx(o.x) - 8, GY - 12); }
-  for (const o of G.obs) if (!o.pit) drawOb(o);
   for (const f of G.puffs || []) { const a = 1 - f.t / .45; for (let k = 0; k < 6; k++) { const q = k * TAU / 6; px(f.x / S + Math.cos(q) * (2 + f.t * 17) - 1, gyOf(f.y) + Math.sin(q) * (1 + f.t * 10) - 1, `rgba(240,222,190,${.85 * a})`, 1 + a * 4); } }
-  const B = G.boss; if (B) drawB(B, Math.round((B.x + B.w / 2) / S), gyOf(GROUND + B.yo));
+  const B = G.boss;
   const over = pits.some(o => player.x + 18 > o.x && player.x + 18 < o.x + o.w), ky = gyOf(player.y); if (!over) shadow(kidX(), Math.max(8, 18 - (GY - ky) / 6), .42);
-  if (G.fest) festPx(id); drawKidPx(id);
+  if (G.fest) festPx(id);
   const spots = [[kidX(), ky - 20, 48, '255,240,220', .38]]; if (B) spots.push([Math.round((B.x + B.w / 2) / S), GY - 20, 56, '255,214,190', .34]); if (G.fest) spots.push([170, GY - 24, 110, '255,214,150', .5]); for (const o of G.obs) if (!o.pit && !o.dead) spots.push([wx(o.x + o.w / 2), gyOf(o.y + o.h / 2), 30, '255,232,210', .2]);
-  finish(id, p, parts, spots);
+  finish(id, p, parts, spots); for (const o of G.obs) { if (!o.pit) drawOb(o); else { const x = wx(o.x), w = Math.round(o.w / S); for (const X of [x - 3, x + w]) { px(X - 1, GY - 1, '#1a1018', 5, 7); px(X, GY, '#fff6d0', 3, 5); } } } if (B) drawB(B, Math.round((B.x + B.w / 2) / S), gyOf(GROUND + B.yo)); drawKidPx(id);
   for (const it of G.items) drawIt(it); for (const s of G.shots) drawSh(s); for (const o of G.orbsOut || []) drawIt({ type: 'orb', x: o.x, y: o.y, ph: 0 });
   drawFx(); windLines(); weatherPx(id);
   if (state === 'title') { flush(); return; }
