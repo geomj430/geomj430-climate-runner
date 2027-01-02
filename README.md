@@ -47,6 +47,7 @@
 |---|---|
 | `climate-runner.html` | **독립 실행 파일**: 이 파일 하나만 있으면 인터넷 없이 더블클릭으로 실행돼요 (글꼴 포함) |
 | `index.html` | 웹사이트용 게임 파일 |
+| `runner-src/` | 러너의 픽셀 그림 코드(배경·주인공·장애물·보스·점수판)와 글꼴 갈무리11(SIL OFL 1.1). 고친 뒤 `python3 runner-src/build.py`를 실행하면 위 두 파일에 들어가요 |
 | `apps-script.gs` | 구글 시트 순위표를 만드는 코드 (Apps Script에 한 번만 붙여 넣기) |
 | `manifest.webmanifest`, `icon-192.png`, `icon-512.png` | 휴대폰 홈 화면에 추가했을 때 가로 전체 화면으로 열리게 하는 설정과 앱 아이콘 |
 
@@ -82,7 +83,7 @@
 ## 2단계 · 웹에 올리기 (GitHub Pages, 무료)
 
 1. https://github.com 에 가입하고 오른쪽 위 **+ → New repository**를 눌러요. 이름은 예를 들어 `climate-run`, 공개 범위는 **Public**으로 해요.
-2. 저장소 화면에서 **Add file → Upload files**로 `index.html`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png` 네 파일을 함께 올리고 **Commit changes**를 눌러요.
+2. 저장소 화면에서 **Add file → Upload files**로 `index.html`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png` 네 파일과 `runner-src` 폴더(글꼴)를 함께 올리고 **Commit changes**를 눌러요.
 3. **Settings → Pages**에서 Source를 **Deploy from a branch**, Branch를 **main / (root)**로 정하고 **Save**를 눌러요.
 4. 1~2분 뒤 `https://<GitHub 아이디>.github.io/<저장소 이름>/` 주소로 게임이 열려요. 이 주소를 학생들에게 나눠 주면 돼요.
 
